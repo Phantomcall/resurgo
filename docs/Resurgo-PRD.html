@@ -1,0 +1,307 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Resurgo PRD</title><style>
+@page{size:A4;margin:17mm 17mm 16mm;@bottom-left{content:"Resurgo PRD, version 2.0";font:8pt "Noto Sans",sans-serif;color:#666}@bottom-right{content:counter(page) " / " counter(pages);font:8pt "Noto Sans",sans-serif;color:#666}}
+*{box-sizing:border-box}body{font:9.7pt/1.48 "Noto Sans","Open Sans","DejaVu Sans",sans-serif;color:#1d2526;margin:0}
+h1{font-size:25pt;line-height:1.15;margin:0 0 2mm;letter-spacing:-.3pt}h2{font-size:14.5pt;margin:9mm 0 2.5mm;color:#0d4f4a;break-after:avoid}
+h3{font-size:10.6pt;margin:5mm 0 1.5mm;break-after:avoid}p{margin:0 0 2.5mm}ul,ol{margin:0 0 3mm;padding-left:5.5mm}li{margin-bottom:1mm}
+.sub{color:#4c5a5b;margin-bottom:5mm}.box{background:#eaf2f0;padding:4mm 5mm;margin:0 0 4mm;break-inside:avoid}.box>:last-child{margin-bottom:0}
+table{width:100%;border-collapse:collapse;margin:1mm 0 4mm;font-size:8.8pt;line-height:1.4}th{text-align:left;border-bottom:1.2pt solid #0d4f4a;padding:1.5mm 2.5mm 1.5mm 0;vertical-align:bottom}
+td{vertical-align:top;border-bottom:.5pt solid #c9d3d1;padding:1.6mm 2.5mm 1.6mm 0}tr{break-inside:avoid}thead{display:table-header-group}
+code,pre{font-family:"Noto Sans Mono","DejaVu Sans Mono",monospace}code{font-size:.9em}pre{font-size:8pt;line-height:1.45;background:#f3f5f4;padding:3mm 4mm;margin:0 0 4mm;white-space:pre-wrap;break-inside:avoid}
+a{color:#0d5f8a;text-decoration:none}ul.c{list-style:none;padding-left:0}.id{white-space:nowrap;font-weight:600}svg{width:100%;display:block;margin:1mm 0 4mm;break-inside:avoid}svg text{font-family:"Noto Sans",sans-serif;fill:#1d2526}
+</style></head><body>
+<h1>Resurgo: product requirements</h1>
+<p class="sub">For David, Jason, Isaac and Patrick. Version 2.0, 23 December 2026. Entry for the virtax holiday hackathon, which closes on Saturday 2 January 2027 at 23:59 CET (the same time in Lagos).</p>
+<div class="box"><p><b>In one sentence:</b> when a virtax server dies, Resurgo brings its machines back on another server with their memory intact, and proves it with real power cuts.</p>
+<ul><li><b>Must ship:</b> snapshots, failure detection, safe power-off, automatic recovery, and a checker that proves the result.</li>
+<li><b>Ship next:</b> strict mode, where no confirmed write is lost.</li>
+<li><b>Only if there is time:</b> backups outside the cluster.</li>
+<li><b>First gate, Thursday 24 December:</b> two virtax servers running, and one machine restored by hand on the second.</li></ul></div>
+<table><thead><tr><th style="width:13%">Person</th><th style="width:25%">Strength</th><th>Owns</th></tr></thead><tbody>
+<tr><td><b>David</b></td><td>Rust</td><td><b>Lifeline core:</b> snapshots, failure detection, recovery</td></tr>
+<tr><td><b>Jason</b></td><td>Backend, Rust</td><td><b>Backend:</b> demo service, load clients, saved state, status API, strict mode proxy</td></tr>
+<tr><td><b>Isaac</b></td><td>Rust</td><td><b>Quorum:</b> test cluster, power control, faults, checker, replay</td></tr>
+<tr><td><b>Patrick</b></td><td>UI/UX design, front end, Rust</td><td><b>Control room and evidence:</b> live interface, terminal output, report generator, README, video</td></tr></tbody></table>
+
+<p>This version replaces PRD 1.0 and the original build plan. The team is now at the hackathon limit of four people. Targets and designs here are not yet tested. We have not run virtax ourselves.</p>
+
+<h2>1. Background</h2>
+<h3>The problem</h3>
+<p>Virtax runs virtual machines (“machines”) on servers (“workers”). When a worker dies, the virtax docs say its machines “can't be started on another worker”. They stay down until someone repairs the server, then restart from the beginning. Everything in memory is gone.</p>
+<p>Data on disk can be lost too. Virtax confirms a disk write before it reaches shared storage. Its docs say a sudden power loss can lose up to 2 GiB per disk.</p>
+<h3>Why it can be solved</h3>
+<p>Virtax can take a <b>point</b>: a snapshot of a running machine's memory, processors and disks at one instant. Once a point is <b>ready</b> (fully in shared storage), any worker can start a machine from it, even if the original worker is gone. Virtax supplies the pieces but nothing that uses them for automatic recovery.</p>
+<h3>Who it is for</h3>
+<ul><li><b>Operators</b> who run services on virtax and can't be awake for every server failure.</li><li><b>The judges</b>, who score what an entry does with virtax, how hard the problem is and how well it is built. They don't score the pitch.</li></ul>
+
+<h2>2. Competition and our position</h2>
+<table><thead><tr><th style="width:22%">Entry</th><th>What it does</th><th style="width:38%">What it means for us</th></tr></thead><tbody>
+<tr><td><b>as-you-were</b></td><td>Same core idea: machines carry on after a server crash, with the same memory, connections and confirmed writes. Created on 23 December and busy all day. It already has test server code, but its README still says “Nothing here runs yet”.</td><td><b>Direct rival.</b> It includes a copy of virtax's source code, which suggests it will change virtax itself. We must finish, and we must prove more.</td></tr>
+<tr><td><b>Ramify</b></td><td>Copies whole clusters, injects faults and finds which fault caused a failure. Already found a virtax bug.</td><td>Don't compete on finding virtax bugs. Our checker tests our own promises only.</td></tr>
+<tr><td><b>vx-branch</b></td><td>Safe permissions for copied machines, with a two-worker takeover for build jobs.</td><td>Partial overlap. It recovers its own jobs, not any machine.</td></tr></tbody></table>
+<p><b>Our position:</b> Resurgo works on standard, unmodified virtax through its public SDK. Anyone can add it to an existing cluster. Every claim comes with a repeatable power-cut test. We don't claim to be the only entry doing this.</p>
+
+<h2>3. Goals and limits</h2>
+<h3>Success targets</h3>
+<p>These are targets to aim for. The README reports what we measure, whatever it is.</p>
+<table><thead><tr><th>Measure</th><th style="width:38%">Target</th><th style="width:30%">How it is measured</th></tr></thead><tbody>
+<tr><td>Recovery without a person</td><td>Every counted run after the code freeze</td><td>Quorum report</td></tr>
+<tr><td>Time from power cut to first good answer</td><td>20 seconds or less, typical run</td><td>Client history, median and worst</td></tr>
+<tr><td>Recent data lost, normal mode</td><td>10 seconds or less, with a snapshot every 5 seconds</td><td>Last surviving confirmed write to power cut</td></tr>
+<tr><td>Confirmed writes lost, strict mode</td><td>0</td><td>Checker, promise 5</td></tr>
+<tr><td>Two copies accepting writes</td><td>0</td><td>Checker, promise 3</td></tr>
+<tr><td>Test runs</td><td>At least 30: 10 each of power cut, network cut and paused worker program</td><td>Files in <code>results/</code></td></tr></tbody></table>
+<h3>Not in this version</h3>
+<ul><li>Changing virtax's own code, or testing virtax's control servers</li><li>Surviving the loss of the control server or shared storage</li><li>Keeping users' open connections alive through a recovery</li><li>Undoing emails, payments or other messages already sent</li><li>One consistent snapshot across several machines</li><li>Hourly and daily snapshots, restoring to another cluster, and automatic shrinking of failed tests</li></ul>
+
+<h2>4. How it works</h2>
+<svg viewBox="0 0 700 292" role="img" aria-label="Clients reach the protected machine through the public port or strict proxy. Worker A dies, Lifeline powers it off and starts the machine on worker B from the shared pool.">
+<defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" fill="#3b4a4b"/></marker></defs>
+<g fill="#fff" stroke="#3b4a4b"><rect x="10" y="20" width="130" height="52"/><rect x="215" y="20" width="150" height="52"/><rect x="455" y="10" width="235" height="66"/><rect x="455" y="106" width="235" height="66"/><rect x="455" y="216" width="235" height="60"/></g>
+<rect x="215" y="126" width="150" height="150" fill="#dcebe8" stroke="#0d4f4a"/><rect x="10" y="216" width="130" height="60" fill="#dcebe8" stroke="#0d4f4a"/>
+<g stroke="#3b4a4b" fill="none" marker-end="url(#a)"><path d="M140 46H213"/><path d="M365 38H453"/><path d="M365 58H405V130H453" stroke-dasharray="5 4"/><path d="M572 216V174"/><path d="M365 160H453"/><path d="M365 246H453"/><path d="M75 216V74"/><path d="M110 216V100H420V66H453"/><path d="M290 126V74"/></g>
+<g font-size="11.5" font-weight="600"><text x="22" y="43">Load clients</text><text x="227" y="43">Public port</text><text x="467" y="35">Worker A (dies)</text><text x="467" y="131">Worker B (healthy)</text><text x="467" y="241">Shared pool</text><text x="227" y="150">Lifeline</text><text x="22" y="241">Quorum</text></g>
+<g font-size="9.6"><text x="22" y="59">numbered writes</text><text x="227" y="59">or strict proxy</text><text x="467" y="53">protected machine</text><text x="467" y="149">restored machine</text><text x="467" y="259">finished points and disks</text>
+<text x="227" y="172">1. take snapshots</text><text x="227" y="190">2. notice failure</text><text x="227" y="208">3. power off, confirm</text><text x="227" y="226">4. restore from point</text><text x="227" y="244">5. move the port</text><text x="227" y="262">6. record every step</text><text x="22" y="259">injects faults, checks</text><text x="410" y="112" font-size="9">after</text><text x="410" y="123" font-size="9">recovery</text><text x="376" y="177">start machine</text><text x="376" y="263">choose point</text><text x="582" y="198">loads memory and disks</text><text x="296" y="118">re-point</text><text x="18" y="150">history</text><text x="150" y="95">cuts power or network</text></g></svg>
+<h3>Recovery, step by step</h3>
+<p>Lifeline saves the current step to disk <b>before</b> doing it. If Lifeline crashes, it restarts and continues from that step. Repeating a step must be harmless.</p>
+<table><thead><tr><th style="width:17%">Step</th><th>What happens</th><th style="width:36%">If it goes wrong</th></tr></thead><tbody>
+<tr><td class="id">1. Suspected</td><td>Virtax reports the worker as <code>dead</code>. Lifeline checks again after 2 seconds.</td><td>Worker is back: cancel and log a false alarm.</td></tr>
+<tr><td class="id">2. Fencing</td><td>Power the worker off, then confirm it is off.</td><td><b>Can't confirm: stop here and alert.</b> Never restore.</td></tr>
+<tr><td class="id">3. Choosing</td><td>For each protected machine, pick the newest ready point. Check that a healthy worker has room.</td><td>No point or no room: mark that machine as failed, with the reason. Continue with the others.</td></tr>
+<tr><td class="id">4. Retiring</td><td>Copy the point's disks. Force-stop and remove the old machine's record, so it can't start again when the server returns.</td><td>Retry. Don't continue until the record is gone.</td></tr>
+<tr><td class="id">5. Restoring</td><td>Start a machine from the point on the healthy worker, with the same name and labels.</td><td>Try the next older point, up to 3. <b>In strict mode, stop and alert instead:</b> an older point could lose confirmed writes.</td></tr>
+<tr><td class="id">6. Rerouting</td><td>Move the public port and internal name to the new machine. Wait for a health check to pass.</td><td>Retry, then alert.</td></tr>
+<tr><td class="id">7. Done</td><td>Record the timings, start protecting the new machine and take its first snapshot.</td><td></td></tr></tbody></table>
+<p><b>Why power-off is essential.</b> A worker can look dead when only its network or its virtax program has stopped. Its machines may still be running, and an order sent through the virtax API can't reach them. Only power-off guarantees that there is one copy.</p>
+
+<h3>Strict mode</h3>
+<p>In normal mode, writes since the last ready point are lost in a crash. Strict mode closes that gap with a small proxy between users and the service:</p>
+<ol><li>The proxy passes each request to the service, but <b>holds the reply</b>.</li><li>Before each snapshot, Lifeline tells the proxy it is about to start and waits for its answer. Every reply already held is covered by that snapshot.</li><li>When the snapshot is ready, Lifeline tells the proxy, which releases the replies it covers.</li><li>If the server dies first, the proxy drops the replies it still holds. Those users never got a confirmation, so they retry with the same request number, and the service ignores duplicates.</li></ol>
+<p>It holds replies to reads too, because a read could reveal a write that is about to be lost. The cost is slower replies: roughly the wait for the next snapshot, plus the time that snapshot takes to become ready. The proxy runs outside the protected workers.</p>
+
+<h2>5. The promises</h2>
+<p>These go in the README word for word. Quorum checks each one on every run that applies.</p>
+<table><thead><tr><th style="width:19%">Promise</th><th>Exact meaning</th><th style="width:38%">How Quorum checks it</th></tr></thead><tbody>
+<tr><td><b>1. Bounded loss</b></td><td>Every write confirmed before the restored snapshot began is still there.</td><td>Compare confirmed writes with the data read back.</td></tr>
+<tr><td><b>2. No holes</b></td><td>If a client's write survived, all its earlier confirmed writes did too.</td><td>Look for gaps in each client's numbers.</td></tr>
+<tr><td><b>3. One copy</b></td><td>The old and new copies never both accept writes.</td><td>No confirmation from the old copy after power-off is confirmed. Also try writing directly to the old copy's address.</td></tr>
+<tr><td><b>4. Automatic return</b></td><td>The service answers again without human help, within the time we publish.</td><td>Time from the fault to the first good answer.</td></tr>
+<tr><td><b>5. Strict mode</b></td><td>No confirmed write is ever lost when a worker dies.</td><td>Same as promise 1, but no loss is allowed.</td></tr></tbody></table>
+
+<h2>6. Who owns what</h2>
+<p>All four of us write Rust, so the work is split by what each person does best on top of that. Each area has one owner who makes the final call. The reviewer approves the work and takes over if the owner is away.</p>
+<table><thead><tr><th style="width:12%">Person</th><th>Why this fits</th><th style="width:31%">Must deliver</th><th style="width:12%">Reviewer</th></tr></thead><tbody>
+<tr><td><b>David</b></td><td>The recovery engine is the hardest Rust in the project: timing, crash safety and exact ordering. It needs one person's full attention.</td><td><code>crates/lifeline</code></td><td>Isaac</td></tr>
+<tr><td><b>Jason</b></td><td>This is all backend work: services, APIs, a database, a proxy and duplicate-safe writes.</td><td><code>crates/kv-demo</code>, <code>crates/load</code>, <code>crates/api</code>, <code>crates/proxy</code></td><td>David</td></tr>
+<tr><td><b>Isaac</b></td><td>Systems Rust: starting and killing servers, then proving what happened. Kept apart from David's and Jason's code so the checks stay independent.</td><td><code>crates/quorum</code>, <code>scripts/</code></td><td>Jason</td></tr>
+<tr><td><b>Patrick</b></td><td>Makes a complex recovery easy to follow at a glance. The report generator and terminal output put their Rust to use as well.</td><td><code>web/</code>, <code>crates/report</code>, <code>README.md</code>, video</td><td>Jason</td></tr></tbody></table>
+
+<p><b>Why Patrick also has Rust work:</b> the judges score engineering, not presentation. The interface shows real recovery data, and the report ties every number to a saved run.</p>
+
+<h2>7. Requirements</h2>
+<p><b>Must</b> means we don't submit without it. <b>Should</b> means we build it once the owner's Musts work. <b>Could</b> means only if there is time to spare.</p>
+<h3>David: Lifeline core</h3>
+<table><thead><tr><th style="width:8%">ID</th><th style="width:43%">Requirement</th><th>Done when</th><th style="width:10%">Priority</th></tr></thead><tbody>
+<tr><td class="id">L1</td><td>Protect any machine labelled <code>resurgo/protect=true</code>.</td><td>Adding the label starts snapshots within 10 seconds. Removing it stops them.</td><td>Must</td></tr>
+<tr><td class="id">L2</td><td>Take a snapshot every N seconds (default 5). Never start one while the last is unfinished.</td><td>10 minutes under load with no pile-up. Skipped snapshots are logged.</td><td>Must</td></tr>
+<tr><td class="id">L3</td><td>Keep the newest 3 ready points and remove older ones that Resurgo made.</td><td>After 200 snapshots, 3 remain and captures still work. This also tests virtax's 64-layer memory limit.</td><td>Must</td></tr>
+<tr><td class="id">L4</td><td>Detect a dead worker and check twice.</td><td>A real power cut is detected. A 2-second network blip does not trigger recovery.</td><td>Must</td></tr>
+<tr><td class="id">L5</td><td>Power off and confirm before restoring.</td><td>With power control deliberately broken, nothing is restored and an alert appears.</td><td>Must</td></tr>
+<tr><td class="id">L6</td><td>Restore every protected machine from its newest ready point, including extra disks.</td><td>The memory counter continues from the snapshot value, not from zero.</td><td>Must</td></tr>
+<tr><td class="id">L7</td><td>Move the public port and internal name.</td><td>Clients using the same address reach the new copy.</td><td>Must</td></tr>
+<tr><td class="id">L8</td><td>The old copy never comes back.</td><td>Power the old worker on again: the old machine doesn't start.</td><td>Must</td></tr>
+<tr><td class="id">L9</td><td>Resume after Lifeline itself crashes.</td><td>Kill Lifeline at each recovery step. Recovery still finishes, with one copy.</td><td>Must</td></tr>
+<tr><td class="id">L10</td><td>Tell the strict proxy before and after each snapshot, and after a recovery (section 8).</td><td>If the proxy doesn't answer, snapshots continue but no reply is released.</td><td>Should</td></tr>
+<tr><td class="id">L11</td><td>Warn when the healthy worker lacks room.</td><td>The warning shows before any failure.</td><td>Should</td></tr>
+<tr><td class="id">L12</td><td>Restore a machine by hand from any kept point.</td><td><code>resurgo restore</code> works.</td><td>Should</td></tr></tbody></table>
+<h3>Jason: backend</h3>
+<table><thead><tr><th style="width:8%">ID</th><th style="width:43%">Requirement</th><th>Done when</th><th style="width:10%">Priority</th></tr></thead><tbody>
+<tr><td class="id">B1</td><td>Key-value service that saves each write to disk before replying and ignores duplicate requests.</td><td>Sending the same request twice stores it once.</td><td>Must</td></tr>
+<tr><td class="id">B2</td><td>A counter held <b>only in memory</b>.</td><td>It proves memory survived: a normal restart resets it, and Resurgo doesn't.</td><td>Must</td></tr>
+<tr><td class="id">B3</td><td>Container image for the service, in a public registry.</td><td>It starts as a virtax machine and answers on its public port.</td><td>Must</td></tr>
+<tr><td class="id">B4</td><td>Load clients: write numbered records, retry on failure and log every call.</td><td>The history file matches the format in section 8.</td><td>Must</td></tr>
+<tr><td class="id">B5</td><td>Saved state in SQLite, with a small Rust interface for David: save a step, load unfinished work.</td><td>A step saved just before a forced kill is still there on restart.</td><td>Must</td></tr>
+<tr><td class="id">B6</td><td>Status API and live event stream.</td><td>The control room runs on it with no private calls. A new event arrives within 1 second.</td><td>Must</td></tr>
+<tr><td class="id">B7</td><td>Strict mode proxy.</td><td>10 power cuts under load with no confirmed write lost. Added delay is published.</td><td>Should</td></tr>
+<tr><td class="id">B8</td><td>Off-cluster disk backup and restore.</td><td>A restored disk matches its checksum. Start only if gate 3 passes on time and B7 is done.</td><td>Could</td></tr></tbody></table>
+<h3>Isaac: test cluster and Quorum</h3>
+<table><thead><tr><th style="width:8%">ID</th><th style="width:43%">Requirement</th><th>Done when</th><th style="width:10%">Priority</th></tr></thead><tbody>
+<tr><td class="id">Q1</td><td>One script builds the test cluster from nothing.</td><td>A teammate runs it on another computer without help.</td><td>Must</td></tr>
+<tr><td class="id">Q2</td><td>Power control: off, on and status for each worker.</td><td>Status reports “off” only when the server's process is really gone.</td><td>Must</td></tr>
+<tr><td class="id">Q3</td><td>Three faults: power cut, network cut and paused worker program.</td><td>Each runs from one command, and its exact time is logged.</td><td>Must</td></tr>
+<tr><td class="id">Q4</td><td>Checker for promises 1 to 4, and 5 when strict mode is on.</td><td>It catches deliberately broken histories: a lost write, a hole, two copies and a late return.</td><td>Must</td></tr>
+<tr><td class="id">Q5</td><td>Save every run, and replay one by its id.</td><td><code>quorum replay &lt;id&gt;</code> repeats the same faults at the same offsets.</td><td>Must</td></tr>
+<tr><td class="id">Q6</td><td>One command for the judged scenario.</td><td><code>quorum demo</code> runs load, power cut, recovery and check, then prints pass or fail.</td><td>Must</td></tr>
+<tr><td class="id">Q7</td><td>Measure what snapshots cost.</td><td>Throughput with and without Resurgo, in <code>results/</code>.</td><td>Should</td></tr>
+<tr><td class="id">Q8</td><td>Harder cases: a second failure during recovery, and the old worker returning mid-recovery.</td><td>Promise 3 holds in both.</td><td>Should</td></tr></tbody></table>
+<h3>Patrick: control room and evidence</h3>
+<table><thead><tr><th style="width:8%">ID</th><th style="width:43%">Requirement</th><th>Done when</th><th style="width:10%">Priority</th></tr></thead><tbody>
+<tr><td class="id">U1</td><td>Visual design for the control room: layout, type, colour, and every state (protected, recovering, failed, no data, disconnected).</td><td>The team agrees the main screen before it is built. State is never shown by colour alone.</td><td>Must</td></tr>
+<tr><td class="id">U2</td><td>Live overview: each worker, the machines on it and the age of each machine's last snapshot.</td><td>It matches <code>resurgo status</code> and updates within 2 seconds.</td><td>Must</td></tr>
+<tr><td class="id">U3</td><td>Live recovery view: the seven steps with real timings, as they happen.</td><td>Someone new to the project can say what failed, what Resurgo did and how long it took.</td><td>Must</td></tr>
+<tr><td class="id">U4</td><td>Evidence view: every saved run, the five promises with pass or fail, and the timeline of each run.</td><td>It opens from saved results with no cluster running. Failed runs are easy to find.</td><td>Must</td></tr>
+<tr><td class="id">U5</td><td>Report generator in Rust: reads <code>results/</code> and writes the README tables and the evidence view's data.</td><td>No number in the README is typed by hand. Bad or missing files give a clear error.</td><td>Must</td></tr>
+<tr><td class="id">U6</td><td>README: what it does, how to run it, what is new, promises, results and limits.</td><td>A teammate rebuilds everything using only the README.</td><td>Must</td></tr>
+<tr><td class="id">U7</td><td>Video of 3 minutes or less with a live power cut.</td><td>One unedited shot covers the cut and the recovery.</td><td>Must</td></tr>
+<tr><td class="id">U8</td><td>Clear terminal output in Rust for <code>resurgo status</code> and <code>quorum demo</code>.</td><td>Readable at 80 columns and without colour. Every error says what to do next.</td><td>Should</td></tr></tbody></table>
+
+<h2>8. Shared contracts</h2>
+<p>Agree these before Thursday's work starts, so all four can build at once. Anyone changing one tells the other three first.</p>
+<h3>Settings file, <code>resurgo.toml</code></h3>
+<pre>snapshot_every  = "5s"
+keep_ready      = 3
+confirm_after   = "2s"
+strict          = false
+state_dir       = "/var/lib/resurgo"
+status_listen   = "127.0.0.1:7600"
+
+[power.worker-0]
+off    = "scripts/power off worker-0"
+on     = "scripts/power on worker-0"
+status = "scripts/power status worker-0"   # prints: on | off | unknown</pre>
+<p>“Unknown” is treated as “still on”. Virtax's own <code>dead_after</code> setting defaults to 30 seconds. We start at 5 and raise it if we see false alarms.</p>
+<h3>Commands</h3>
+<pre>resurgo run                         start Lifeline
+resurgo status                      show protected machines
+resurgo restore &lt;machine&gt; [--point &lt;id&gt;]
+quorum run --fault power|network|pause [--strict] [--seed N]
+quorum replay &lt;run-id&gt;
+quorum demo
+resurgo report                      rebuild README tables and evidence data</pre>
+<h3>Status API (Jason to Patrick)</h3>
+<pre>GET /v1/status
+{ "machines": [ { "name": "shop", "worker": "worker-0", "state": "protected",
+    "last_ready_point": "pnt_…", "last_ready_at": "2026-12-26T10:00:05.120Z",
+    "strict": false, "warning": null } ],
+  "workers": [ { "name": "worker-0", "health": "alive", "power": "on" } ] }
+
+GET /v1/recoveries
+[ { "id": "rec_0007", "machine": "shop", "from": "worker-0", "to": "worker-1",
+    "point": "pnt_…", "result": "done",
+    "steps": [ { "step": "suspected", "at": "…" }, { "step": "fencing", "at": "…" } ] } ]
+
+GET /v1/events      server-sent events, one per change
+{ "at": "…", "kind": "snapshot_ready | worker_health | recovery_step | alert",
+  "machine": "shop", "worker": "worker-0", "recovery": "rec_0007", "detail": "…" }</pre>
+<p>Machine states: <code>protected</code>, <code>unprotected</code>, <code>recovering</code>, <code>failed</code>. Step names match section 4 in lower case.</p>
+<h3>Strict proxy (David to Jason)</h3>
+<pre>POST /v1/snapshot/412/starting   ->  204   Lifeline waits for this before the snapshot
+POST /v1/snapshot/412/ready      ->  204   release the replies covered by 412
+POST /v1/recovered               ->  204   drop every reply still held, use the new copy</pre>
+<p>Lifeline may only call <code>ready</code> once that point is in shared storage. After that, it must never restore an older one while strict mode is on.</p>
+<h3>Demo service (Jason to Isaac)</h3>
+<pre>POST /write     { "client": "c1", "seq": 42, "value": "…" }  ->  { "index": 981 }
+GET  /log?from=0  ->  [ { "index", "client", "seq", "value" } ]
+GET  /memory                                           ->  { "counter": 5310, "started_at": "…" }
+GET  /health                                           ->  200</pre>
+<p>Repeating the same <code>client</code> and <code>seq</code> returns the original <code>index</code>.</p>
+<h3>Test history (Jason to Isaac, one JSON line per call)</h3>
+<pre>{ "run": "r-0012", "client": "c1", "seq": 42, "op": "write", "start_ns": 0, "end_ns": 0,
+  "result": "ok | failed | unknown", "index": 981 }</pre>
+<p>A call that times out is <code>unknown</code>, not failed: the write may or may not have happened. Faults and recovery steps go in the same run folder, timed by the same clock.</p>
+<h3>Run summary, <code>results/&lt;run&gt;/summary.json</code> (Isaac to Patrick)</h3>
+<pre>{ "run": "r-0012", "fault": "power", "strict": false, "seed": 7, "commit": "…",
+  "fault_at": "…", "first_good_answer_ms": 0, "data_lost_ms": 0, "writes_confirmed": 0,
+  "promises": { "1": "pass", "2": "pass", "3": "pass", "4": "fail", "5": "not_run" },
+  "recovery": "rec_0007", "result": "fail" }</pre>
+
+<h2>9. Technical design</h2>
+<h3>Languages</h3>
+<p>We need two main languages: <b>Rust</b> for everything that runs, and <b>TypeScript</b> for the control room. The rest are small supporting pieces.</p>
+<table><thead><tr><th style="width:25%">Language</th><th>Used for</th><th style="width:22%">Who writes it</th></tr></thead><tbody>
+<tr><td><b>Rust</b> (1.100 or later)</td><td>Lifeline, Quorum, demo service, load clients, API, proxy, report generator, terminal output</td><td>All four</td></tr>
+<tr><td><b>TypeScript</b></td><td>Control room: live overview, recovery view, evidence view</td><td>Patrick</td></tr>
+<tr><td><b>HTML and CSS</b></td><td>Control room structure, styling and motion</td><td>Patrick</td></tr>
+<tr><td><b>Bash</b></td><td>Building the test cluster, power control, network cuts</td><td>Isaac</td></tr>
+<tr><td><b>SQL</b> (SQLite)</td><td>Saved recovery steps, snapshots and events</td><td>Jason</td></tr>
+<tr><td><b>Dockerfile</b></td><td>Container image for the demo service</td><td>Jason</td></tr>
+<tr><td><b>YAML</b></td><td>GitHub Actions: build and test every change</td><td>Isaac</td></tr>
+<tr><td><b>TOML, JSON, Markdown</b></td><td>Settings, data files and the README</td><td>Whoever owns the file</td></tr></tbody></table>
+
+<p><b>Not needed:</b> Python, Go, C or eBPF. Virtax also has TypeScript and Python SDKs, but we call virtax only from Rust, so there is one set of virtax code to maintain.</p>
+<h3>Libraries and tools</h3>
+<ul><li><b>Rust:</b> <code>virtax</code> (the SDK), <code>tokio</code> (async), <code>axum</code> (web services), <code>hyper</code> (proxy), <code>reqwest</code> (load clients), <code>rusqlite</code> (SQLite), <code>serde</code>, <code>clap</code>, <code>tracing</code>. The SDK needs Rust 1.100. Patrick has 1.97 and must update. Everyone should run <code>rustc --version</code> tonight.</li><li><b>Control room:</b> React with Vite. Virtax's own console uses the same pair.</li><li><b>Test cluster:</b> QEMU/KVM on Linux, NVMe over TCP for shared storage, SSH.</li><li><b>Virtax:</b> one fixed release. Try 0.1.19 first and fall back to 0.1.18. Don't change it after gate 1.</li></ul>
+<h3>Virtax SDK calls</h3>
+<p>We checked these in the 0.1.18 source. Check them again if we use 0.1.19.</p>
+<table><thead><tr><th style="width:30%">Need</th><th>Call</th></tr></thead><tbody>
+<tr><td>Find protected machines</td><td><code>client.machines().list()</code></td></tr>
+<tr><td>Take a snapshot and wait for it</td><td><code>client.machine(id).capture().wait()</code></td></tr>
+<tr><td>Remove an old snapshot</td><td><code>client.point(id).remove()</code></td></tr>
+<tr><td>See worker health</td><td><code>client.nodes()</code></td></tr>
+<tr><td>Retire the old machine</td><td><code>client.machine(id).stop().force()</code>, then <code>.remove()</code></td></tr>
+<tr><td>Copy the snapshot's disks</td><td><code>client.point(id).boot_disk()</code>, and <code>client.disk(id).copy()</code> for extra disks</td></tr>
+<tr><td>Start the new copy</td><td><code>client.machines().create_from_point(point, boot).on(worker)</code></td></tr>
+<tr><td>Move traffic</td><td><code>client.port(id).point(target)</code> and <code>client.machine(id).names(…)</code></td></tr></tbody></table>
+<h3>Facts that shape the design</h3>
+<ul><li>A point that isn't ready when its worker dies is useless. Only ready points count.</li><li>A machine's memory can have at most 64 layers, and kept points stop layers from merging. That is why we keep 3.</li><li>A restored machine gets a new id and a new address. Resurgo's own name for the machine never changes.</li><li>Force-stopping only updates virtax's records when the worker is unreachable. It does not replace power-off.</li></ul>
+<h3>Test cluster</h3>
+<table><thead><tr><th style="width:25%">Virtual server</th><th style="width:14%">Memory</th><th>Runs</th></tr></thead><tbody>
+<tr><td><code>ctl-0</code></td><td>2 GB</td><td>Virtax control and ingress nodes, shared storage target, Lifeline, strict proxy</td></tr>
+<tr><td><code>worker-0</code></td><td>3 GB</td><td>Protected machines</td></tr>
+<tr><td><code>worker-1</code></td><td>3 GB</td><td>Restored machines</td></tr></tbody></table>
+<ul><li>Two workers need real shared storage. Virtax refuses a plain file, so we need an NVMe over TCP target.</li><li>The pool must be larger than 64 GiB per worker. Use a 160 GiB sparse file, which only takes the space actually written.</li><li>Demo machines get 512 MB each.</li><li>A power cut kills the worker's QEMU process. It must not be a clean shutdown.</li><li>Lifeline runs inside <code>ctl-0</code>, but the QEMU processes run on the host. Its power commands reach the host over SSH, using a key that can only run <code>scripts/power</code>.</li><li>Load clients and Quorum run on the host, outside the cluster, so a power cut never stops them.</li><li>The status API listens only inside <code>ctl-0</code>. Open the control room through an SSH tunnel.</li></ul>
+<table><thead><tr><th style="width:25%">Where to run it</th><th>What we know</th></tr></thead><tbody>
+<tr><td><b>1. A 32 GB Linux PC</b></td><td>Best option, if David, Jason or Isaac has one.</td></tr>
+<tr><td><b>2. Patrick's laptop</b></td><td>14 GB of memory and 30 GB of free disk. Should fit with browsers closed. Not tested.</td></tr>
+<tr><td><b>3. Google Cloud trial</b></td><td>$300 credit for 90 days. Needs a payment card and a first-time account. Check its CPU limit first.</td></tr>
+<tr><td><b>GitHub's free runners</b></td><td>Use for unit tests and one-server checks. In another team's two-server test, a machine took over 6 minutes to start and the run failed its checks.</td></tr></tbody></table>
+<h3>Repository</h3>
+<pre>resurgo/
+  crates/lifeline/   David      crates/quorum/     Isaac
+  crates/api/        Jason      scripts/           Isaac
+  crates/proxy/      Jason      crates/report/     Patrick
+  crates/kv-demo/    Jason      web/               Patrick
+  crates/load/       Jason      README.md          Patrick
+  resurgo.toml       shared     results/           written by Quorum only</pre>
+<p>Use one short branch per requirement, with its ID in the title. The reviewer in section 6 approves it. <code>main</code> must always build. Never commit API keys, <code>cluster.toml</code> or <code>.virtax-state/</code>.</p>
+
+<h2>10. Schedule</h2>
+<table><thead><tr><th style="width:13%">Date</th><th style="width:21.75%">David</th><th style="width:21.75%">Jason</th><th style="width:21.75%">Isaac</th><th style="width:21.75%">Patrick</th></tr></thead><tbody>
+<tr><td><b>Wed 23 Dec</b><br>tonight</td><td>Read section 8. Update Rust.</td><td>Read section 8. Update Rust.</td><td>Pick the computer for the cluster and start the setup</td><td>Register the team, create the repo, update Rust</td></tr>
+<tr><td><b>Thu 24 Dec</b></td><td>Snapshots on a one-server virtax (L1, L2). Evening: hand restore with Isaac.</td><td>Service, counter, image (B1 to B3). API with sample data.</td><td>Two-server cluster (Q1), power control (Q2)</td><td>Design the control room (U1). Agree it with the team.</td></tr>
+<tr><td><b>Fri 25 Dec</b><br>light day</td><td>Clean-up, detection (L3, L4)</td><td>Load clients (B4), saved state (B5)</td><td>Three faults (Q3)</td><td>Overview and recovery view on sample data</td></tr>
+<tr><td><b>Sat 26 Dec</b></td><td>Fencing, restore, reroute (L5 to L8)</td><td>Live API and events (B6)</td><td>Checker (Q4)</td><td>Connect live data (U2, U3). Check on as-you-were.</td></tr>
+<tr><td><b>Sun 27 Dec</b></td><td>First full recovery with Isaac. Fix what it shows.</td><td>Strict proxy (B7)</td><td>First full recovery with David. Saved runs (Q5).</td><td>Report generator (U5), evidence view (U4)</td></tr>
+<tr><td><b>Mon 28 Dec</b></td><td>Crash resume (L9), proxy calls (L10)</td><td>Finish the proxy and test it with David</td><td>Demo command (Q6), harder cases (Q8)</td><td>README draft (U6), terminal output (U8)</td></tr>
+<tr><td><b>Tue 29 Dec</b></td><td>Room warning, hand restore (L11, L12). Fix bugs.</td><td>Fix bugs. Backup (B8) only if all else is done.</td><td>Cost of snapshots (Q7). 3 runs of each fault.</td><td>Polish every state. Video script.</td></tr>
+<tr><td><b>Wed 30 Dec</b></td><td>Fix only what breaks a promise</td><td>Fix only what breaks a promise. Help run tests.</td><td>30 or more final runs</td><td>README with final numbers</td></tr>
+<tr><td><b>Thu 31 Dec</b></td><td>Review the README's technical claims</td><td>Rebuild everything from the README alone</td><td>Run the demo for filming</td><td>Record the video (U7)</td></tr><tr><td><b>Fri 1 Jan</b></td><td colspan="4">Final read-through together. <b>Patrick submits by 18:00.</b> Saturday 2 January is spare time only.</td></tr></tbody></table>
+<p><b>Code freeze: Tuesday 29 December at 20:00.</b></p>
+<h3>How nobody gets blocked</h3>
+<ul><li><b>Patrick</b> doesn't wait for a cluster. Jason's API returns sample data from Thursday night, including a full sample recovery.</li><li><b>David</b> doesn't wait for two servers. Snapshots and clean-up work on one.</li><li><b>Jason</b> can build the service, load clients and proxy on any computer. None of them needs virtax to run.</li><li><b>Isaac</b> can test the checker with made-up histories before the first real recovery.</li></ul>
+<h3>Gates</h3>
+<table><thead><tr><th style="width:22%">Gate</th><th>Pass</th><th style="width:38%">If it fails</th></tr></thead><tbody>
+<tr><td><b>1. Thu 24</b></td><td>Two workers alive. A machine is restored by hand on worker-1 after worker-0 loses power, with its memory intact.</td><td>Everyone helps Isaac on Friday morning, using the next option in section 9. If none works by Friday night, switch to the backup tool, which needs one server.</td></tr>
+<tr><td><b>2. Fri 25</b></td><td>200 snapshots without error. By hand: a retired machine stays gone when its worker is powered on again.</td><td>Take snapshots every 15 or 30 seconds. Keep old workers powered off.</td></tr>
+<tr><td><b>3. Sun 27</b></td><td>One automatic recovery passes promises 1 to 4.</td><td>David, Jason and Isaac all work on recovery. Drop backup and strict mode.</td></tr>
+<tr><td><b>4. Tue 29</b></td><td>Every Must is done, and 3 runs of each fault pass.</td><td>Cut Should items. Don't cut testing.</td></tr></tbody></table>
+<p>Hold a 15-minute call each evening: what works, what is stuck, and whether the gate passed.</p>
+
+<h2>11. Risks</h2>
+<table><thead><tr><th style="width:36%">Risk</th><th>What we do</th><th style="width:12%">Owner</th></tr></thead><tbody>
+<tr><td>We can't get two workers running</td><td>Gate 1 and its fallbacks</td><td>Isaac</td></tr>
+<tr><td>as-you-were finishes a stronger version</td><td>Finish early and win on proof and on working with standard virtax. Check their progress on 26 December.</td><td>Patrick</td></tr>
+<tr><td>Snapshots slow the service too much</td><td>Measure on Friday and raise the interval</td><td>David</td></tr>
+<tr><td>A healthy worker is powered off by mistake</td><td>Check twice, log false alarms, raise <code>dead_after</code></td><td>David</td></tr>
+<tr><td>Powering off a worker stops its unprotected machines too</td><td>State it clearly in the README</td><td>Patrick</td></tr>
+<tr><td>The checker has a bug and passes bad runs</td><td>Feed it deliberately broken histories (Q4)</td><td>Isaac</td></tr>
+<tr><td>Small test servers give slow or uneven results</td><td>Publish the hardware, and report the worst run as well as the median</td><td>Isaac</td></tr>
+<tr><td>Four people's parts don't fit together</td><td>Fix section 8 first. Join the parts every evening, not at the end.</td><td>Jason</td></tr>
+<tr><td>Strict mode releases a reply too early</td><td>Follow the order in section 8 exactly. Prove it with 10 power cuts, or leave strict mode out.</td><td>Jason</td></tr>
+<tr><td>The interface takes time from proof</td><td>Three views only. From 29 December, the report and README come first.</td><td>Patrick</td></tr>
+<tr><td>One person is unavailable over the holidays</td><td>Push work daily. The reviewer takes over.</td><td>All</td></tr></tbody></table>
+
+<h2>12. Done and submitted</h2>
+<ul class="c"><li>☐ Every Must requirement meets its “done when” test</li><li>☐ At least 30 saved runs after the code freeze. Failures are reported, not hidden.</li><li>☐ A teammate rebuilt everything using only the README</li><li>☐ README covers what it does, how to run it, what is new, the five promises, results and limits</li><li>☐ Team registered at virtax.dev/hackathon, with a contact and their country</li><li>☐ All four have joined #virtax-hackathon on the boxd Discord, are 18 or older and are on this team only</li><li>☐ The virtax repo is starred on GitHub</li><li>☐ Repo is public, has a licence and contains no secrets</li><li>☐ Video is 3 minutes or less and shows a real recovery</li><li>☐ Submitted at virtax.dev/hackathon/submit</li></ul>
+
+<h2>13. Decisions needed tonight</h2>
+<table><thead><tr><th>Question</th><th style="width:45%">Suggested answer</th></tr></thead><tbody>
+<tr><td>Does David, Jason or Isaac have a 32 GB Linux PC?</td><td>If yes, the test cluster goes there</td></tr>
+<tr><td>Does everyone accept their area in section 6?</td><td>Yes. David and Isaac can swap, because both are Rust systems work.</td></tr>
+<tr><td>Who is the team contact? Prize money goes to their bank account.</td><td>Someone who can receive an international transfer</td></tr>
+<tr><td>Who owns the GitHub repo, and is it public from day one?</td><td>Public, so we can use GitHub's free runners</td></tr>
+<tr><td>Do we still go ahead, given as-you-were?</td><td>Yes, if gate 1 passes. Review again at gate 3.</td></tr></tbody></table>
+
+<h2>Sources</h2>
+<p>Read on 22 and 23 December 2026: <a href="https://virtax.dev/hackathon/">hackathon rules</a>, <a href="https://docs.virtax.dev/setup/worker-failure.md">worker failure</a>, <a href="https://docs.virtax.dev/concepts/points.md">points</a>, <a href="https://docs.virtax.dev/internals/storage.md">storage</a>, <a href="https://docs.virtax.dev/setup/install/servers.md">multi-server install</a>, <a href="https://docs.virtax.dev/reference/rust-sdk.md">Rust SDK</a>, <a href="https://github.com/boxd-sh/virtax/tree/v0.1.18">virtax 0.1.18 source</a>, <a href="https://github.com/StephenSook/as-you-were">as-you-were</a>, <a href="https://github.com/JahanzaibMohsin9/ramify">Ramify</a>, <a href="https://github.com/mevlanayalcin/vx-branch">vx-branch</a> and the <a href="https://github.com/StephenSook/virtax-smoke-test">two-server test on GitHub runners</a>.</p>
+</body></html>
