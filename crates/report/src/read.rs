@@ -51,7 +51,8 @@ struct Summary {
 struct Recovery {
     id: String,
     machine: String,
-    from: String,
+    /// Null after `resurgo restore` for a machine that Lifeline didn't know.
+    from: Option<String>,
     to: Option<String>,
     steps: Vec<RecoveryStep>,
 }
@@ -65,7 +66,7 @@ struct RecoveryStep {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Timeline {
     pub machine: String,
-    pub from: String,
+    pub from: Option<String>,
     pub to: Option<String>,
     pub steps: Vec<Step>,
 }
