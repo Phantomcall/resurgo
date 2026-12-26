@@ -1,0 +1,7 @@
+[17:51:33.251] before 0 s {'worker-0': 'alive', 'worker-1': 'alive'} [{"phase": "running", "wanted": "running", "on": "worker-0", "worker": null, "waiting": null, "called_off": null}]
+[17:51:44.083] stop --force: Stopping machine mch_56eb53a21035b9f415fc
+[17:51:44.099] after the forced stop 0 s {'worker-0': 'dead', 'worker-1': 'alive'} [{"phase": "running", "wanted": "stopped", "on": "worker-0", "worker": null, "waiting": null, "called_off": null}]
+[17:52:29.093] remove: 0 Removed the machine mch_56eb53a21035b9f415fc.
+Its disks stay: dsk_a3f16ce16a1c1b3a41c3, dsk_55c7ae11b6c6d7555f3d.
+[17:52:29.112] after the removal 0 s {'worker-0': 'dead', 'worker-1': 'alive'} []
+[17:53:01.515] stop_on_paper: 0 of 0 checks passed
