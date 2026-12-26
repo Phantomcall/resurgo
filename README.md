@@ -62,7 +62,7 @@ Every number in this section comes from a saved run in [`results/`](results/). F
 
 ## How a recovery works
 
-1. **Suspected.** Virtax reports the worker as dead. Lifeline checks again two seconds later.
+1. **Suspected.** Virtax reports the worker as dead. Lifeline checks again two seconds later. If the worker is alive again before its power is cut, nothing is moved.
 2. **Fencing.** Lifeline powers the worker off and confirms that it is off. If it can't confirm, it stops here and raises an alert.
 3. **Choosing.** For each protected machine, it picks the newest snapshot that is ready.
 4. **Retiring.** It copies the snapshot's disks and removes the old machine's record, so the old copy can't start again when the worker returns.
@@ -135,6 +135,7 @@ If a saved run is incomplete or contradicts itself, the report names the file an
 
 ## Limits
 
+- Resurgo helps when a worker stays down. If a worker restarts and is back before Resurgo cuts its power, virtax starts its machines again without their memory, and Resurgo restores nothing. If it is back before virtax even reports it dead, Resurgo doesn't notice. New snapshots soon replace the good ones.
 - Powering off a worker also stops the machines on it that Resurgo doesn't protect. They are not restored.
 - Strict mode covers one protected machine, and it is slow. The [first measurements](results/manual-2026-12-26-lifeline/README.md#cost-of-strict-mode) say how slow.
 - Protected machines need different names.
