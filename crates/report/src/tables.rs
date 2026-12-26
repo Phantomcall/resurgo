@@ -1,0 +1,213 @@
+//! The words and tables: one version for the README, one for the terminal.
+
+use std::fmt::Write;
+
+use jiff::Timestamp;
+
+use crate::{
+    Problem, README,
+    read::{Fault, Outcome, Run, Saved},
+    stats::{Spread, seconds, spread},
+};
+
+const START: &str = "<!-- results: written by `cargo run -p resurgo-report`, don't edit by hand -->";
+const END: &str = "<!-- end of results -->";
+
+/// The tests we promised: ten of each.
+const GROUPS: [(Fault, bool, &str); 4] = [
+    (Fault::Power, false, "Power cut"),
+    (Fault::Network, false, "Network cut"),
+    (Fault::Pause, false, "Paused worker program"),
+    (Fault::Power, true, "Power cut, strict mode"),
+];
+const WANTED: usize = 10;
+
+const PROMISES: [&str; 5] = ["Bounded loss", "No holes", "One copy", "Automatic return", "Strict mode"];
+
+fn group_name(run: &Run) -> String {
+    let fault = GROUPS.iter().find(|g| g.0 == run.fault && !g.1).map_or("", |g| g.2);
+    if run.strict { format!("{fault}, strict mode") } else { fault.to_owned() }
+}
+
+/// The four groups we promised, then any other mix that was run, so no run is left out.
+fn groups<'a>(runs: &[&'a Run]) -> Vec<(String, Vec<&'a Run>)> {
+    let mut groups: Vec<_> = GROUPS.iter().map(|g| (g.2.to_owned(), Vec::new())).collect();
+    for run in runs {
+        let name = group_name(run);
+        match groups.iter_mut().find(|g| g.0 == name) {
+            Some(group) => group.1.push(*run),
+            None => groups.push((name, vec![*run])),
+        }
+    }
+    groups
+}
+
+fn runs_word(n: usize) -> String {
+    if n == 1 { "1 run".into() } else { format!("{n} runs") }
+}
+
+fn or(value: Option<u64>, missing: &str) -> String {
+    value.map_or_else(|| missing.to_owned(), seconds)
+}
+
+pub fn section(all: &[Run], counted_from: Timestamp) -> String {
+    let runs: Vec<_> = all.iter().filter(|r| r.counted).collect();
+    let practice = all.len() - runs.len();
+    let from = counted_from.strftime("%-d %B %Y, %H:%M UTC");
+    let mut out = String::new();
+
+    if runs.is_empty() {
+        let _ = write!(out, "No counted runs yet. Only runs made after the code freeze ({from}) count.");
+        if practice > 0 {
+            let _ = write!(
+                out,
+                " {} made before it {} in `results/`.",
+                runs_word(practice),
+                if practice == 1 { "is" } else { "are" }
+            );
+        }
+        out.push('\n');
+        return out;
+    }
+
+    let passed = runs.iter().filter(|r| r.passed()).count();
+    let _ = write!(
+        out,
+        "**{passed} of {} passed.** These are all the runs made after the code freeze ({from}).",
+        runs_word(runs.len())
+    );
+    if practice > 0 {
+        let _ = write!(
+            out,
+            " {} made before it {} not counted.",
+            runs_word(practice),
+            if practice == 1 { "is" } else { "are" }
+        );
+    }
+    out.push_str("\n\n");
+
+    out.push_str("| Fault | Runs | Passed | Back after (median) | Back after (worst) | Data lost (median) | Data lost (worst) |\n");
+    out.push_str("|---|---|---|---|---|---|---|\n");
+    for (name, runs) in groups(&runs) {
+        let (Some(back), Some(lost)) =
+            (spread(runs.iter().map(|r| r.first_good_answer_ms)), spread(runs.iter().map(|r| r.data_lost_ms)))
+        else {
+            let _ = writeln!(out, "| {name} | 0 | | | | | |");
+            continue;
+        };
+        let passed = runs.iter().filter(|r| r.passed()).count();
+        let _ = writeln!(
+            out,
+            "| {name} | {} | {passed} | {} | {} | {} | {} |",
+            runs.len(),
+            or(back.median, "never"),
+            worst(&runs, &back, "never", |r| r.first_good_answer_ms),
+            or(lost.median, "not known"),
+            worst(&runs, &lost, "not known", |r| r.data_lost_ms),
+        );
+    }
+    out.push_str(
+        "\n“Back after” is the time from the fault to the first good answer. “Data lost” is the time from the last \
+         surviving confirmed write to the fault. Each worst time links to its run.\n\n",
+    );
+
+    out.push_str("| Promise | Kept | Broken | Not checked |\n|---|---|---|---|\n");
+    for (n, name) in PROMISES.iter().enumerate() {
+        // Promise 5 only applies in strict mode.
+        let count = |outcome| runs.iter().filter(|r| (n != 4 || r.strict) && r.promises[n] == outcome).count();
+        let _ = writeln!(
+            out,
+            "| {}. {name} | {} | {} | {} |",
+            n + 1,
+            count(Outcome::Pass),
+            count(Outcome::Fail),
+            count(Outcome::NotRun)
+        );
+    }
+    out.push('\n');
+
+    if passed == runs.len() {
+        out.push_str("No counted run failed.\n");
+    } else {
+        out.push_str("Failed runs:\n\n");
+        for run in runs.iter().filter(|r| !r.passed()) {
+            let _ = writeln!(out, "- {} ({}): {}", link(run), group_name(run).to_lowercase(), why(run));
+        }
+    }
+
+    let mut commits: Vec<_> = runs.iter().map(|r| short(&r.commit)).collect();
+    commits.sort_unstable();
+    commits.dedup();
+    let _ =
+        writeln!(out, "\nCode tested: {}.", commits.iter().map(|c| format!("`{c}`")).collect::<Vec<_>>().join(", "));
+    out
+}
+
+fn worst(runs: &[&Run], spread: &Spread, missing: &str, of: impl Fn(&Run) -> Option<u64>) -> String {
+    let value = or(spread.worst, missing);
+    runs.iter().find(|r| of(r) == spread.worst).map_or(value.clone(), |r| format!("[{value}](results/{})", r.run))
+}
+
+fn link(run: &Run) -> String {
+    format!("[`{0}`](results/{0})", run.run)
+}
+
+fn short(commit: &str) -> &str {
+    if commit.len() == 40 && commit.is_ascii() { &commit[..7] } else { commit }
+}
+
+fn why(run: &Run) -> String {
+    let broken: Vec<_> = (1..=5).filter(|n| run.promises[n - 1] == Outcome::Fail).map(|n| n.to_string()).collect();
+    match broken.as_slice() {
+        [] => "no promise was broken, but the run did not finish properly".into(),
+        [one] => format!("promise {one} was broken"),
+        [most @ .., last] => format!("promises {} and {last} were broken", most.join(", ")),
+    }
+}
+
+/// Puts the section between its two markers, and leaves the rest of the README alone.
+pub fn insert(readme: &str, section: &str) -> Result<String, Problem> {
+    let (Some((before, rest)), 1, 1) =
+        (readme.split_once(START), readme.matches(START).count(), readme.matches(END).count())
+    else {
+        return Err(Problem::new(
+            README,
+            format!("It needs these two lines, once each, around the results:\n    {START}\n    {END}"),
+        ));
+    };
+    let Some((_, after)) = rest.split_once(END) else {
+        return Err(Problem::new(README, "The line that ends the results comes before the line that starts them."));
+    };
+    Ok(format!("{before}{START}\n{section}{END}{after}"))
+}
+
+/// Fits 80 columns and uses no colour.
+pub fn terminal(saved: &Saved) -> String {
+    let counted: Vec<_> = saved.runs.iter().filter(|r| r.counted).collect();
+    let mut out = format!(
+        "{} counted, {} from before the code freeze",
+        runs_word(counted.len()),
+        saved.runs.len() - counted.len()
+    );
+    if saved.manual > 0 {
+        let _ = write!(out, ", {} manual folder{} skipped", saved.manual, if saved.manual == 1 { "" } else { "s" });
+    }
+    out.push_str("\n\n");
+    for (name, runs) in groups(&counted) {
+        let passed = runs.iter().filter(|r| r.passed()).count();
+        let score = if runs.is_empty() { "none yet".into() } else { format!("{passed} of {} passed", runs.len()) };
+        let _ = write!(out, "  {name:<34}{score}");
+        if GROUPS.iter().any(|g| g.2 == name) && runs.len() < WANTED {
+            let _ = write!(out, ", {} more to run", WANTED - runs.len());
+        }
+        out.push('\n');
+    }
+    let failed: Vec<_> = counted.iter().filter(|r| !r.passed()).collect();
+    if !failed.is_empty() {
+        out.push_str("\nFailed:\n");
+        for run in failed {
+            let _ = writeln!(out, "  {}: {}", run.run, why(run));
+        }
+    }
+    out
+}
