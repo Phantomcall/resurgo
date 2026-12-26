@@ -154,6 +154,13 @@ fn the_timeline_counts_from_the_fault() {
     let evidence: Value = serde_json::from_str(&read(&repo, EVIDENCE)).unwrap();
     assert_eq!(evidence["runs"][0]["timeline"]["steps"][1], json!({ "step": "fencing", "after_ms": 10_854 }));
 
+    // Lifeline doesn't always know which worker the machine was on. That must not stop the report.
+    recovery["from"] = Value::Null;
+    write(&repo, "r-0001", "recovery.json", &recovery);
+    report(&repo, false).unwrap();
+    let evidence: Value = serde_json::from_str(&read(&repo, EVIDENCE)).unwrap();
+    assert_eq!(evidence["runs"][0]["timeline"]["from"], Value::Null);
+
     recovery["steps"][0]["at"] = json!("2026-12-31T09:59:59Z");
     write(&repo, "r-0001", "recovery.json", &recovery);
     assert!(report(&repo, false).unwrap_err()[0].what.contains("Check the clocks"));

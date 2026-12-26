@@ -169,7 +169,7 @@ function Detail({ run }: { run: Run }) {
 /** From the fault to the first good answer, to scale. Short steps sit close together, so their words go in a list. */
 function Timeline({ run }: { run: Run }) {
   if (!run.timeline) return <p className="quiet">No recovery was saved for this run, so there is no timeline.</p>;
-  const { machine, from, to: there, steps } = run.timeline, text = stepWords({ machine, from, to: there });
+  const { machine, from, to: there, steps } = run.timeline, text = stepWords({ machine, from, to: there }), server = from ?? "The server";
   const known = STEPS.flatMap((s) => steps.filter((x) => x.step === s));
   const end = Math.max(run.first_good_answer_ms ?? 0, ...known.map((s) => s.after_ms), 1), at = (ms: number) => `${(ms / end) * 100}%`;
   const part = (n: number) => { const s = known[n]!.step; return s === "suspected" ? "doubt" : s === "fencing" ? "power" : "move"; };
@@ -180,7 +180,7 @@ function Timeline({ run }: { run: Run }) {
         {known.map((s, n) => s.step !== "done" && <i key={s.step} data-part={part(n)} style={{ left: at(s.after_ms), width: `calc(${at((known[n + 1]?.after_ms ?? end) - s.after_ms)} + 1px)` }} />)}
       </div>
       <ol className="steps">
-        <li><span>0.00 s</span><span>{{ power: `${from} loses power`, network: `${from} loses its network`, pause: `virtax is paused on ${from}` }[run.fault]}</span></li>
+        <li><span>0.00 s</span><span>{{ power: `${server} loses power`, network: `${server} loses its network`, pause: `virtax is paused on ${from ?? "the server"}` }[run.fault]}</span></li>
         {known.map((s) => <li key={s.step}><span>{(s.after_ms / 1000).toFixed(2)} s</span><span>{text[s.step]}</span></li>)}
         {run.first_good_answer_ms === null && <li data-state="stopped"><span /><span>{machine} never answered again<em><Mark kind="bad" />Stopped here</em></span></li>}
       </ol>

@@ -2,13 +2,13 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import type { Live } from "../src/live/connection.ts";
-import { type Recovery, type StepTime, recoveries } from "../src/live/contract.ts";
+import { type Recovery, type StepTime, type Worker, recoveries, status } from "../src/live/contract.ts";
 import { parseEvidence, worstFirst } from "../src/live/evidence.ts";
-import { byHand, clusterNow, ending, needsPerson, showing, snapshotAge, timings } from "../src/live/view.ts";
+import { byHand, clusterNow, ending, needsPerson, showing, silentFor, snapshotAge, timings } from "../src/live/view.ts";
 
 const step = (name: StepTime["step"], at: number): StepTime => ({ step: name, at });
 const recovery = (change: Partial<Recovery>): Recovery => ({
-  id: "rec_1", machine: "shop", from: "worker-0", to: "worker-1", point: "pnt_1", result: "done", reason: null, may_retry: false, refused: false, steps: [], ...change,
+  id: "rec_1", machine: "shop", from: "worker-0", to: "worker-1", point: "pnt_1", result: "done", reason: null, may_retry: false, refused: false, called_off: false, steps: [], ...change,
 });
 
 /** Copied from results/manual-2026-12-26-lifeline, and the last two from manual-2026-12-26-restore-fixes: what Lifeline really saved, with the fields this page doesn't use. */
@@ -34,10 +34,32 @@ test("only a recovery that left a machine down is a failure", () => {
   const all = recoveries([cut, power_broken, refused, alive_again], "recoveries");
   assert.deepEqual(all.map(ending), ["back", "failed", "refused", "called off"]);
   assert.deepEqual(all.map(needsPerson), [false, true, false, false]);
-  // In other words, or from an API without these fields, it is shown as a failure rather than hidden.
+  // Newer records have a field for it, and then the words don't matter.
+  const [newer] = recoveries([{ ...(alive_again as object), called_off: true, reason: "the worker returned" }], "recoveries");
+  assert.deepEqual([ending(newer!), needsPerson(newer!)], ["called off", false]);
+  // The server is back, but Lifeline had already asked for its power to be cut: the machine was left there as well.
+  const asked = "worker-0 is alive again, but Lifeline had asked for its power to be cut. Nothing was restored. If the power was cut, shop started again without its memory";
+  const [cut_asked] = recoveries([{ ...(alive_again as object), called_off: false, cuts: { "worker-0": "2026-12-26T18:00:00Z" }, reason: asked }], "recoveries");
+  assert.deepEqual([ending(cut_asked!), needsPerson(cut_asked!), ending({ ...cut_asked!, may_retry: false })], ["called off", false, "failed"]);
+  // Without the field and in other words, or from an API that leaves these fields out, it is shown as a failure rather than hidden.
   assert.equal(ending({ ...all[3]!, reason: "the worker returned" }), "failed");
   const [bare] = recoveries([{ ...(alive_again as object), may_retry: undefined, refused: undefined }], "recoveries");
   assert.deepEqual([ending(bare!), needsPerson(bare!)], ["failed", true]);
+});
+
+test("a recovery without a result is an error, not one that never ends", () => {
+  assert.throws(() => recoveries([{ ...(saved.cut as object), result: undefined }], "recoveries"), /recoveries\[0\]\.result should be one of running, done, failed, but it is nothing/);
+});
+
+test("silence is measured on the cluster's own clock", () => {
+  const live: Live = { link: "live", status: null, recoveries: [], alerts: [], heardAt: 50_000, clockAhead: 0, problem: null };
+  const w: Worker = { name: "worker-0", health: "alive", power: "on", last_heard_at: 10_000 };
+  assert.equal(silentFor(w, { ...live, saidAt: 13_900 }), null);
+  assert.equal(silentFor(w, { ...live, saidAt: 14_000 }), 4);
+  assert.equal(silentFor({ ...w, health: "dead" }, { ...live, saidAt: 14_000 }), null);
+  assert.equal(silentFor({ ...w, last_heard_at: null }, { ...live, saidAt: 14_000 }), null);
+  const read = status({ machines: [], workers: [{ name: "a", health: "alive", power: "on" }, { name: "b", health: "alive", power: "on", last_heard_at: "2026-12-26T10:00:05.120Z" }] }, "status");
+  assert.deepEqual(read.workers.map((w) => w.last_heard_at), [null, Date.parse("2026-12-26T10:00:05.120Z")]);
 });
 
 test("a restore by hand has no dead server, so that step isn't listed", () => {
@@ -98,4 +120,6 @@ test("reads the file the Rust report writes, with failures first", () => {
   assert.deepEqual(worstFirst(evidence.runs).map((r) => [r.run, r.result]), [["r-0002", "fail"], ["r-0003", "pass"], ["r-0001", "pass"]]);
   assert.equal(evidence.runs[1]?.first_good_answer_ms, null);
   assert.deepEqual(evidence.runs[0]?.timeline?.steps[1], { step: "fencing", after_ms: 10_790 });
+  const [run] = evidence.runs, unknown = { counted_from: "2026-12-30T19:00:00Z", runs: [{ ...run, fault_at: "2026-12-31T10:00:00Z", timeline: { ...run!.timeline, from: null } }] };
+  assert.equal(parseEvidence(unknown).runs[0]!.timeline!.from, null);
 });

@@ -1,6 +1,6 @@
 /** What the screen says, worked out from the API's answers. No layout and no colour here. */
 import type { Live } from "./connection.ts";
-import { STEPS, type Machine, type Recovery, type Step } from "./contract.ts";
+import { STEPS, type Machine, type Recovery, type Step, type Worker } from "./contract.ts";
 
 /** The cluster's time now, or its time at the last news if contact is lost. Ages must not keep growing by guesswork. */
 export function clusterNow(live: Live, now: number): number {
@@ -12,16 +12,27 @@ export function snapshotAge(machine: Machine, clusterTime: number): number | nul
   return machine.last_ready_at === null ? null : Math.max(0, clusterTime - machine.last_ready_at) / 1000;
 }
 
+/** Checks come every second. This leaves room for one that got lost. */
+export const SILENT = 4;
+/** Seconds since a server that virtax still calls alive last answered. Null while it answers, or when nobody knows. */
+export function silentFor(w: Worker, live: Live): number | null {
+  if (w.health !== "alive" || w.last_heard_at === null || live.heardAt === null) return null;
+  const silent = ((live.saidAt ?? live.heardAt + live.clockAhead) - w.last_heard_at) / 1000;
+  return silent >= SILENT ? silent : null;
+}
+
 /** Someone ran `resurgo restore`. No server had to die for it, so it starts at the second step. */
 export const byHand = (r: Pick<Recovery, "steps">) => r.steps.length > 0 && !r.steps.some((s) => s.step === "suspected");
 
+const LEFT_THERE = / is alive again, (so its power was not cut|but Lifeline had asked for its power to be cut)/;
 export type Ending = "running" | "back" | "refused" | "called off" | "failed";
 /** How a recovery ended. Only `failed` left a machine that should have been moved and wasn't. */
 export function ending(r: Recovery): Ending {
   if (r.result !== "failed") return r.result === "done" ? "back" : "running";
   if (r.refused) return "refused";
-  // Lifeline has no field for this one. If its words change, this is shown as a failure, never the other way round.
-  return r.may_retry && /is alive again, so its power was not cut/.test(r.reason ?? "") ? "called off" : "failed";
+  // Lifeline doesn't set the field when it had already asked for a power cut, but it left the machine there all the
+  // same. Then only the words say so, as in records from before it had the field.
+  return r.called_off || (r.may_retry && LEFT_THERE.test(r.reason ?? "")) ? "called off" : "failed";
 }
 /** The machine stays down until a person does something. */
 export const needsPerson = (r: Recovery) => ending(r) === "failed" && !r.may_retry;

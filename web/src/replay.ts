@@ -73,8 +73,8 @@ export function script(group: Recovery[], options: { workers?: string[]; others?
       });
       const workers = names.map((name): Worker => {
         const mine = recoveries.filter((r) => r.from === name && r.steps.length > 0 && !byHand(r) && ending(r) !== "called off");
-        if (!mine.length) return { name, health: "alive", power: "on" };
-        return { name, health: "dead", power: mine.some((r) => r.steps.some((s) => s.step === "choosing")) ? "off" : "unknown" };
+        if (!mine.length) return { name, health: "alive", power: "on", last_heard_at: null };
+        return { name, health: "dead", power: mine.some((r) => r.steps.some((s) => s.step === "choosing")) ? "off" : "unknown", last_heard_at: null };
       });
       const machines = recoveries.map((r): Machine => {
         const moved = r.steps.some((s) => s.step === "rerouting" || s.step === "done") && r.to !== null;
@@ -111,7 +111,7 @@ export const together = (all: Recovery[], id: string): Recovery[] => {
  */
 const CUT = Date.parse("2026-12-26T08:59:06.422Z");
 const moved = (id: string, machine: string, point: string, times: [suspected: string, fencing: string, choosing: string, retiring: string, restoring: string, rerouting: string, done: string]): Recovery => ({
-  id, machine, from: "worker-0", to: "worker-1", point, result: "done", reason: null, may_retry: false, refused: false,
+  id, machine, from: "worker-0", to: "worker-1", point, result: "done", reason: null, may_retry: false, refused: false, called_off: false,
   steps: times.map((at, n) => ({ step: STEPS[n]!, at: Date.parse(`2026-12-26T08:59:${at}Z`) })),
 });
 export const recorded: Recovery[] = [

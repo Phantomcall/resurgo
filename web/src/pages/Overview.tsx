@@ -64,7 +64,7 @@ export function Overview({ live }: { live: Live }) {
         {story.offer === "replay" && last && <p className="next"><a className="button" href={to("recoveries", last.id)}>Watch it again, slowly</a></p>}
         {!story.show && last && live.link === "live" && (
           <p className="next quiet">
-            Last recovery: <a href={to("recoveries", last.id)}>{last.machine}, {last.result === "done" ? seconds(timings(last, now).total) : ending(last) === "called off" ? "not needed" : "not restored"}</a>
+            Last recovery: <a href={to("recoveries", last.id)}>{last.machine}, {last.result === "done" ? seconds(timings(last, now).total) : ending(last) === "called off" ? "called off" : "not restored"}</a>
           </p>
         )}
       </div>
@@ -80,7 +80,7 @@ function Table({ live, now }: { live: Live; now: number }) {
   return (
     <section className="table" aria-label="Servers and machines">
       {workers.map((w) => {
-        const words = lost ? unknown : workerWords(w), mine = machines.filter((m) => m.worker === w.name);
+        const words = lost ? unknown : workerWords(w, live), mine = machines.filter((m) => m.worker === w.name);
         return (
           <table key={w.name}>
             <caption><b>{w.name}</b><span data-mark={words.mark}><Mark kind={words.mark} />{words.text}</span></caption>

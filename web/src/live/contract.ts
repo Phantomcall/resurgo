@@ -1,6 +1,7 @@
 /**
- * The status API, as section 8 of the PRD describes it, plus three fields that Lifeline saves with each recovery:
- * `reason`, `may_retry` and `refused`. Without the last two, every recovery that failed looks as if it needs a person.
+ * The status API, as section 8 of the PRD describes it, plus `last_heard_at` for each worker and four fields that
+ * Lifeline saves with each recovery: `reason`, `may_retry`, `refused` and `called_off`. Without the last three, every
+ * recovery that failed looks as if it needs a person.
  * Every answer is checked here, so a change on the server shows up as one clear message
  * and not as a wrong number on the screen.
  */
@@ -20,7 +21,14 @@ export type Machine = {
   strict: boolean;
   warning: string | null;
 };
-export type Worker = { name: string; health: "alive" | "dead"; power: "on" | "off" | "unknown" };
+export type Worker = {
+  name: string;
+  /** What virtax says. It needs 7 to 15 seconds to notice that a server is gone. */
+  health: "alive" | "dead";
+  power: "on" | "off" | "unknown";
+  /** When the server last answered Resurgo's own check, one a second. A server can answer while its virtax program hangs. */
+  last_heard_at: number | null;
+};
 export type Status = { machines: Machine[]; workers: Worker[] };
 /** Lifeline saves a step before doing it, so `at` is when the step began. For `done`, it is the end. */
 export type StepTime = { step: Step; at: number };
@@ -38,6 +46,8 @@ export type Recovery = {
   may_retry: boolean;
   /** A restore by hand that was turned down before anything was done. It says nothing about the machine. */
   refused: boolean;
+  /** The server was alive again before Lifeline asked for its power to be cut, so the machine was left there. It may have restarted. */
+  called_off: boolean;
   steps: StepTime[];
 };
 export type Event = {
@@ -90,7 +100,9 @@ export const status: Read<Status> = shape<Status>({
       warning: maybe(text),
     }),
   ),
-  workers: list(shape<Worker>({ name: text, health: oneOf(["alive", "dead"]), power: oneOf(["on", "off", "unknown"]) })),
+  workers: list(
+    shape<Worker>({ name: text, health: oneOf(["alive", "dead"]), power: oneOf(["on", "off", "unknown"]), last_heard_at: maybe(time) }),
+  ),
 });
 
 export const recoveries: Read<Recovery[]> = list(
@@ -100,10 +112,11 @@ export const recoveries: Read<Recovery[]> = list(
     from: maybe(text),
     to: maybe(text),
     point: maybe(text),
-    result: (v, w) => maybe(oneOf(["running", "done", "failed"]))(v, w) ?? "running",
+    result: oneOf(["running", "done", "failed"]),
     reason: maybe(text),
     may_retry: (v, w) => maybe(flag)(v, w) ?? false,
     refused: (v, w) => maybe(flag)(v, w) ?? false,
+    called_off: (v, w) => maybe(flag)(v, w) ?? false,
     steps: list(shape<StepTime>({ step: oneOf(STEPS), at: time })),
   }),
 );

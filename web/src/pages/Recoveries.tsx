@@ -13,7 +13,7 @@ const PARTS = [
 ] as const satisfies { id: string; name: string; steps: Step[] }[];
 
 const MARKS = { back: "good", running: "wait", failed: "bad", refused: "none", "called off": "none" } as const;
-const WORDS = { running: "Running now", failed: "Not restored", refused: "Refused", "called off": "Not needed" } as const;
+const WORDS = { running: "Running now", failed: "Not restored", refused: "Refused", "called off": "Called off" } as const;
 
 const day = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", second: "2-digit" });
 const began = (r: Recovery) => Math.min(...r.steps.map((s) => s.at));
@@ -21,14 +21,14 @@ const began = (r: Recovery) => Math.min(...r.steps.map((s) => s.at));
 export function Recoveries({ live, missing }: { live: Live; missing: string | null }) {
   const now = Date.now() + live.clockAhead;
   const all = live.recoveries.filter((r) => r.steps.length > 0).sort((a, b) => began(b) - began(a));
-  // A refused request, or one that turned out not to be needed, is neither a success nor a failure.
+  // A refused request, or a recovery that was called off, is neither a success nor a failure.
   const tried = all.filter((r) => ending(r) !== "refused" && ending(r) !== "called off");
   const failed = tried.filter((r) => ending(r) === "failed"), back = tried.filter((r) => ending(r) === "back");
   // A later recovery may have brought it back, and a machine that Lifeline doesn't know can't be missing.
   const missed = [...new Set(all.map((r) => r.machine))].filter((name) => { const r = all.find((r) => r.machine === name && ending(r) !== "refused"); return r && needsPerson(r) && r.from !== null; });
   const longest = Math.max(...all.map((r) => timings(r, now).total), 0.001);
   const head = !all.length ? "No recoveries yet."
-    : !tried.length ? "Nothing had to be moved."
+    : !tried.length ? "Nothing was moved."
     : failed.length ? `${failed.length} of ${tried.length} ${tried.length > 1 ? "recoveries" : "recovery"} failed.`
     : back.length === tried.length ? (tried.length > 1 ? `All ${tried.length} recoveries worked.` : "One recovery, and it worked.")
     : "A recovery is running now.";
