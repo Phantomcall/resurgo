@@ -1,0 +1,175 @@
+//! What Lifeline needs from virtax, and nothing more, so that recovery can be tested without a cluster.
+
+use std::collections::BTreeMap;
+use std::future::Future;
+use std::time::{Duration, SystemTime};
+
+use serde::{Deserialize, Serialize};
+
+/// A machine with this label set to `true` is protected.
+pub const PROTECT: &str = "resurgo/protect";
+/// On every point Resurgo takes: the name of the machine it is of. Ids change in a recovery, the name does not.
+pub const MACHINE: &str = "resurgo/machine";
+/// On what a recovery makes, so that it is found again instead of made twice after a crash.
+pub const RECOVERY: &str = "resurgo/recovery";
+/// On a disk copied for a recovery: the frozen disk it came from.
+pub const COPY_OF: &str = "resurgo/copy-of";
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Phase {
+    Running,
+    Paused,
+    Stopped,
+    Hibernated,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Net {
+    pub name: String,
+    /// The names it is found by on its network.
+    pub names: Vec<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Machine {
+    pub id: String,
+    pub name: String,
+    pub labels: BTreeMap<String, String>,
+    pub tags: Vec<String>,
+    pub worker: Option<String>,
+    pub phase: Phase,
+    pub nets: Vec<Net>,
+    pub memory: u64,
+    /// Why its last start was called off.
+    pub called_off: Option<String>,
+}
+
+impl Machine {
+    pub fn is_protected(&self) -> bool {
+        self.labels.get(PROTECT).is_some_and(|value| value == "true")
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum PointState {
+    Keeping,
+    Ready,
+    Failed(String),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Point {
+    pub id: String,
+    /// The value of its [`MACHINE`] label.
+    pub machine: String,
+    /// The id of the machine it was taken of.
+    pub of: String,
+    pub made: SystemTime,
+    pub state: PointState,
+    /// The name of each block, with its frozen disk.
+    pub disks: Vec<(String, String)>,
+    pub memory: u64,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Worker {
+    pub name: String,
+    pub alive: bool,
+    /// Whether new machines may be put on it.
+    pub open: bool,
+    /// How much more memory its machines may be given. None when it has not said.
+    pub room: Option<u64>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Port {
+    pub id: String,
+    pub net: String,
+    pub port: u16,
+    pub tcp: bool,
+}
+
+/// A machine to start from a point.
+#[derive(Clone, Debug)]
+pub struct Restore {
+    pub point: String,
+    /// The name of each block, with the disk it gets.
+    pub disks: Vec<(String, String)>,
+    pub name: String,
+    pub labels: BTreeMap<String, String>,
+    pub tags: Vec<String>,
+    pub worker: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Failure {
+    /// What was named is not there.
+    Gone,
+    /// It may work later. Whether the change was made is not always known.
+    Later(String),
+    /// Asking again will not help.
+    Refused(String),
+}
+
+impl std::fmt::Display for Failure {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Gone => f.write_str("it is not there"),
+            Self::Later(why) | Self::Refused(why) => f.write_str(why),
+        }
+    }
+}
+
+pub type Answer<T> = Result<T, Failure>;
+
+/// Every call may be repeated without harm, except [`Cluster::capture`], [`Cluster::copy_disk`] and
+/// [`Cluster::restore`]: what those make carries a label to find it by.
+pub trait Cluster: Send + Sync + 'static {
+    fn workers(&self) -> impl Future<Output = Answer<Vec<Worker>>> + Send;
+    fn machines(&self) -> impl Future<Output = Answer<Vec<Machine>>> + Send;
+    fn machine(&self, id: &str) -> impl Future<Output = Answer<Machine>> + Send;
+    /// The points Resurgo took of the machine with this name.
+    fn points(&self, machine: &str) -> impl Future<Output = Answer<Vec<Point>>> + Send;
+    /// Takes a point and answers its id. It is not ready yet.
+    fn capture(&self, machine: &Machine) -> impl Future<Output = Answer<String>> + Send;
+    /// Answers once the point is ready, or refuses once it has failed.
+    fn point_ready(&self, point: &str) -> impl Future<Output = Answer<()>> + Send;
+    fn remove_point(&self, point: &str) -> impl Future<Output = Answer<()>> + Send;
+    /// The public ports that lead to this machine.
+    fn ports(&self, machine: &str) -> impl Future<Output = Answer<Vec<Port>>> + Send;
+    /// The copies made for a recovery: the frozen disk, then its copy.
+    fn copies(&self, recovery: &str) -> impl Future<Output = Answer<Vec<(String, String)>>> + Send;
+    fn copy_disk(&self, disk: &str, recovery: &str) -> impl Future<Output = Answer<String>> + Send;
+    /// Answers once the disk is ready, or refuses once it has failed.
+    fn disk_ready(&self, disk: &str) -> impl Future<Output = Answer<()>> + Send;
+    fn remove_disk(&self, disk: &str) -> impl Future<Output = Answer<()>> + Send;
+    fn restore(&self, restore: Restore) -> impl Future<Output = Answer<String>> + Send;
+    fn force_stop(&self, machine: &str) -> impl Future<Output = Answer<()>> + Send;
+    fn remove_machine(&self, machine: &str) -> impl Future<Output = Answer<()>> + Send;
+    fn set_names(&self, machine: &str, net: &Net) -> impl Future<Output = Answer<()>> + Send;
+    fn route(&self, port: &Port, machine: &str) -> impl Future<Output = Answer<()>> + Send;
+    /// Whether something listens on this port inside the machine. None when that cannot be asked of this machine.
+    fn listens(&self, machine: &str, port: u16) -> impl Future<Output = Answer<Option<bool>>> + Send;
+}
+
+/// Asks again until it works, is refused, or the time is up. Every attempt has a limit of its own.
+pub async fn insist<T, F>(what: &str, limit: Duration, mut ask: impl FnMut() -> F) -> Answer<T>
+where
+    F: Future<Output = Answer<T>>,
+{
+    const ATTEMPT: Duration = Duration::from_secs(12);
+    let end = tokio::time::Instant::now() + limit;
+    loop {
+        let left = end.saturating_duration_since(tokio::time::Instant::now());
+        let why = match tokio::time::timeout(ATTEMPT.min(left), ask()).await {
+            Ok(Err(Failure::Later(why))) => why,
+            Ok(answer) => return answer,
+            Err(_) => "no answer in time".to_owned(),
+        };
+        if tokio::time::Instant::now() + Duration::from_millis(250) >= end {
+            return Err(Failure::Later(format!("cannot {what}: {why}")));
+        }
+        tracing::debug!(what, why, "asking again");
+        tokio::time::sleep(Duration::from_millis(250)).await;
+    }
+}

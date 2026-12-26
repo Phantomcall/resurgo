@@ -1,0 +1,5 @@
+# The virtax SDK needs 1.100. rustup installs this version the first time you run cargo here.
+[toolchain]
+channel = "1.100.0"
+profile = "minimal"
+components = ["clippy", "rustfmt"]
