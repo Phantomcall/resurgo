@@ -1,0 +1,18 @@
+[09:54:34.713] 25 snapshots, most points at once so far: 4
+[09:56:50.741] 50 snapshots, most points at once so far: 4
+[09:58:59.053] 75 snapshots, most points at once so far: 4
+[10:01:19.342] 100 snapshots, most points at once so far: 4
+[10:03:24.053] 125 snapshots, most points at once so far: 4
+[10:05:49.946] 150 snapshots, most points at once so far: 4
+[10:08:05.112] 175 snapshots, most points at once so far: 4
+[10:10:10.787] ms for a snapshot, by quarter (median, longest): [(235, 11740), (266, 7556), (246, 9720), (249, 8672)]
+[10:10:10.788] FAIL  200 snapshots without an error in 1057 s, 6 warnings, 9 skips logged, 1042474 requests served
+[10:10:10.789]     2026-12-26T09:56:30.280828Z  WARN resurgo::snapshots: snapshots skipped: the last one took too long machine="shop" skipped=2
+[10:10:10.789]     2026-12-26T09:58:08.737221Z  WARN resurgo::snapshots: snapshots skipped: the last one took too long machine="shop" skipped=1
+[10:10:10.789]     2026-12-26T10:00:25.175356Z ERROR resurgo::engine: ALERT: cannot see the cluster, so a dead worker goes unnoticed: no answer in time
+[10:10:10.789]     2026-12-26T10:00:26.093732Z  WARN resurgo::snapshots: snapshots skipped: the last one took too long machine="shop" skipped=1
+[10:10:10.789]     2026-12-26T10:00:28.522364Z  WARN resurgo::detect: suspected: virtax reports the worker as dead worker="worker-0"
+[10:10:10.789] ok    never more than 5 points at once 4
+[10:10:10.797] FAIL  the service kept running 10266 answers, longest gap 6.18 s, 3.0 allowed
+[10:10:12.310] ok    a further capture works and exactly 3 points are left ['pnt_6ad03bd1327fac09e43e', 'pnt_8724bb71916156ede8b5', 'pnt_785a5657f12f263edc50']
+[10:10:12.319] gate2: 2 of 4 checks passed

@@ -1,0 +1,10 @@
+[09:29:11.460] 8 clients, wait   0 ms: 7 writes a second, reply after 728 ms (median), 1235 ms (95%), 2355 ms (longest)
+[09:29:11.461]    2.6 snapshots a second
+[09:29:22.465] 8 clients, wait  25 ms: 12 writes a second, reply after 659 ms (median), 875 ms (95%), 3725 ms (longest)
+[09:29:22.466]    2.6 snapshots a second
+[09:29:33.471] 8 clients, wait  50 ms: 11 writes a second, reply after 590 ms (median), 902 ms (95%), 7185 ms (longest)
+[09:29:33.471]    1.9 snapshots a second
+[09:29:44.476] 8 clients, wait 100 ms: 13 writes a second, reply after 623 ms (median), 897 ms (95%), 903 ms (longest)
+[09:29:44.476]    1.8 snapshots a second
+[09:29:55.481] 8 clients, wait 200 ms: 12 writes a second, reply after 709 ms (median), 746 ms (95%), 749 ms (longest)
+[09:29:55.481]    1.5 snapshots a second

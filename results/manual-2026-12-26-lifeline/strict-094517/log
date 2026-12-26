@@ -1,0 +1,38 @@
+[09:47:55.409] without snapshots or proxy: 1937 writes a second, reply after 4 ms (median), 8 ms (95%), 1023 ms (longest)
+[09:48:14.727] strict mode: 12 writes a second, reply after 688 ms (median), 859 ms (95%), 860 ms (longest)
+[09:48:14.900] POWER CUT on worker-0, 207 writes confirmed so far
+[09:48:26.164] ok    rec_0001 is done None
+[09:48:27.266] writes are confirmed again 12.5 s after the cut
+[09:48:36.282] the log has 10052 writes, read in 4.0 s, 1 tries
+[09:48:36.283] ok    no confirmed write is lost 0 of 262 lost []
+[09:48:36.283] requests past the proxy, before the cut: 30 of 79 answered within 1 s
+[09:49:11.495] ok    shop: still one copy after worker-0 is back [('mch_dc9a9844a6feb99351c6', 'running', 'worker-1')]
+[09:49:14.622] ok    shop: still counting ({'counter': 401, 'boot': 'a2f2cd4b', 'disk': 400}, {'counter': 411, 'boot': 'a2f2cd4b', 'disk': 406})
+[09:49:15.234] strict mode: 11 writes a second, reply after 719 ms (median), 908 ms (95%), 911 ms (longest)
+[09:49:15.415] POWER CUT on worker-1, 718 writes confirmed so far
+[09:49:29.188] ok    rec_0002 is done None
+[09:49:30.391] writes are confirmed again 15.1 s after the cut
+[09:49:36.513] the log has 10539 writes, read in 1.1 s, 1 tries
+[09:49:36.515] ok    no confirmed write is lost 0 of 789 lost []
+[09:49:36.515] requests past the proxy, before the cut: 19 of 80 answered within 1 s
+[09:50:11.713] ok    shop: still one copy after worker-1 is back [('mch_a357c422b7144b6d4b74', 'running', 'worker-0')]
+[09:50:14.618] ok    shop: still counting ({'counter': 664, 'boot': 'a2f2cd4b', 'disk': 663}, {'counter': 671, 'boot': 'a2f2cd4b', 'disk': 669})
+[09:50:14.760] strict mode: 9 writes a second, reply after 842 ms (median), 1190 ms (95%), 1192 ms (longest)
+[09:50:14.928] POWER CUT on worker-0, 1189 writes confirmed so far
+[09:50:25.951] ok    rec_0003 is done None
+[09:50:26.954] writes are confirmed again 12.1 s after the cut
+[09:50:33.269] the log has 11011 writes, read in 1.3 s, 1 tries
+[09:50:33.271] ok    no confirmed write is lost 0 of 1253 lost []
+[09:50:33.272] requests past the proxy, before the cut: 45 of 79 answered within 1 s
+[09:51:08.634] ok    shop: still one copy after worker-0 is back [('mch_26577379f7e2a7b369dd', 'running', 'worker-1')]
+[09:51:10.691] ok    shop: still counting ({'counter': 928, 'boot': 'a2f2cd4b', 'disk': 926}, {'counter': 937, 'boot': 'a2f2cd4b', 'disk': 936})
+[09:51:11.049] strict mode: 10 writes a second, reply after 842 ms (median), 973 ms (95%), 974 ms (longest)
+[09:51:11.221] POWER CUT on worker-1, 1661 writes confirmed so far
+[09:51:27.006] ok    rec_0004 is done None
+[09:51:28.212] writes are confirmed again 17.1 s after the cut
+[09:51:34.048] the log has 11483 writes, read in 0.8 s, 1 tries
+[09:51:34.050] ok    no confirmed write is lost 0 of 1733 lost []
+[09:51:34.051] requests past the proxy, before the cut: 46 of 79 answered within 1 s
+[09:52:13.869] ok    shop: still one copy after worker-1 is back [('mch_95e72ea316264ef5ba9f', 'running', 'worker-0')]
+[09:52:15.979] ok    shop: still counting ({'counter': 1256, 'boot': 'a2f2cd4b', 'disk': 1254}, {'counter': 1260, 'boot': 'a2f2cd4b', 'disk': 1258})
+[09:52:15.996] strict: 16 of 16 checks passed

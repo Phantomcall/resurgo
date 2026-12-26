@@ -1,0 +1,85 @@
+10:58:01 write 2 MB/s 175/s wait 0 ms | read 0 MB/s | discard 0 MB/s 0/s | flush 0/s 0 ms | inflight 0 | dirty 1 MB writeback 0 MB
+10:58:02 write 13 MB/s 944/s wait 0 ms | read 0 MB/s | discard 0 MB/s 0/s | flush 0/s 0 ms | inflight 0 | dirty 0 MB writeback 0 MB
+10:58:03 write 4 MB/s 511/s wait 0 ms | read 0 MB/s | discard 0 MB/s 0/s | flush 0/s 0 ms | inflight 0 | dirty 0 MB writeback 0 MB
+10:58:04 write 2 MB/s 156/s wait 0 ms | read 0 MB/s | discard 0 MB/s 0/s | flush 0/s 0 ms | inflight 0 | dirty 0 MB writeback 0 MB
+10:58:05 write 2 MB/s 163/s wait 0 ms | read 0 MB/s | discard 0 MB/s 0/s | flush 0/s 0 ms | inflight 0 | dirty 0 MB writeback 0 MB
+10:58:06 write 2 MB/s 162/s wait 0 ms | read 0 MB/s | discard 0 MB/s 0/s | flush 0/s 0 ms | inflight 0 | dirty 0 MB writeback 0 MB
+10:58:07 write 2 MB/s 158/s wait 0 ms | read 0 MB/s | discard 0 MB/s 0/s | flush 0/s 0 ms | inflight 0 | dirty 0 MB writeback 0 MB
+10:58:08 write 20 MB/s 415/s wait 0 ms | read 0 MB/s | discard 0 MB/s 0/s | flush 0/s 0 ms | inflight 0 | dirty 0 MB writeback 0 MB
+10:58:09 write 3 MB/s 324/s wait 0 ms | read 0 MB/s | discard 0 MB/s 0/s | flush 0/s 0 ms | inflight 0 | dirty 0 MB writeback 0 MB
+10:58:10 write 2 MB/s 179/s wait 0 ms | read 0 MB/s | discard 0 MB/s 0/s | flush 0/s 0 ms | inflight 0 | dirty 0 MB writeback 0 MB
+10:58:11 write 2 MB/s 256/s wait 0 ms | read 0 MB/s | discard 0 MB/s 0/s | flush 0/s 0 ms | inflight 0 | dirty 1 MB writeback 0 MB
+10:58:12 write 4 MB/s 496/s wait 1 ms | read 0 MB/s | discard 0 MB/s 0/s | flush 0/s 0 ms | inflight 0 | dirty 0 MB writeback 0 MB
+10:58:13 write 2 MB/s 190/s wait 0 ms | read 0 MB/s | discard 0 MB/s 0/s | flush 0/s 0 ms | inflight 0 | dirty 11 MB writeback 0 MB
+10:58:14 write 2 MB/s 244/s wait 0 ms | read 0 MB/s | discard 0 MB/s 0/s | flush 0/s 0 ms | inflight 0 | dirty 13 MB writeback 0 MB
+10:58:15 write 2 MB/s 158/s wait 0 ms | read 0 MB/s | discard 0 MB/s 0/s | flush 0/s 0 ms | inflight 0 | dirty 11 MB writeback 0 MB
+10:58:16 write 166 MB/s 2072/s wait 2 ms | read 0 MB/s | discard 0 MB/s 0/s | flush 0/s 0 ms | inflight 0 | dirty 36 MB writeback 0 MB
+10:58:17 write 179 MB/s 3325/s wait 1 ms | read 0 MB/s | discard 0 MB/s 0/s | flush 0/s 0 ms | inflight 6 | dirty 2 MB writeback 2 MB
+10:58:17 SMALL WRITE 425 ms
+10:58:18 write 67 MB/s 2590/s wait 2 ms | read 0 MB/s | discard 0 MB/s 0/s | flush 0/s 0 ms | inflight 0 | dirty 0 MB writeback 0 MB
+10:58:19 write 82 MB/s 3452/s wait 1 ms | read 0 MB/s | discard 0 MB/s 0/s | flush 0/s 0 ms | inflight 0 | dirty 0 MB writeback 0 MB
+10:58:20 write 94 MB/s 3206/s wait 1 ms | read 0 MB/s | discard 0 MB/s 0/s | flush 0/s 0 ms | inflight 0 | dirty 0 MB writeback 0 MB
+10:58:21 write 82 MB/s 3487/s wait 0 ms | read 0 MB/s | discard 0 MB/s 0/s | flush 0/s 0 ms | inflight 0 | dirty 0 MB writeback 0 MB
+10:58:22 write 82 MB/s 3734/s wait 0 ms | read 0 MB/s | discard 0 MB/s 0/s | flush 0/s 0 ms | inflight 0 | dirty 0 MB writeback 0 MB
+10:58:23 write 187 MB/s 3472/s wait 1 ms | read 0 MB/s | discard 0 MB/s 0/s | flush 0/s 0 ms | inflight 118 | dirty 24 MB writeback 42 MB
+10:58:23 SMALL WRITE 514 ms
+10:58:24 write 181 MB/s 3128/s wait 24 ms | read 0 MB/s | discard 0 MB/s 0/s | flush 0/s 0 ms | inflight 5 | dirty 0 MB writeback 2 MB
+10:58:24 SMALL WRITE 529 ms
+10:58:25 SMALL WRITE 231 ms
+10:58:25 write 20 MB/s 1120/s wait 16 ms | read 0 MB/s | discard 0 MB/s 0/s | flush 0/s 0 ms | inflight 0 | dirty 0 MB writeback 0 MB
+10:58:26 write 89 MB/s 3600/s wait 0 ms | read 0 MB/s | discard 0 MB/s 0/s | flush 0/s 0 ms | inflight 0 | dirty 0 MB writeback 0 MB
+10:58:27 write 92 MB/s 4115/s wait 1 ms | read 0 MB/s | discard 0 MB/s 0/s | flush 0/s 0 ms | inflight 0 | dirty 0 MB writeback 0 MB
+10:58:28 write 85 MB/s 4197/s wait 0 ms | read 0 MB/s | discard 0 MB/s 0/s | flush 0/s 0 ms | inflight 13 | dirty 0 MB writeback 0 MB
+10:58:29 write 93 MB/s 3935/s wait 0 ms | read 0 MB/s | discard 0 MB/s 0/s | flush 0/s 0 ms | inflight 5 | dirty 0 MB writeback 0 MB
+10:58:30 write 70 MB/s 3249/s wait 1 ms | read 0 MB/s | discard 0 MB/s 0/s | flush 0/s 0 ms | inflight 0 | dirty 0 MB writeback 0 MB
+10:58:31 write 224 MB/s 3017/s wait 1 ms | read 0 MB/s | discard 0 MB/s 0/s | flush 0/s 0 ms | inflight 112 | dirty 1 MB writeback 15 MB
+10:58:32 SMALL WRITE 831 ms
+10:58:32 write 105 MB/s 1833/s wait 52 ms | read 0 MB/s | discard 0 MB/s 0/s | flush 0/s 0 ms | inflight 0 | dirty 0 MB writeback 0 MB
+10:58:33 write 75 MB/s 2812/s wait 0 ms | read 0 MB/s | discard 0 MB/s 0/s | flush 0/s 0 ms | inflight 8 | dirty 0 MB writeback 1 MB
+10:58:34 SMALL WRITE 836 ms
+10:58:34 write 28 MB/s 1455/s wait 11 ms | read 0 MB/s | discard 0 MB/s 0/s | flush 0/s 0 ms | inflight 0 | dirty 0 MB writeback 0 MB
+10:58:35 write 81 MB/s 3663/s wait 0 ms | read 0 MB/s | discard 0 MB/s 0/s | flush 0/s 0 ms | inflight 0 | dirty 2 MB writeback 0 MB
+10:58:36 write 92 MB/s 3754/s wait 0 ms | read 0 MB/s | discard 0 MB/s 0/s | flush 0/s 0 ms | inflight 3 | dirty 0 MB writeback 0 MB
+10:58:37 write 83 MB/s 3870/s wait 0 ms | read 0 MB/s | discard 0 MB/s 0/s | flush 0/s 0 ms | inflight 0 | dirty 0 MB writeback 0 MB
+10:58:38 write 69 MB/s 3209/s wait 0 ms | read 0 MB/s | discard 0 MB/s 0/s | flush 0/s 0 ms | inflight 0 | dirty 1 MB writeback 0 MB
+10:58:39 write 250 MB/s 2875/s wait 13 ms | read 0 MB/s | discard 0 MB/s 0/s | flush 0/s 0 ms | inflight 0 | dirty 1 MB writeback 0 MB
+10:58:40 write 120 MB/s 2592/s wait 1 ms | read 0 MB/s | discard 0 MB/s 0/s | flush 0/s 0 ms | inflight 10 | dirty 0 MB writeback 0 MB
+10:58:41 SMALL WRITE 708 ms
+10:58:41 write 20 MB/s 1024/s wait 16 ms | read 0 MB/s | discard 0 MB/s 0/s | flush 0/s 0 ms | inflight 0 | dirty 0 MB writeback 0 MB
+10:58:42 write 91 MB/s 3408/s wait 1 ms | read 0 MB/s | discard 0 MB/s 0/s | flush 0/s 0 ms | inflight 0 | dirty 0 MB writeback 0 MB
+10:58:43 write 83 MB/s 3664/s wait 0 ms | read 0 MB/s | discard 0 MB/s 0/s | flush 0/s 0 ms | inflight 0 | dirty 0 MB writeback 0 MB
+10:58:44 SMALL WRITE 203 ms
+10:58:44 write 85 MB/s 2879/s wait 1 ms | read 0 MB/s | discard 0 MB/s 0/s | flush 0/s 0 ms | inflight 0 | dirty 0 MB writeback 0 MB
+10:58:45 write 85 MB/s 3675/s wait 0 ms | read 0 MB/s | discard 0 MB/s 0/s | flush 0/s 0 ms | inflight 0 | dirty 0 MB writeback 0 MB
+10:58:46 write 52 MB/s 2549/s wait 1 ms | read 0 MB/s | discard 0 MB/s 0/s | flush 0/s 0 ms | inflight 5 | dirty 0 MB writeback 0 MB
+10:58:47 write 269 MB/s 3598/s wait 1 ms | read 0 MB/s | discard 0 MB/s 0/s | flush 0/s 0 ms | inflight 0 | dirty 6 MB writeback 0 MB
+10:58:48 write 115 MB/s 2966/s wait 2 ms | read 0 MB/s | discard 0 MB/s 0/s | flush 0/s 0 ms | inflight 0 | dirty 0 MB writeback 0 MB
+10:58:49 write 85 MB/s 4091/s wait 0 ms | read 0 MB/s | discard 0 MB/s 0/s | flush 0/s 0 ms | inflight 0 | dirty 0 MB writeback 0 MB
+10:58:50 write 62 MB/s 2761/s wait 0 ms | read 0 MB/s | discard 0 MB/s 0/s | flush 0/s 0 ms | inflight 15 | dirty 0 MB writeback 0 MB
+10:58:50 SMALL WRITE 237 ms
+10:58:51 write 88 MB/s 4315/s wait 1 ms | read 0 MB/s | discard 0 MB/s 0/s | flush 0/s 0 ms | inflight 0 | dirty 0 MB writeback 0 MB
+10:58:52 write 65 MB/s 2809/s wait 0 ms | read 0 MB/s | discard 0 MB/s 0/s | flush 0/s 0 ms | inflight 14 | dirty 0 MB writeback 10 MB
+10:58:52 SMALL WRITE 243 ms
+10:58:53 write 83 MB/s 3538/s wait 1 ms | read 0 MB/s | discard 0 MB/s 0/s | flush 0/s 0 ms | inflight 0 | dirty 0 MB writeback 0 MB
+10:58:54 write 66 MB/s 2891/s wait 0 ms | read 0 MB/s | discard 0 MB/s 0/s | flush 0/s 0 ms | inflight 9 | dirty 0 MB writeback 0 MB
+10:58:54 SMALL WRITE 229 ms
+10:58:55 write 323 MB/s 4496/s wait 2 ms | read 0 MB/s | discard 0 MB/s 0/s | flush 0/s 0 ms | inflight 9 | dirty 0 MB writeback 0 MB
+10:58:56 SMALL WRITE 837 ms
+10:58:56 write 29 MB/s 1422/s wait 15 ms | read 0 MB/s | discard 0 MB/s 0/s | flush 0/s 0 ms | inflight 0 | dirty 0 MB writeback 0 MB
+10:58:57 write 78 MB/s 3558/s wait 1 ms | read 0 MB/s | discard 0 MB/s 0/s | flush 0/s 0 ms | inflight 3 | dirty 0 MB writeback 0 MB
+10:58:58 write 82 MB/s 3766/s wait 1 ms | read 0 MB/s | discard 0 MB/s 0/s | flush 0/s 0 ms | inflight 0 | dirty 0 MB writeback 0 MB
+10:58:59 write 82 MB/s 3487/s wait 0 ms | read 0 MB/s | discard 0 MB/s 0/s | flush 0/s 0 ms | inflight 0 | dirty 0 MB writeback 0 MB
+10:59:00 write 67 MB/s 2635/s wait 0 ms | read 14 MB/s | discard 0 MB/s 0/s | flush 0/s 0 ms | inflight 18 | dirty 0 MB writeback 1 MB
+10:59:00 SMALL WRITE 476 ms
+10:59:01 write 71 MB/s 2730/s wait 4 ms | read 0 MB/s | discard 0 MB/s 0/s | flush 0/s 0 ms | inflight 0 | dirty 0 MB writeback 0 MB
+10:59:02 write 70 MB/s 3597/s wait 0 ms | read 0 MB/s | discard 0 MB/s 0/s | flush 0/s 0 ms | inflight 9 | dirty 0 MB writeback 0 MB
+10:59:03 write 301 MB/s 3079/s wait 1 ms | read 0 MB/s | discard 0 MB/s 0/s | flush 0/s 0 ms | inflight 20 | dirty 0 MB writeback 0 MB
+10:59:04 SMALL WRITE 872 ms
+10:59:04 write 39 MB/s 1377/s wait 17 ms | read 0 MB/s | discard 0 MB/s 0/s | flush 0/s 0 ms | inflight 1 | dirty 0 MB writeback 0 MB
+10:59:05 write 80 MB/s 3561/s wait 0 ms | read 0 MB/s | discard 0 MB/s 0/s | flush 0/s 0 ms | inflight 0 | dirty 0 MB writeback 0 MB
+10:59:06 write 53 MB/s 2955/s wait 0 ms | read 0 MB/s | discard 0 MB/s 0/s | flush 0/s 0 ms | inflight 12 | dirty 0 MB writeback 0 MB
+10:59:06 SMALL WRITE 362 ms
+10:59:07 write 53 MB/s 2116/s wait 5 ms | read 0 MB/s | discard 0 MB/s 0/s | flush 0/s 0 ms | inflight 0 | dirty 0 MB writeback 0 MB
+10:59:08 write 81 MB/s 3232/s wait 0 ms | read 1 MB/s | discard 0 MB/s 0/s | flush 0/s 0 ms | inflight 0 | dirty 0 MB writeback 0 MB
+10:59:09 write 17 MB/s 705/s wait 0 ms | read 0 MB/s | discard 0 MB/s 0/s | flush 0/s 0 ms | inflight 0 | dirty 0 MB writeback 0 MB
+10:59:10 write 2 MB/s 243/s wait 0 ms | read 0 MB/s | discard 0 MB/s 0/s | flush 0/s 0 ms | inflight 0 | dirty 0 MB writeback 0 MB

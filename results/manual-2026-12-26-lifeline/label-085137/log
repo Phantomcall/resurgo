@@ -1,0 +1,4 @@
+[08:51:52.756] ok    no snapshots without the label 
+[08:51:53.625] ok    the label starts snapshots within 10 s 0.9 s
+[08:52:13.637] ok    no more snapshots once it is taken off ['2026-12-26T08:51:59.752667Z  INFO resurgo::engine: snapshots stopped machine="shop" id="mch_a0bacb88fb998fcdd929"']
+[08:52:13.649] label: 3 of 3 checks passed

@@ -1,0 +1,9 @@
+[09:32:05.715] 32 clients, wait   0 ms: 9 writes a second, reply after 721 ms (median), 1649 ms (95%), 5232 ms (longest)
+[09:32:05.715]    2.9 snapshots a second
+[09:32:16.720] 32 clients, wait  50 ms: 18 writes a second, reply after 681 ms (median), 1106 ms (95%), 1373 ms (longest)
+[09:32:16.721]    2.0 snapshots a second
+[09:32:27.725] 32 clients, wait 100 ms: 16 writes a second, reply after 708 ms (median), 1292 ms (95%), 32091 ms (longest)
+[09:32:27.726]    1.6 snapshots a second
+[09:32:38.730] 32 clients, wait 200 ms: 23 writes a second, reply after 928 ms (median), 19752 ms (95%), 43656 ms (longest)
+[09:32:38.730]    1.5 snapshots a second
+[09:32:38.742] linger: 0 of 0 checks passed

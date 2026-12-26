@@ -14,7 +14,6 @@ Settings are in `resurgo.toml`. Use `--config` for another file, and `RUST_LOG=d
 
 ## Good to know
 
-- It has only run against the fake cluster in `src/fake.rs` so far, not against virtax.
 - Protected machines need names that differ. Points are found by the machine's name, because its id changes in a recovery.
 - After it starts, or after it lost sight of the control server, Lifeline waits 15 seconds before it believes that a worker is dead. The worker may just not have reported yet.
 - While virtax cannot be reached, a recovery waits and then carries on. While every worker looks dead, no power is cut.
@@ -23,8 +22,17 @@ Settings are in `resurgo.toml`. Use `--config` for another file, and `RUST_LOG=d
 - Public ports and internal names move to the new copy. Hosts and SSH gateways do not.
 - The old machine's disks are kept after a recovery. Remove them by hand.
 - Each recovery is one JSON file in `state_dir/recoveries`. Its first fields match `GET /v1/recoveries`.
-- Strict mode (L10) is not built yet, so `run` refuses `strict = true`.
+
+## Strict mode (L10)
+
+With `strict = true`, no client gets a reply before a snapshot covers it. A proxy holds the replies, and Lifeline tells it when each snapshot starts and is ready.
+
+- Lifeline calls the proxy at `proxy`, an optional setting in `resurgo.toml`. The default is `http://127.0.0.1:7700`.
+- It covers one protected machine, because the proxy's calls do not say which machine a snapshot is of. With more than one, Lifeline logs an ALERT and releases no reply.
+- If the proxy does not answer within a second, snapshots continue and no reply is released.
+- The newest point that released replies is saved in `state_dir/released.json`. While strict mode is on, no older point is restored. To restore one anyway, set `strict = false`. That loses confirmed writes.
+- It is slow. See the measurements in [results/](../../results/manual-2026-12-26-lifeline/README.md).
 
 ## Tests
 
-`cargo test -p resurgo-lifeline` needs no cluster and takes about 30 seconds. One test strikes at every call that a recovery makes: it kills Lifeline, silences the control server, or brings the dead worker back. Each time, exactly one copy has to run in the end, from the right point.
+`cargo test -p resurgo-lifeline` needs no cluster and takes about a minute. One test strikes at every call that a recovery makes: it kills Lifeline, silences the control server, or brings the dead worker back. Each time, exactly one copy has to run in the end, from the right point.
