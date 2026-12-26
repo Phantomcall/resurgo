@@ -1,0 +1,61 @@
+# Runs on every pull request, and on main after each merge.
+# To run the same checks on your computer, use the commands below.
+name: Checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# The checks only read the code. They get no keys and cannot change the repository.
+permissions:
+  contents: read
+
+# A new push to a pull request stops the checks of the push before it.
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# Actions are pinned to a commit, because a version tag can be moved to other code.
+jobs:
+  rust:
+    name: Rust
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the Rust version in rust-toolchain.toml
+        run: rustup toolchain install --no-self-update
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Lint
+        run: cargo clippy --all-targets --locked -- -D warnings
+      - name: Test
+        run: cargo test --locked
+      - name: README results match the saved runs
+        if: ${{ !cancelled() }}
+        run: cargo run --locked -p resurgo-report -- --check
+
+  web:
+    name: Control room
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - name: Check types and build
+        run: npm run build
+      - name: Test
+        if: ${{ !cancelled() }}
+        run: npm test
