@@ -69,8 +69,17 @@ pub fn usable(mut points: Vec<Point>) -> Vec<Point> {
 
 /// Carries the recovery on from its last saved step until it is done or has failed.
 pub async fn run<C: Cluster, P: Power>(context: Arc<Context<C, P>>, recovery: Recovery) -> Recovery {
+    go(context, recovery, false).await
+}
+
+/// As [`run`], for a recovery that an earlier Lifeline left unfinished, however long ago that was.
+pub async fn carry_on<C: Cluster, P: Power>(context: Arc<Context<C, P>>, recovery: Recovery) -> Recovery {
+    go(context, recovery, true).await
+}
+
+async fn go<C: Cluster, P: Power>(context: Arc<Context<C, P>>, recovery: Recovery, is_old: bool) -> Recovery {
     let started = Instant::now();
-    let mut run = Run { context: &context, recovery };
+    let mut run = Run { context: &context, recovery, is_old };
     let ended = run.steps().await;
     let mut recovery = run.recovery;
     match ended {
@@ -104,6 +113,8 @@ pub async fn run<C: Cluster, P: Power>(context: Arc<Context<C, P>>, recovery: Re
 struct Run<'a, C, P> {
     context: &'a Context<C, P>,
     recovery: Recovery,
+    /// It was left by an earlier Lifeline, so its worker may have been repaired since.
+    is_old: bool,
 }
 
 impl<C: Cluster, P: Power> Run<'_, C, P> {
@@ -127,7 +138,13 @@ impl<C: Cluster, P: Power> Run<'_, C, P> {
             match self.recovery.step() {
                 Step::Suspected => self.enter(Step::Fencing)?,
                 Step::Fencing => {
-                    self.silence_old().await?;
+                    if let Err(stop) = self.silence_old().await {
+                        // A person may remove the record next.
+                        if let Err(failure) = self.note_ports(LONG).await {
+                            tracing::warn!(recovery = self.recovery.id, "the public ports are not known: {failure}");
+                        }
+                        return Err(stop);
+                    }
                     self.enter(Step::Choosing)?;
                 }
                 Step::Choosing => {
@@ -136,6 +153,7 @@ impl<C: Cluster, P: Power> Run<'_, C, P> {
                 }
                 Step::Retiring => {
                     self.retire().await?;
+                    self.recovery.retired = true;
                     self.enter(Step::Restoring)?;
                 }
                 Step::Restoring => {
@@ -157,27 +175,84 @@ impl<C: Cluster, P: Power> Run<'_, C, P> {
         let from = self.recovery.from.clone();
         if self.recovery.request.is_none() {
             let worker = from.ok_or_else(|| "the recovery does not say which worker died".to_owned())?;
-            return self.power_off(&worker).await;
+            // With the power off already, there is nothing to cut and no doubt.
+            let is_off = self.is_old && self.context.power.status(&worker).await == PowerState::Off;
+            if is_off || (!self.is_old || self.is_dead(&worker).await?) && self.power_off(&worker).await? {
+                return Ok(());
+            }
+            let why = format!("{worker} is alive again, so its power was not cut and nothing was restored");
+            return Err(Stop { why, may_retry: true });
         }
         // A person asked for it, so the machine may be running well. Find out first that it can be restored, and let
         // protection go on if that or the stop fails.
         let harmless = |stop: Stop| Stop { may_retry: true, ..stop };
         self.choose().await.map_err(harmless)?;
-        let old = self.recovery.old.id.clone();
-        self.silence(&old, from.as_deref()).await.map_err(harmless)
+        if self.recovery.retired {
+            return Ok(());
+        }
+        self.silence_known(from.as_deref()).await.map_err(harmless)
     }
 
-    /// Powers the worker off, and answers only once that is certain.
-    async fn power_off(&self, worker: &str) -> Result<(), Stop> {
+    /// Makes sure that the machine a person wants replaced does not run. `last_on` is where it was last known to be.
+    async fn silence_known(&self, last_on: Option<&str>) -> Result<(), Stop> {
+        let id = &self.recovery.old.id;
+        loop {
+            let on = match insist("read the machine", FOREVER, || self.cluster().machine(id)).await {
+                Err(Failure::Gone) => None,
+                machine => machine?.worker,
+            };
+            if let Some(worker) = on {
+                return self.halt(id, &worker).await;
+            }
+            // Virtax calls it stopped, or has no record of it. That says nothing about a worker it cannot reach.
+            if self.runs_nowhere(last_on).await? {
+                return Ok(());
+            }
+        }
+    }
+
+    /// Whether no worker can still run a machine that virtax has on none: each is alive and heard that, or is off.
+    /// False when one changed meanwhile. Only the worker it was last on may be powered off for this.
+    async fn runs_nowhere(&self, last_on: Option<&str>) -> Result<bool, Stop> {
+        let mut names: Vec<_> = self.workers().await?.into_iter().map(|worker| worker.name).collect();
+        names.extend(last_on.filter(|last| names.iter().all(|name| name != last)).map(Into::into));
+        let mut alive = Vec::new();
+        for name in names {
+            if !self.is_dead(&name).await? {
+                alive.push(name);
+            } else if Some(name.as_str()) == last_on {
+                if !self.power_off(&name).await? {
+                    return Ok(false);
+                }
+            } else if self.context.power.status(&name).await != PowerState::Off {
+                let machine = &self.recovery.machine;
+                return Err(format!(
+                    "{machine} may still run on {name}, which virtax cannot reach and which is not confirmed off. Power \
+                     {name} off or bring it back, then ask again"
+                )
+                .into());
+            }
+        }
+        self.stay_alive(&alive).await
+    }
+
+    /// Powers a dead worker off, and answers only once that is certain. False when it is alive again: then its power
+    /// stays on, unless it was cut already.
+    async fn power_off(&self, worker: &str) -> Result<bool, Stop> {
         let _one_at_a_time = self.context.fencing.lock().await;
         let end = Instant::now() + FENCE;
+        let mut cut = false;
         loop {
+            if !cut && self.is_alive(worker).await? {
+                return Ok(false);
+            }
             let asked = self.context.power.off(worker).await;
             let state = self.context.power.status(worker).await;
             if state == PowerState::Off {
                 tracing::info!(worker, "power off confirmed");
-                return Ok(());
+                return Ok(true);
             }
+            cut |= asked.is_ok();
             let why = asked.err().unwrap_or_else(|| format!("its power status is {state:?}"));
             if Instant::now() >= end {
                 return Err(format!("cannot confirm that {worker} is off, so nothing was restored: {why}").into());
@@ -188,19 +263,13 @@ impl<C: Cluster, P: Power> Run<'_, C, P> {
     }
 
     /// Makes sure that this machine does not run: by asking its worker while that is there, by power if not.
-    async fn silence(&self, id: &str, worker: Option<&str>) -> Result<(), Stop> {
-        let machine = match insist("read the machine", FOREVER, || self.cluster().machine(id)).await {
-            Err(Failure::Gone) => return Ok(()),
-            answer => answer?,
-        };
-        let never_ran = machine.phase == Phase::Stopped && machine.called_off.is_some();
-        let Some(worker) = worker.or(machine.worker.as_deref()) else { return Ok(()) };
-        if never_ran {
-            return Ok(());
-        }
+    async fn halt(&self, id: &str, worker: &str) -> Result<(), Stop> {
         loop {
             if self.is_dead(worker).await? {
-                return self.power_off(worker).await;
+                if self.power_off(worker).await? {
+                    return Ok(());
+                }
+                continue;
             }
             let stopped = insist("stop the machine", LONG, || async {
                 match self.cluster().machine(id).await {
@@ -213,7 +282,7 @@ impl<C: Cluster, P: Power> Run<'_, C, P> {
             });
             let stopped = stopped.await;
             // Virtax also calls a machine stopped when it could not reach the worker.
-            if self.stays_alive(worker).await? {
+            if self.stay_alive(&[worker.to_owned()]).await? {
                 return Ok(stopped?);
             }
         }
@@ -244,12 +313,13 @@ impl<C: Cluster, P: Power> Run<'_, C, P> {
         }
     }
 
-    /// Whether the worker stays alive for long enough to rule out that it was cut off already.
-    async fn stays_alive(&self, worker: &str) -> Result<bool, Stop> {
+    /// Whether these workers stay alive for long enough to rule out that one was cut off already.
+    async fn stay_alive(&self, names: &[String]) -> Result<bool, Stop> {
         let mut since = Instant::now();
         loop {
             let asked = Instant::now();
-            if !self.is_alive(worker).await? {
+            let workers = self.workers().await?;
+            if !names.iter().all(|name| workers.iter().any(|one| one.name == *name && one.alive)) {
                 return Ok(false);
             }
             if asked.elapsed() > AWAY {
@@ -289,15 +359,20 @@ impl<C: Cluster, P: Power> Run<'_, C, P> {
             .into());
         }
 
-        // Once the old record is gone, virtax may not say which ports led to it.
-        let ports = insist("read the ports", FOREVER, || self.cluster().ports(&recovery.old.id)).await?;
+        self.note_ports(FOREVER).await?;
+        self.recovery.point = Some(point.id);
+        self.recovery.to = Some(self.choose_worker(point.memory).await?);
+        Ok(())
+    }
+
+    /// Once the old record is gone, virtax may not say which ports led to it.
+    async fn note_ports(&mut self, limit: Duration) -> Answer<()> {
+        let ports = insist("read the ports", limit, || self.cluster().ports(&self.recovery.old.id)).await?;
         for port in ports {
             if !self.recovery.ports.iter().any(|known| known.id == port.id) {
                 self.recovery.ports.push(port);
             }
         }
-        self.recovery.point = Some(point.id);
-        self.recovery.to = Some(self.choose_worker(point.memory).await?);
         Ok(())
     }
 
@@ -375,7 +450,8 @@ impl<C: Cluster, P: Power> Run<'_, C, P> {
     /// The machines this recovery made.
     async fn made(&self) -> Answer<Vec<Machine>> {
         let mut machines = self.cluster().machines().await?;
-        machines.retain(|machine| machine.labels.get(RECOVERY) == Some(&self.recovery.id));
+        let Recovery { id, old, .. } = &self.recovery;
+        machines.retain(|machine| machine.labels.get(RECOVERY) == Some(id) && machine.name == old.name);
         Ok(machines)
     }
 
@@ -383,13 +459,13 @@ impl<C: Cluster, P: Power> Run<'_, C, P> {
         loop {
             let why = match self.start().await {
                 Ok(id) => {
+                    self.recovery.new_machine = Some(id.clone());
                     // An answer that was lost can leave a second one behind.
                     for extra in insist("read the machines", FOREVER, || self.made()).await? {
                         if extra.id != id {
-                            self.discard(&extra.id).await?;
+                            self.discard(&extra).await?;
                         }
                     }
-                    self.recovery.new_machine = Some(id);
                     return Ok(());
                 }
                 Err(failure) => failure.to_string(),
@@ -400,7 +476,11 @@ impl<C: Cluster, P: Power> Run<'_, C, P> {
                 continue; // It is back, so look at the copy there again.
             }
             for machine in insist("read the machines", FOREVER, || self.made()).await? {
-                self.discard(&machine.id).await?;
+                if let Err(stop) = self.discard(&machine).await {
+                    // It may run, so a restore by hand has to know of it.
+                    self.recovery.new_machine = Some(machine.id);
+                    return Err(stop);
+                }
             }
             self.discard_copies().await;
             if died {
@@ -470,9 +550,12 @@ impl<C: Cluster, P: Power> Run<'_, C, P> {
     }
 
     /// Takes away a machine that this recovery made and does not keep.
-    async fn discard(&self, id: &str) -> Result<(), Stop> {
-        self.silence(id, self.recovery.to.as_deref()).await?;
-        self.remove(id).await
+    async fn discard(&self, machine: &Machine) -> Result<(), Stop> {
+        let never_ran = machine.phase == Phase::Stopped && machine.called_off.is_some();
+        if !never_ran {
+            self.halt(&machine.id, self.recovery.to.as_deref().unwrap_or_default()).await?;
+        }
+        self.remove(&machine.id).await
     }
 
     /// A machine that did not come up may have written to its disks, so the next try needs fresh copies.
