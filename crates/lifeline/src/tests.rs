@@ -243,7 +243,8 @@ async fn survive(scene: Scene, plan: Plan) -> Option<Step> {
         // It was back before its power was cut, so it was left alone.
         let all = recoveries(dir.path());
         assert_eq!((all.len(), all[0].result, all[0].step()), (1, Outcome::Failed, Step::Fencing), "{context}");
-        assert!(all[0].called_off && all[0].may_retry && fake.state().machines.contains_key(&old), "{context}");
+        assert!(all[0].may_retry && fake.state().machines.contains_key(&old), "{context}");
+        assert_eq!(all[0].called_off, all[0].cuts.is_empty(), "{context}");
         return None;
     }
     let point = if matches!(scene, Scene::BrokenPoint) { &points[1] } else { &points[2] };
@@ -475,6 +476,7 @@ async fn a_silent_service_is_an_alert_and_keeps_the_good_points() {
     lifeline(&fake, dir.path(), 200).await;
     let all = recoveries(dir.path());
     assert_eq!((all.len(), all[0].result, all[0].step()), (1, Outcome::Failed, Step::Rerouting));
+    assert!(!all[0].called_off);
     assert!(points.iter().all(|point| fake.state().points.contains_key(point)));
 
     fake.state().nothing_listens = false;
@@ -1092,7 +1094,8 @@ async fn a_worker_that_is_back_before_its_power_is_cut_keeps_it() {
     let all = recoveries(dir.path());
     assert_eq!((all.len(), all[0].result), (1, Outcome::Failed));
     assert!(all[0].reason.as_ref().unwrap().contains("w0 is alive again"), "{:?}", all[0].reason);
-    assert!(all[0].called_off && all[0].may_retry && !all[0].refused);
+    // Its power control was asked, and failed. That does not prove that the power stayed on.
+    assert!(!all[0].called_off && all[0].may_retry && !all[0].refused && all[0].cuts.contains_key("w0"));
     assert!(fake.state().powered_off.is_empty() && fake.state().captures > before, "it is protected again");
     assert_eq!(fake.state().named("shop")[0].id, old);
 
@@ -1112,7 +1115,7 @@ async fn records_of_an_earlier_lifeline_can_be_read() {
     let id = recoveries(dir.path())[0].id.clone();
     let file = dir.path().join("recoveries").join(format!("{id}.json"));
     let mut record: serde_json::Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
-    for field in ["ids", "retired", "refused", "after_failure", "called_off"] {
+    for field in ["ids", "retired", "refused", "after_failure", "called_off", "cuts"] {
         assert!(record.as_object_mut().unwrap().remove(field).is_some(), "{field}");
     }
     std::fs::write(&file, record.to_string()).unwrap();
@@ -1132,6 +1135,67 @@ async fn a_worker_that_has_not_reported_yet_keeps_its_power_after_a_restart() {
     running.abort();
     assert!(fake.state().powered_off.is_empty());
     assert_eq!((whole(&fake, "").as_str(), &fake.state().named("shop")[0].id), ("w0", &old));
+    let [one] = &recoveries(dir.path())[..] else { panic!("one recovery") };
+    assert!(one.called_off && one.may_retry && !one.refused && one.cuts.is_empty());
+    // The control room looks for the first words, and a person has to know the rest.
+    let why = one.reason.as_ref().unwrap();
+    assert!(why.contains("w0 is alive again, so its power was not cut") && why.contains("without its memory"), "{why}");
+}
+
+/// The worker really loses power while its power control does not answer, and boots again by itself. Its machine then
+/// starts from the beginning.
+#[tokio::test(start_paused = true)]
+async fn a_worker_that_restarted_is_not_a_false_alarm() {
+    let (fake, ..) = cluster();
+    let dir = state_dir();
+    let running = tokio::spawn(Engine::start(setting(&fake, dir.path())).unwrap().run());
+    sleep(Duration::from_secs(20)).await;
+    fake.state().power_is_broken = true;
+    fake.state().cut_power("w0");
+    sleep(Duration::from_secs(12)).await;
+    fake.state().power_on("w0");
+    fake.state().power_is_broken = false;
+    sleep(Duration::from_secs(40)).await;
+    running.abort();
+    let one = &recoveries(dir.path())[0];
+    assert!(one.result == Outcome::Failed && !one.called_off, "{:?}", one.reason);
+}
+
+/// Lifeline is killed after it cut the power, and the worker is switched on before Lifeline starts again. Only one of
+/// the two recoveries asked for the cut, but neither may deny it.
+#[test]
+fn a_cut_is_not_denied_after_lifeline_was_killed() {
+    let plans: Vec<_> = (100..220)
+        .flat_map(|at| [false, true].map(|after_effect| Plan { trouble: Trouble::Kill, at, after_effect }))
+        .collect();
+    let left_alone = each(&plans, |&plan| {
+        simulated(async {
+            let (fake, _, _, dir) = Scene::Plain.set();
+            let mail = fake.state().add_machine("mail", "w0");
+            fake.state().add_point(&mail, PointState::Ready);
+            let context = setting(&fake, dir.path());
+            let machine = fake.state().machines[&mail].clone();
+            context.journal.save(&new_recovery(&context, &machine, Timestamp::now(), None)).unwrap();
+            fake.plan(Some(plan));
+            see_it_through(&fake, dir.path(), Duration::from_secs(1), 6).await;
+            fake.plan(None);
+            if !fake.state().lifeline_cut("w0") {
+                return [0, 0];
+            }
+            fake.state().power_on("w0");
+            see_it_through(&fake, dir.path(), Duration::from_secs(1), 20).await;
+            let all = recoveries(dir.path());
+            assert!(all.iter().all(|one| !one.called_off), "{plan:?}: {all:#?}");
+            // Which of them ended because the worker was back: those that asked for the cut, and those that did not.
+            let ended = |asked: bool| {
+                let back = |one: &&Recovery| one.result == Outcome::Failed && one.step() == Step::Fencing;
+                all.iter().filter(back).filter(|one| one.cuts.contains_key("w0") == asked).count()
+            };
+            [ended(true), ended(false)]
+        })
+    });
+    let count = |n: usize| left_alone.iter().map(|one| one[n]).sum::<usize>();
+    assert!(count(0) > 0 && count(1) > 0, "both kinds were tried: {}, {}", count(0), count(1));
 }
 
 /// A mistyped restore after a failed recovery must not let the good points go.

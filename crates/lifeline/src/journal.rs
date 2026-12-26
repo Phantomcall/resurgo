@@ -92,9 +92,14 @@ pub struct Recovery {
     /// The request was turned down before anything was done, so it says nothing about the machine.
     #[serde(default)]
     pub refused: bool,
-    /// The worker was alive again before its power was cut. The machine was left where it was, and nobody has to act.
+    /// The worker was alive again before Lifeline asked for its power to be cut, so the machine was left where it was.
+    /// This does not say that the machine is well: if the worker had restarted by itself, the machine started again
+    /// without its memory. Lifeline cannot tell that apart from a network that failed for a while.
     #[serde(default)]
     pub called_off: bool,
+    /// The workers whose power this recovery asked to be cut, and when. Saved before asking, so it may not have happened.
+    #[serde(default)]
+    pub cuts: BTreeMap<String, Timestamp>,
     /// The recovery before it failed and left points that a person may still want.
     #[serde(default)]
     pub after_failure: bool,

@@ -339,6 +339,7 @@ pub fn new_recovery<C, P>(
         retired: false,
         refused: false,
         called_off: false,
+        cuts: BTreeMap::new(),
         after_failure: false,
     }
 }
