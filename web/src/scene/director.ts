@@ -135,7 +135,7 @@ export class Director {
       if (old) labels.push({ id: `s:${m.name}:${at[0]}`, tower: at[0], slot: at[1], kind: "snapshot", name: "", ...old });
     }
     workers.forEach((w, tower) => labels.push({
-      id: `w:${w.name}`, tower, slot: -1, kind: "worker", name: w.name, ...(known ? workerWords(w) : { mark: "wait", text: "Not known" }),
+      id: `w:${w.name}`, tower, slot: -1, kind: "worker", name: w.name, ...(known ? workerWords(w, live) : { mark: "wait", text: "Not known" }),
     }));
 
     const dead = new Set(workers.filter((w) => w.health === "dead").map((w) => w.name));

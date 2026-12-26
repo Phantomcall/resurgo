@@ -64,7 +64,7 @@ const CALM = 6;
 const AGAIN = 40;
 const SCENES = ["cut", "two", "stuck", "back", "hand", "calm", "empty", "many"] as const;
 type Scene = (typeof SCENES)[number];
-type Recovery = { id: string; machine: string; from: string; to: string | null; point: string | null; result: string; reason: string | null; may_retry: boolean; refused: boolean; steps: { step: string; at: string }[] };
+type Recovery = { id: string; machine: string; from: string; to: string | null; point: string | null; result: string; reason: string | null; may_retry: boolean; refused: boolean; called_off: boolean; steps: { step: string; at: string }[] };
 
 async function replay(scene: Scene) {
   const api = fakeApi();
@@ -92,7 +92,7 @@ async function replay(scene: Scene) {
       return {
         id: `rec_${cut + n}`, machine: name, from: "worker-0", to: has("choosing") ? "worker-1" : null,
         point: has("choosing") ? `pnt_${every(cut - 7000, now, cut)}` : null, result: has("done") ? "done" : gaveUp ? "failed" : "running",
-        may_retry: alive, refused: false,
+        may_retry: alive, refused: false, called_off: alive,
         reason: alive ? "worker-0 is alive again, so its power was not cut and nothing was restored" : gaveUp ? "cannot confirm that worker-0 is off, so nothing was restored: `scripts/power off worker-0` failed (exit status: 1): " : null,
         steps: steps.map((s) => ({ step: s.step, at: iso(s.ms) })),
       };
@@ -101,7 +101,7 @@ async function replay(scene: Scene) {
     // Lifeline looks for a point before it does anything, so a mistyped one is refused at once.
     const typo: Recovery = {
       id: `rec_${cut - 3000}`, machine: "shop", from: "worker-0", to: null, point: null, result: "failed", reason: "shop has no ready point pnt_typo",
-      may_retry: true, refused: true, steps: [{ step: "fencing", at: iso(cut - 3000) }],
+      may_retry: true, refused: true, called_off: false, steps: [{ step: "fencing", at: iso(cut - 3000) }],
     };
     if (scene === "hand" && now >= cut - 3000 && !past.some((p) => p.id === typo.id)) past.push(typo);
 
@@ -113,7 +113,10 @@ async function replay(scene: Scene) {
       const at = !breaks ? every(began - 3000, now) : returned && now > cut + 14_000 ? every(cut + 14_000, now) : done && now > cut + back ? every(cut + back, now) : every(cut - 7000, now, cut);
       return machine(name, moved ? "worker-1" : "worker-0", at, { state: r?.result === "failed" ? (returned ? "protected" : "failed") : r?.result === "running" ? "recovering" : "protected" });
     });
-    const worker = (name: string) => ({ name, health: "alive", power: "on" });
+    /** Resurgo's own check of each server, once a second. worker-0 answers none from the power cut on. */
+    const heard = (until = now) => iso(began + Math.floor((Math.min(now, until) - began) / 1000) * 1000);
+    const silent = breaks && scene !== "hand" && now >= cut && !returned;
+    const worker = (name: string) => ({ name, health: "alive", power: "on", last_heard_at: heard() });
     api.status({
       body: scene === "empty" ? { machines: [machine("scratch", "worker-0", null)], workers: [worker("worker-0"), worker("worker-1")] }
         : scene === "many" ? {
@@ -122,7 +125,7 @@ async function replay(scene: Scene) {
             machine(name, `worker-${n % 4}`, n > 7 ? null : every(began - n * 600 - 3000, now), name === "ledger" ? { strict: true } : {})),
         } : {
           machines: [...protectedOnes, machine("ledger", "worker-1", every(began - 3000, now), { strict: true }), machine("scratch", "worker-0", null)],
-          workers: [{ name: "worker-0", health: dead ? "dead" : "alive", power: !dead ? "on" : off ? "off" : "unknown" }, worker("worker-1")],
+          workers: [{ name: "worker-0", health: dead ? "dead" : "alive", power: !dead ? "on" : off ? "off" : "unknown", last_heard_at: heard(silent ? cut : now) }, worker("worker-1")],
         },
     });
     for (const r of running) if (r.result !== "running" && !past.some((p) => p.id === r.id)) past.push(r);

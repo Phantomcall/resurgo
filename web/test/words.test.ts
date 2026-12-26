@@ -2,16 +2,16 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Live } from "../src/live/connection.ts";
 import type { Machine, Recovery, Step, Worker } from "../src/live/contract.ts";
-import { age, list, snapshotWords, tell } from "../src/words.ts";
+import { age, list, snapshotWords, stepWords, tell, workerWords } from "../src/words.ts";
 
 const NOW = Date.parse("2026-12-30T10:00:00Z");
 const machine = (name: string, change: Partial<Machine> = {}): Machine => ({
   name, worker: "worker-0", state: "protected", last_ready_point: "p", last_ready_at: NOW - 3000, strict: false, warning: null, ...change,
 });
-const worker = (name: string, change: Partial<Worker> = {}): Worker => ({ name, health: "alive", power: "on", ...change });
+const worker = (name: string, change: Partial<Worker> = {}): Worker => ({ name, health: "alive", power: "on", last_heard_at: NOW - 900, ...change });
 const dead: Partial<Worker> = { health: "dead", power: "unknown" };
 const recovery = (steps: [Step, number][], change: Partial<Recovery> = {}): Recovery => ({
-  id: "rec_1", machine: "shop", from: "worker-0", to: "worker-1", point: "p", result: "running", reason: null, may_retry: false, refused: false, steps: steps.map(([step, ago]) => ({ step, at: NOW - ago })), ...change,
+  id: "rec_1", machine: "shop", from: "worker-0", to: "worker-1", point: "p", result: "running", reason: null, may_retry: false, refused: false, called_off: false, steps: steps.map(([step, ago]) => ({ step, at: NOW - ago })), ...change,
 });
 const live = (machines: Machine[], workers: Worker[], recoveries: Recovery[] = [], change: Partial<Live> = {}): Live => ({
   link: "live", status: { machines, workers }, recoveries, alerts: [], heardAt: NOW, clockAhead: 0, problem: null, ...change,
@@ -29,6 +29,27 @@ test("a late snapshot shows before virtax notices anything", () => {
   const s = say(live([machine("shop", { last_ready_at: NOW - 9000 })], two));
   assert.equal(s.head, "shop’s next snapshot is late.");
   assert.match(s.detail, /virtax still calls worker-0 alive/);
+});
+
+test("a server that stops answering shows before virtax notices, and before a late snapshot does", () => {
+  const quiet = (name: string, ago = 5000) => worker(name, { last_heard_at: NOW - ago });
+  const shop = machine("shop", { last_ready_at: NOW - 9000 });
+  const one = live([shop, machine("scratch", { state: "unprotected" })], [quiet("worker-0"), worker("worker-1")]);
+  assert.deepEqual([say(one).tone, say(one).head], ["calm", "worker-0 has stopped answering."]);
+  assert.equal(say(one).detail, "virtax still calls it alive. If virtax gives up on it too, Resurgo moves shop.");
+  assert.deepEqual(workerWords(one.status!.workers[0]!, one), { mark: "wait", text: "No answer for 5 s" });
+  assert.deepEqual(workerWords(one.status!.workers[1]!, one), { mark: "good", text: "Running" });
+
+  assert.equal(say(live([shop], [worker("worker-0"), quiet("worker-1")])).detail, "virtax still calls it alive. No protected machine runs there.");
+  assert.equal(say(live([shop], [quiet("worker-0"), quiet("worker-1")])).head, "No server answers Resurgo.");
+  // One lost check is nothing, and an API that doesn't check says nothing either way.
+  for (const w of [quiet("worker-0", 3500), worker("worker-0", { last_heard_at: null })]) {
+    assert.equal(say(live([machine("shop")], [w, worker("worker-1")])).head, "Everything is running.");
+  }
+  // Once virtax has noticed, there is one story and not two.
+  const down = live([machine("shop", { state: "recovering" })], [worker("worker-0", { ...dead, last_heard_at: NOW - 9000 }), worker("worker-1")], [recovery([["suspected", 500]])]);
+  assert.equal(say(down).head, "worker-0 looks dead.");
+  assert.equal(workerWords(down.status!.workers[0]!, down).text, "Dead, power not confirmed");
 });
 
 test("a machine that has just come back isn't called late before its next snapshot is due", () => {
@@ -94,12 +115,13 @@ test("a refused request changes nothing on the screen", () => {
   assert.deepEqual(say(live([machine("shop")], two, [typo])), say(live([machine("shop")], two)));
 });
 
-test("a server that came back in time is good news, not a failed recovery", () => {
+test("a server that came back in time is no failed recovery, and no promise that nothing was lost", () => {
   const off = (name: string, id: string) => recovery([["suspected", 12_000], ["fencing", 10_000]],
-    { id, machine: name, result: "failed", to: null, point: null, may_retry: true, reason: "worker-0 is alive again, so its power was not cut and nothing was restored" });
+    { id, machine: name, result: "failed", to: null, point: null, may_retry: true, called_off: true, reason: "worker-0 is alive again" });
   const s = say(live([machine("shop"), machine("mail")], two, [off("shop", "rec_1"), off("mail", "rec_2")]));
-  assert.deepEqual([s.tone, s.head], ["calm", "worker-0 came back by itself."]);
-  assert.equal(s.detail, "It was alive again before Resurgo cut its power, so mail and shop stayed there and nothing was moved.");
+  assert.deepEqual([s.tone, s.head], ["calm", "worker-0 is alive again."]);
+  assert.equal(s.detail, "mail and shop stayed there, so nothing was moved. If only the network failed, nothing is lost. If worker-0 restarted, mail and shop started again without their memory.");
+  assert.match(say(live([machine("shop")], two, [off("shop", "rec_1")])).detail, /If worker-0 restarted, shop started again without its memory\.$/);
   assert.equal(say(live([machine("shop", { last_ready_at: NOW - 9000 })], two, [off("shop", "rec_1")])).head, "shop’s next snapshot is late.");
 });
 
@@ -141,6 +163,7 @@ test("other states: nothing protected, a warning, all servers dead, a machine st
 });
 
 test("lists and ages read naturally", () => {
+  assert.equal(stepWords({ machine: "shop", from: null, to: null }).suspected, "virtax says the server is dead");
   assert.deepEqual([list(["a"]), list(["a", "b"]), list(["a", "b", "c"]), list(["a", "b", "c", "d"])], ["a", "a and b", "a, b and c", "4 machines"]);
   assert.deepEqual([age(3.9), age(61), age(7300), age(200_000)], ["3 s", "1 min", "2 h", "2 days"]);
 });

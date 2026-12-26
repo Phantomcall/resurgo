@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
 import { fakeApi } from "../dev/api.ts";
 import { type Connection, type Live, connect } from "../src/live/connection.ts";
+import { silentFor } from "../src/live/view.ts";
 
 const shop = {
   name: "shop", worker: "worker-0", state: "protected", last_ready_point: "pnt_1",
@@ -113,4 +114,13 @@ test("a cluster whose clock is far off still gives true ages", async () => {
   api.status({ body: good, headers: { date: new Date(Date.now() + 60_000).toUTCString() } });
   await until((l) => l.clockAhead !== 0);
   assert.ok(Math.abs(connection.get().clockAhead - 60_000) < 1000);
+});
+
+test("a viewer's clock that is a little fast doesn't make a server look silent", async () => {
+  const theirs = Date.now() - 1500, workers = [{ ...good.workers[0]!, last_heard_at: new Date(theirs - 3200).toISOString() }];
+  api.status({ body: { ...good, workers }, headers: { date: new Date(theirs).toUTCString() } });
+  await until((l) => l.status?.workers[0]?.last_heard_at != null);
+  const live = connection.get();
+  assert.ok(live.heardAt! - live.status!.workers[0]!.last_heard_at! > 4000, "by this clock it would be");
+  assert.equal(silentFor(live.status!.workers[0]!, live), null);
 });

@@ -1,7 +1,7 @@
 /** The words on the screen, worked out from the API's answers. No layout and no colour here. */
 import type { Live } from "./live/connection.ts";
 import type { Machine, Recovery, Step, Worker } from "./live/contract.ts";
-import { byHand, ending, showing, snapshotAge, timings } from "./live/view.ts";
+import { byHand, ending, showing, silentFor, snapshotAge, timings } from "./live/view.ts";
 
 /** Snapshots come every 5 seconds and take under one to be ready. Later than this, something is wrong. */
 export const LATE = 8;
@@ -25,7 +25,7 @@ export function age(s: number) {
 const endOf = (r: Recovery) => Math.max(...r.steps.map((s) => s.at));
 
 export const stepWords = (r: Pick<Recovery, "machine" | "from" | "to">, hand = false): Record<Step, string> => ({
-  suspected: `virtax says ${r.from} is dead`,
+  suspected: `virtax says ${r.from ?? "the server"} is dead`,
   fencing: hand ? "Stop the old copy and make sure" : "Cut its power and check it is off",
   choosing: "Pick the newest snapshot",
   retiring: "Copy its disk, remove the old record",
@@ -34,7 +34,9 @@ export const stepWords = (r: Pick<Recovery, "machine" | "from" | "to">, hand = f
   done: `${r.machine} answers`,
 });
 
-export function workerWords(w: Worker): Said {
+export function workerWords(w: Worker, live: Live): Said {
+  const silent = silentFor(w, live);
+  if (silent !== null) return { mark: "wait", text: `No answer for ${age(silent)}` };
   if (w.health === "alive") return { mark: "good", text: "Running" };
   return { mark: "bad", text: w.power === "off" ? "Dead, power off" : w.power === "on" ? "Dead, power still on" : "Dead, power not confirmed" };
 }
@@ -191,6 +193,19 @@ export function tell(live: Live, now: number, thisComputer = Date.now()): Story 
     return { ...base, tone: "alarm", head: `${from} ${dead.length > 1 ? "are" : "is"} dead.`, detail: `${list(stranded)} ${stranded.length > 1 ? "are" : "is"} still there. Resurgo hasn’t started moving ${stranded.length > 1 ? "them" : "it"} yet.` };
   }
 
+  const silent = workers.filter((w) => silentFor(w, live) !== null);
+  if (silent.length > 1 && silent.length === workers.length) {
+    return { ...base, tone: "calm", head: "No server answers Resurgo.", detail: "virtax still calls them alive, so the fault is probably between Resurgo and the servers." };
+  }
+  if (silent.length) {
+    const many = silent.length > 1, there = covered.filter((m) => silent.some((w) => w.name === m.worker)).map((m) => m.name);
+    return {
+      ...base, tone: "calm", head: `${list(silent.map((w) => w.name))} ${many ? "have" : "has"} stopped answering.`,
+      detail: `virtax still calls ${many ? "them" : "it"} alive. `
+        + (there.length ? `If virtax gives up on ${many ? "them" : "it"} too, Resurgo moves ${list(there)}.` : "No protected machine runs there."),
+    };
+  }
+
   if (last?.result === "done" && now - endOf(last) < (dead.length ? JUST_BACK : RECENT)) {
     const hand = byHand(last);
     const near = hand ? [last] : past.filter((r) => r.result === "done" && !byHand(r) && r.from === last.from && Math.abs(endOf(r) - endOf(last)) < JUST_BACK);
@@ -234,8 +249,9 @@ export function tell(live: Live, now: number, thisComputer = Date.now()): Story 
   if (last && ending(last) === "called off" && now - endOf(last) < RECENT) {
     const stayed = [...new Set(past.filter((r) => ending(r) === "called off" && r.from === last.from && Math.abs(endOf(r) - endOf(last)) < JUST_BACK).map((r) => r.machine))].sort();
     return {
-      ...base, tone: "calm", head: `${last.from} came back by itself.`,
-      detail: `It was alive again before Resurgo cut its power, so ${list(stayed)} stayed there and nothing was moved.`,
+      ...base, tone: "calm", head: `${last.from} is alive again.`,
+      // Nobody can tell the two apart from here.
+      detail: `${list(stayed)} stayed there, so nothing was moved. If only the network failed, nothing is lost. If ${last.from} restarted, ${list(stayed)} started again without ${stayed.length > 1 ? "their" : "its"} memory.`,
     };
   }
   const bare = machines.filter((m) => m.state === "unprotected").map((m) => m.name);

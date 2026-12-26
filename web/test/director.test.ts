@@ -8,7 +8,7 @@ import { Director, SLOTS, type View } from "../src/scene/director.ts";
 const machine = (name: string, worker: string, change: Partial<Machine> = {}): Machine => ({
   name, worker, state: "protected", last_ready_point: "p", last_ready_at: 1000, strict: false, warning: null, ...change,
 });
-const alive = (name: string): Worker => ({ name, health: "alive", power: "on" });
+const alive = (name: string): Worker => ({ name, health: "alive", power: "on", last_heard_at: null });
 const view = (machines: Machine[], workers: Worker[], change: Partial<Live> = {}): View => ({
   live: { link: "live", status: { machines, workers }, recoveries: [], alerts: [], heardAt: 0, clockAhead: 0, problem: null, ...change }, now: 5000, ages: true, down: false,
 });
@@ -56,11 +56,11 @@ test("protected machines sit at different heights, so each finds its place free 
 
 test("a server that isn't confirmed off keeps an ember, and its machine never crosses", () => {
   const steps = [{ step: "suspected" as const, at: 1000 }, { step: "fencing" as const, at: 3000 }];
-  const failed: Recovery = { id: "r", machine: "a", from: "w0", to: null, point: null, result: "failed", reason: null, may_retry: false, refused: false, steps };
+  const failed: Recovery = { id: "r", machine: "a", from: "w0", to: null, point: null, result: "failed", reason: null, may_retry: false, refused: false, called_off: false, steps };
   const director = new Director();
   let last;
   for (let i = 0; i < 300; i++) {
-    last = director.update(view([machine("a", "w0", { state: "failed" })], [{ name: "w0", health: "dead", power: "unknown" }, alive("w1")], { recoveries: [failed] }), 1 / 60);
+    last = director.update(view([machine("a", "w0", { state: "failed" })], [{ name: "w0", health: "dead", power: "unknown", last_heard_at: null }, alive("w1")], { recoveries: [failed] }), 1 / 60);
     assert.equal(last.frame.ghosts.length, 0);
   }
   assert.equal(last!.frame.towers[0]!.ember, 1);

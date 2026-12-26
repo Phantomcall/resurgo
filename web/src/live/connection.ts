@@ -11,6 +11,8 @@ export type Live = {
   heardAt: number | null;
   /** Add this to this computer's time to get the cluster's. */
   clockAhead: number;
+  /** The cluster's time when it gave the last good answer. Comparing its own times with this needs no other clock. */
+  saidAt?: number;
   /** Why the last try failed, in words for the screen. */
   problem: string | null;
   /** The API answers, but not in the shape we agreed. That needs a fix in code, not a tunnel. */
@@ -51,7 +53,7 @@ export function connect(base = ""): Connection {
     const got = Date.now();
     const value = check(await answer.json(), path);
     const theirs = Date.parse(answer.headers.get("date") ?? "") + 500;
-    return { value, ahead: theirs - (sent + got) / 2 };
+    return { value, theirs, ahead: theirs - (sent + got) / 2 };
   }
 
   async function ask() {
@@ -69,6 +71,7 @@ export function connect(base = ""): Connection {
         recoveries: past.value,
         heardAt: Date.now(),
         clockAhead: Math.abs(now.ahead) > CLOCKS_AGREE_WITHIN ? now.ahead : 0,
+        saidAt: now.theirs || Date.now(), // a server may leave out the header
         problem: null,
         unreadable: false,
       });

@@ -4,7 +4,7 @@ import { STEPS, type Step, flag, list, maybe, number, oneOf, shape, text, time }
 const FAULTS = ["power", "network", "pause"] as const;
 const OUTCOMES = ["pass", "fail", "not_run"] as const;
 export type Outcome = (typeof OUTCOMES)[number];
-export type Timeline = { machine: string; from: string; to: string | null; steps: { step: Step; after_ms: number }[] };
+export type Timeline = { machine: string; from: string | null; to: string | null; steps: { step: Step; after_ms: number }[] };
 export type Run = {
   run: string;
   counted: boolean;
@@ -43,7 +43,7 @@ const read = shape<Evidence>({
       result: oneOf(OUTCOMES),
       recovery: maybe(text),
       timeline: maybe(
-        shape<Timeline>({ machine: text, from: text, to: maybe(text), steps: list(shape({ step: oneOf(STEPS), after_ms: number })) }),
+        shape<Timeline>({ machine: text, from: maybe(text), to: maybe(text), steps: list(shape({ step: oneOf(STEPS), after_ms: number })) }),
       ),
     }),
   ),
