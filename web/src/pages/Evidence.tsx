@@ -8,7 +8,7 @@ import { list, stepWords } from "../words.ts";
 /** Word for word from the PRD. */
 const PROMISES = [
   { name: "Bounded loss", text: "Every write confirmed before the restored snapshot began is still there." },
-  { name: "No holes", text: "If a client’s write survived, all its earlier confirmed writes did too." },
+  { name: "No holes", text: "If a write confirmed before the failure survived, all of that client’s earlier ones did too." },
   { name: "One copy", text: "The old and new copies never both accept writes." },
   { name: "Automatic return", text: "The service answers again without human help, within the time we publish." },
   { name: "Strict mode", text: "No confirmed write is ever lost when a worker dies." },

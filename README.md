@@ -45,7 +45,7 @@ Quorum checks each promise on every run that it applies to.
 | Promise | Exact meaning |
 |---|---|
 | 1. Bounded loss | Every write confirmed before the restored snapshot began is still there. |
-| 2. No holes | If a client's write survived, all its earlier confirmed writes did too. |
+| 2. No holes | If a write confirmed before the failure survived, all of that client's earlier ones did too. |
 | 3. One copy | The old and new copies never both accept writes. |
 | 4. Automatic return | The service answers again without human help, within the time we publish. |
 | 5. Strict mode | No confirmed write is ever lost when a worker dies. |

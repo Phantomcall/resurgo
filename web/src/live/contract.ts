@@ -1,7 +1,6 @@
 /**
- * The status API, as section 8 of the PRD describes it, plus `last_heard_at` for each worker and four fields that
- * Lifeline saves with each recovery: `reason`, `may_retry`, `refused` and `called_off`. Without the last three, every
- * recovery that failed looks as if it needs a person.
+ * The status API, as section 8 of the PRD describes it. Without `may_retry`, `refused` and `called_off`, every recovery
+ * that failed looks as if it needs a person.
  * Every answer is checked here, so a change on the server shows up as one clear message
  * and not as a wrong number on the screen.
  */
