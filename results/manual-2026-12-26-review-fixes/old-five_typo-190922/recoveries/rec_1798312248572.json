@@ -1,0 +1,78 @@
+{
+  "id": "rec_1798312248572",
+  "machine": "shop",
+  "from": "worker-0",
+  "to": "worker-1",
+  "point": "pnt_a482e492f75762499331",
+  "result": "failed",
+  "reason": "the machine runs, but port 8081 does not answer: cannot get an answer from the service: no answer in time",
+  "steps": [
+    {
+      "step": "suspected",
+      "at": "2026-12-26T19:10:46.571535344Z"
+    },
+    {
+      "step": "fencing",
+      "at": "2026-12-26T19:10:48.57586916Z"
+    },
+    {
+      "step": "choosing",
+      "at": "2026-12-26T19:10:48.663406746Z"
+    },
+    {
+      "step": "retiring",
+      "at": "2026-12-26T19:10:48.672633374Z"
+    },
+    {
+      "step": "restoring",
+      "at": "2026-12-26T19:10:48.880426715Z"
+    },
+    {
+      "step": "rerouting",
+      "at": "2026-12-26T19:10:50.633935627Z"
+    }
+  ],
+  "request": null,
+  "only_point": null,
+  "old": {
+    "id": "mch_631cd0afb515de79155b",
+    "name": "shop",
+    "labels": {
+      "resurgo/protect": "true"
+    },
+    "tags": [
+      "lab"
+    ],
+    "worker": "worker-0",
+    "phase": "Running",
+    "nets": [
+      {
+        "name": "eth0",
+        "names": [
+          "shop"
+        ]
+      }
+    ],
+    "memory": 536870912,
+    "called_off": null
+  },
+  "ports": [
+    {
+      "id": "prt_1132c1462171a47e799d",
+      "net": "eth0",
+      "port": 8080,
+      "tcp": true
+    },
+    {
+      "id": "prt_f297009ee8428e62efee",
+      "net": "eth0",
+      "port": 8081,
+      "tcp": true
+    }
+  ],
+  "tried": [],
+  "new_machine": "mch_dfae762ef34ba154721b",
+  "may_retry": false,
+  "retired": true,
+  "refused": false
+}

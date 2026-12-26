@@ -1,0 +1,13 @@
+[19:42:36.960] 2-second blip on tap20
+[19:42:52.988] 2-second blip on tap21
+[19:43:09.008] 2-second blip on tap20
+[19:43:23.009] ok    no recovery after three blips []
+[19:43:24.296] ctl-0 restarted
+[19:43:45.138] virtax answers again after 22 s
+[19:44:18.997] ok    no recovery after a restart of ctl-0 {('worker-0', 'alive'), ('worker-1', 'alive')}
+[19:44:18.998]     2026-12-26T19:43:29.423222Z ERROR resurgo::engine: ALERT: cannot see the cluster, so a dead worker goes unnoticed: no answer in time
+[19:44:18.998]     2026-12-26T19:43:49.968622Z  WARN resurgo::snapshots: no snapshot: no answer came from the control API: code: 'The service is currently unavailable', message: "the connection to a control node broke before it answered" m
+[19:44:18.998]     2026-12-26T19:43:49.968665Z ERROR resurgo::snapshots: ALERT: no new snapshot for too long: no answer came from the control API: code: 'The service is currently unavailable', message: "the connection to a control node bro
+[19:44:18.998]     2026-12-26T19:43:49.971789Z  WARN resurgo::snapshots: snapshots skipped: the last one took too long machine="shop" skipped=5
+[19:44:18.999] ok    the same copy still runs 877 answers, longest gap 22.47 s, 120 allowed
+[19:44:19.014] calm: 3 of 3 checks passed

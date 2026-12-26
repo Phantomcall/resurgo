@@ -1,0 +1,15 @@
+[19:17:35.709] POWER CUT on worker-0
+[19:18:08.324] label taken off mch_c84e77059d896d6bf870
+[19:18:42.335] Lifeline is running, so it does the restore
+2026-12-26T19:18:08.635507419Z  fencing
+2026-12-26T19:18:41.043527607Z  choosing
+2026-12-26T19:18:41.046381225Z  retiring
+2026-12-26T19:18:41.071407912Z  restoring
+2026-12-26T19:18:41.504376694Z  rerouting
+2026-12-26T19:18:42.288682603Z  done
+shop runs on worker-0 from pnt_318ce1d4f5af886c5211
+[19:18:42.335] ok    the restore worked 0
+[19:18:42.346] ok    one copy runs, not two [('mch_3d9d5147f55c4dbb5448', 'running', 'worker-0')]
+[19:18:42.350] ok    the copy without the label was replaced mch_c84e77059d896d6bf870
+[19:18:42.430] ok    the port leads to it, with its memory {'counter': 399, 'boot': '941d79f4', 'disk': 399}
+[19:18:42.439] fix_label: 4 of 4 checks passed

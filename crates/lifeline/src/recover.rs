@@ -22,9 +22,9 @@ use crate::proxy::Proxy;
 const LONG: Duration = Duration::from_secs(60);
 /// How long a worker's power may take to be confirmed off.
 const FENCE: Duration = Duration::from_secs(30);
-/// A worker that is cut off looks alive until virtax's `dead_after` (15 s) has passed. One still alive after this
-/// long was there when it was told to stop the machine.
-const SURELY_HEARD: Duration = Duration::from_secs(17);
+/// A worker that is cut off looks alive until virtax's `dead_after` has passed. One still alive this much later was
+/// there when it was told to stop the machine.
+const MARGIN: Duration = Duration::from_secs(2);
 /// How many points to try.
 const TRIES: usize = 3;
 
@@ -37,8 +37,20 @@ pub struct Context<C, P> {
     pub config: Config,
     /// When Lifeline started.
     pub started: Instant,
-    /// One power command at a time.
-    pub fencing: Mutex<()>,
+    pub fencing: Fencing,
+}
+
+/// When and why the last try to cut a worker's power failed, for the recoveries that waited meanwhile.
+type LastFailure = Option<(Instant, String)>;
+
+/// One power command at a time for each worker.
+#[derive(Default)]
+pub struct Fencing(std::sync::Mutex<BTreeMap<String, Arc<Mutex<LastFailure>>>>);
+
+impl Fencing {
+    fn of(&self, worker: &str) -> Arc<Mutex<LastFailure>> {
+        self.0.lock().unwrap().entry(worker.to_owned()).or_default().clone()
+    }
 }
 
 /// Why a recovery stopped.
@@ -46,11 +58,13 @@ struct Stop {
     why: String,
     /// See [`Recovery::may_retry`].
     may_retry: bool,
+    /// See [`Recovery::refused`].
+    refused: bool,
 }
 
 impl From<String> for Stop {
     fn from(why: String) -> Self {
-        Self { why, may_retry: false }
+        Self { why, may_retry: false, refused: false }
     }
 }
 
@@ -93,14 +107,19 @@ async fn go<C: Cluster, P: Power>(context: Arc<Context<C, P>>, recovery: Recover
         Err(stop) => {
             recovery.result = Outcome::Failed;
             recovery.may_retry = stop.may_retry;
-            tracing::error!(
-                recovery = recovery.id,
-                machine = recovery.machine,
-                step = recovery.step().name(),
-                "ALERT: recovery failed: {}. Next: {}",
-                stop.why,
-                recovery.advice()
-            );
+            recovery.refused = stop.refused;
+            if stop.refused {
+                tracing::warn!(recovery = recovery.id, machine = recovery.machine, "not restored: {}", stop.why);
+            } else {
+                tracing::error!(
+                    recovery = recovery.id,
+                    machine = recovery.machine,
+                    step = recovery.step().name(),
+                    "ALERT: recovery failed: {}. Next: {}",
+                    stop.why,
+                    recovery.advice()
+                );
+            }
             recovery.reason = Some(stop.why);
             if let Err(error) = context.journal.save(&recovery) {
                 tracing::error!("ALERT: {error:#}");
@@ -181,16 +200,16 @@ impl<C: Cluster, P: Power> Run<'_, C, P> {
                 return Ok(());
             }
             let why = format!("{worker} is alive again, so its power was not cut and nothing was restored");
-            return Err(Stop { why, may_retry: true });
+            return Err(Stop { why, may_retry: true, refused: false });
         }
-        // A person asked for it, so the machine may be running well. Find out first that it can be restored, and let
-        // protection go on if that or the stop fails.
-        let harmless = |stop: Stop| Stop { may_retry: true, ..stop };
-        self.choose().await.map_err(harmless)?;
+        // A person asked for it, so the machine may be running well. Find out first that it can be restored. If not,
+        // nothing has changed. If the stop fails, protection goes on, unless new points would push out the good ones.
+        self.choose().await.map_err(|stop| Stop { may_retry: true, refused: true, ..stop })?;
+        let may_retry = !self.recovery.after_failure;
         if self.recovery.retired {
             return Ok(());
         }
-        self.silence_known(from.as_deref()).await.map_err(harmless)
+        self.silence_known(from.as_deref()).await.map_err(|stop| Stop { may_retry, ..stop })
     }
 
     /// Makes sure that the machine a person wants replaced does not run. `last_on` is where it was last known to be.
@@ -239,12 +258,20 @@ impl<C: Cluster, P: Power> Run<'_, C, P> {
     /// Powers a dead worker off, and answers only once that is certain. False when it is alive again: then its power
     /// stays on, unless it was cut already.
     async fn power_off(&self, worker: &str) -> Result<bool, Stop> {
-        let _one_at_a_time = self.context.fencing.lock().await;
+        let asked_at = Instant::now();
+        let turn = self.context.fencing.of(worker);
+        let mut last_failure = turn.lock().await;
         let end = Instant::now() + FENCE;
         let mut cut = false;
         loop {
             if !cut && self.is_alive(worker).await? {
                 return Ok(false);
+            }
+            // Another machine's recovery tried for long enough while this one waited.
+            if let Some((at, why)) = &*last_failure
+                && *at > asked_at
+            {
+                return Err(why.clone().into());
             }
             let asked = self.context.power.off(worker).await;
             let state = self.context.power.status(worker).await;
@@ -255,7 +282,9 @@ impl<C: Cluster, P: Power> Run<'_, C, P> {
             cut |= asked.is_ok();
             let why = asked.err().unwrap_or_else(|| format!("its power status is {state:?}"));
             if Instant::now() >= end {
-                return Err(format!("cannot confirm that {worker} is off, so nothing was restored: {why}").into());
+                let why = format!("cannot confirm that {worker} is off, so nothing was restored: {why}");
+                *last_failure = Some((Instant::now(), why.clone()));
+                return Err(why.into());
             }
             tracing::warn!(worker, why, "not confirmed off yet");
             sleep(Duration::from_millis(500)).await;
@@ -325,7 +354,7 @@ impl<C: Cluster, P: Power> Run<'_, C, P> {
             if asked.elapsed() > AWAY {
                 since = Instant::now();
             }
-            if since.elapsed() >= SURELY_HEARD {
+            if since.elapsed() >= self.context.config.dead_after + MARGIN {
                 return Ok(true);
             }
             sleep(Duration::from_secs(1)).await;
@@ -336,13 +365,21 @@ impl<C: Cluster, P: Power> Run<'_, C, P> {
     async fn choose(&mut self) -> Result<(), Stop> {
         let recovery = &self.recovery;
         let points = usable(insist("read the points", FOREVER, || self.cluster().points(&recovery.machine)).await?);
+        // A deleted machine may have had the same name. Its memory is used only when a person names the point.
+        let own = |point: &Point| recovery.ids.as_ref().is_none_or(|ids| ids.contains(&point.of));
+        let foreign = points.iter().filter(|point| !own(point)).count();
         let wanted = |point: &Point| match &recovery.only_point {
             Some(only) => point.id == *only,
-            None => !recovery.tried.contains(&point.id),
+            None => own(point) && !recovery.tried.contains(&point.id),
         };
         let Some(point) = points.into_iter().find(wanted) else {
             return Err(match &recovery.only_point {
                 Some(only) => format!("{} has no ready point {only}", recovery.machine),
+                None if recovery.tried.is_empty() && foreign > 0 => format!(
+                    "{} has no ready point of its own. {foreign} are of a deleted machine with that name. To use one \
+                     anyway, run `resurgo restore {0} --point pnt_...`",
+                    recovery.machine
+                ),
                 None if recovery.tried.is_empty() => format!("{} has no ready point", recovery.machine),
                 None => format!("{} has no other ready point. Tried {}", recovery.machine, recovery.tried.join(", ")),
             }
@@ -595,7 +632,7 @@ impl<C: Cluster, P: Power> Run<'_, C, P> {
                 // All has moved, so if the new worker died, this is an ordinary failure of a protected machine.
                 let may_retry = !self.is_alive(recovery.to.as_deref().unwrap_or_default()).await?;
                 let why = format!("the machine runs, but port {} does not answer: {failure}", port.port);
-                return Err(Stop { why, may_retry });
+                return Err(Stop { why, may_retry, refused: false });
             }
         }
         Ok(())

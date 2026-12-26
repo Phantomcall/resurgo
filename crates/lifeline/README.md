@@ -19,10 +19,13 @@ Settings are in `resurgo.toml`. Use `--config` for another file, and `RUST_LOG=d
 - While virtax cannot be reached, a recovery waits and then carries on. While every worker looks dead, no power is cut.
 - After a recovery that failed, no new snapshots are taken, because they would push out the good ones. `status` says why it failed and what to do.
 - `restore` also replaces a restored copy whose label was taken off. It refuses when that copy was renamed, or when another machine has the name but not the label.
-- Virtax does not say where a stopped machine last ran. So before `restore` replaces one, every worker has to be alive for 17 seconds or be off. It cuts power only to the worker of the last recovery, and only if that one is dead. Any other dead worker has to be off already, or `restore` refuses.
+- Virtax does not say where a stopped machine last ran. So before `restore` replaces one, every worker has to be alive for `dead_after` and 2 more seconds, or be off. It cuts power only to the worker of the last recovery, and only if that one is dead. Any other dead worker has to be off already, or `restore` refuses.
 - A worker that is alive again before its power was cut keeps it, also when Lifeline was restarted in between. The recovery then ends as failed, and protection goes on.
 - Recovery ids come from the clock (`rec_` and milliseconds), so a new `state_dir` repeats none.
-- `restore` on a running machine stops that copy first, then watches its worker for 17 seconds. A worker whose network was just cut still looks alive for up to 15 seconds.
+- `restore` on a running machine stops that copy first, then watches its worker for `dead_after` and 2 more seconds. A worker whose network was just cut still looks alive that long.
+- `dead_after` is an optional setting, and has to be the same as in virtax's `cluster.toml`, or longer. Virtax does not tell its value. The default is virtax's own, 30 seconds. For the cluster from `scripts/`, `dead_after = "15s"` makes a restore by hand 15 seconds faster.
+- A restore that is refused, for example for a mistyped point, changes nothing. After a recovery that failed, the good points stay.
+- Points of a deleted machine with the same name are not used, unless you name one with `--point`.
 - Public ports and internal names move to the new copy. Hosts and SSH gateways do not.
 - The old machine's disks are kept after a recovery. Remove them by hand.
 - Each recovery is one JSON file in `state_dir/recoveries`. Its first fields match `GET /v1/recoveries`.

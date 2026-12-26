@@ -18,6 +18,10 @@ pub struct Config {
     /// How long a worker has to stay dead before Lifeline acts.
     #[serde(deserialize_with = "duration")]
     pub confirm_after: Duration,
+    /// Virtax's own `dead_after`: how long a worker can be cut off and still look alive. Virtax does not tell it, so it
+    /// has to be the same as in `cluster.toml`, or longer.
+    #[serde(default = "dead_after", deserialize_with = "duration")]
+    pub dead_after: Duration,
     /// Hold every reply until a snapshot covers it. Needs the strict proxy.
     pub strict: bool,
     /// Where the strict proxy takes Lifeline's calls.
@@ -41,6 +45,11 @@ pub struct PowerCommands {
     pub status: String,
 }
 
+/// What virtax uses when `cluster.toml` does not say.
+fn dead_after() -> Duration {
+    Duration::from_secs(30)
+}
+
 fn proxy() -> String {
     "http://127.0.0.1:7700".to_owned()
 }
@@ -61,6 +70,8 @@ impl Config {
         let config: Self = toml::from_str(text)?;
         // Each kept point stops memory layers from merging, and virtax allows 64 of them.
         ensure!((1..=16).contains(&config.keep_ready), "keep_ready has to be between 1 and 16");
+        // Workers report every 10 seconds, so virtax cannot sensibly run with less.
+        ensure!(config.dead_after >= Duration::from_secs(15), "dead_after has to be at least 15s, as in cluster.toml");
         Ok(config)
     }
 }
@@ -74,6 +85,7 @@ mod tests {
         let config = Config::parse(include_str!("../../../resurgo.toml")).unwrap();
         assert_eq!(config.snapshot_every, Duration::from_secs(5));
         assert_eq!(config.keep_ready, 3);
+        assert_eq!(config.dead_after, Duration::from_secs(30), "virtax's default, unless the file says otherwise");
         assert_eq!(config.power["worker-0"].off, "scripts/power off worker-0");
     }
 
@@ -82,5 +94,8 @@ mod tests {
         let good = include_str!("../../../resurgo.toml");
         assert!(Config::parse(&good.replace("strict ", "strickt ")).is_err());
         assert!(Config::parse(&good.replace("keep_ready      = 3", "keep_ready = 0")).is_err());
+        let with = |dead_after| Config::parse(&format!("dead_after = \"{dead_after}\"\n{good}"));
+        assert_eq!(with("15s").unwrap().dead_after, Duration::from_secs(15));
+        assert!(with("5s").is_err());
     }
 }

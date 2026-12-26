@@ -1,0 +1,8 @@
+[19:23:34.826] the network of worker-0 is cut
+[19:23:48.877] Lifeline killed while fencing
+[19:24:02.144] worker-0 is healthy again
+[19:24:05.495] ok    the healthy worker kept its power ('failed', 'worker-0 is alive again, so its power was not cut and nothing was restored')
+[19:24:05.536] ok    the same copy still runs [('mch_0a848346bed77d05767f', 'running', 'worker-0')]
+[19:24:05.574] ok    it was not restarted or replaced {'counter': 498, 'boot': '7c7205c1', 'disk': 497}
+[19:24:09.096] ok    it is protected again 
+[19:24:09.173] fix_healthy: 4 of 4 checks passed
