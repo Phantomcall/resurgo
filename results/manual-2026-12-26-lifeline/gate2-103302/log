@@ -1,0 +1,8 @@
+[10:35:18.960] 25 snapshots, most points at once so far: 4
+[10:37:23.709] 50 snapshots, most points at once so far: 4
+[10:38:13.994] ms for a snapshot, by quarter (median, longest): [(230, 725), (207, 217), (207, 234), (223, 257)]
+[10:38:13.994] ok    60 snapshots without an error in 296 s, 0 warnings, 0 skips logged, 310391 requests served
+[10:38:13.994] ok    never more than 5 points at once 4
+[10:38:13.996] ok    the service kept running 2922 answers, longest gap 0.84 s, 3.0 allowed
+[10:38:15.514] ok    a further capture works and exactly 3 points are left ['pnt_0c0f3ca169bee59383ea', 'pnt_e4eb4bfd358a60d19926', 'pnt_61077e44014c4b933665']
+[10:38:15.522] gate2: 4 of 4 checks passed

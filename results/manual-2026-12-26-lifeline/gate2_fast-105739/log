@@ -1,0 +1,2 @@
+[10:57:53.108] FAIL  the test ran to its end RuntimeError('vx machine create --json dsk_265488404ab6f3d114d4 --name shop --cpus 1 --memory 512M --on worker-0 --net eth0=net_a1dda3a3cb127d8d8e20 --known-as eth0=shop --block data=dsk_0fad9ab5572b8cfbe8da:/data : {"failure":"exhausted","reason":"no worker has room for the machine"}')
+[10:57:53.114] gate2_fast: 0 of 1 checks passed

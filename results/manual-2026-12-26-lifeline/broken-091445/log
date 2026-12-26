@@ -1,0 +1,19 @@
+[09:15:21.558] POWER CUT on worker-0, and Lifeline's power control is broken
+[09:16:10.632] ok    nothing was restored cannot confirm that worker-0 is off, so nothing was restored: `echo cannot; exit 1` failed (exit status: 1): 
+[09:16:10.633] ok    an alert appeared 2026-12-26T09:16:09.379717Z ERROR resurgo::recover: ALERT: recovery failed: cannot confirm that worker-0 is off, so nothing was restored: `echo cannot; exit 1` failed (exit status: 1): . Next: fix the
+[09:16:10.639] MACHINE              WORKER       STATE        LAST SNAPSHOT
+shop                 worker-0     failed       50 s ago, pnt_43b92a0a1f2cfba697b7
+  cannot confirm that worker-0 is off, so nothing was restored: `echo cannot; exit 1` failed (exit status: 1): 
+  Next: fix the power control of worker-0, then run `resurgo restore shop`
+[09:16:26.931] Lifeline is running, so it does the restore
+2026-12-26T09:16:13.64990045Z  fencing
+2026-12-26T09:16:25.740471133Z  choosing
+2026-12-26T09:16:25.743154205Z  retiring
+2026-12-26T09:16:25.769651309Z  restoring
+2026-12-26T09:16:26.190950077Z  rerouting
+2026-12-26T09:16:26.929177117Z  done
+shop runs on worker-1 from pnt_43b92a0a1f2cfba697b7
+[09:16:26.941] ok    restored by hand once power control works 0
+[09:16:58.502] ok    shop: still one copy after worker-0 is back [('mch_73d315d37fb4c9a5fad0', 'running', 'worker-1')]
+[09:16:59.011] ok    shop: still counting ({'counter': 555, 'boot': '4086f017', 'disk': 554}, {'counter': 560, 'boot': '4086f017', 'disk': 558})
+[09:16:59.021] broken: 5 of 5 checks passed

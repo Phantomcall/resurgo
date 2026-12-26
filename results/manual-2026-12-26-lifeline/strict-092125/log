@@ -1,0 +1,7 @@
+[09:21:40.920] without snapshots or proxy: 1899 writes a second, reply after 3 ms (median), 7 ms (95%), 538 ms (longest)
+[09:21:59.619] strict mode: 4 writes a second, reply after 1118 ms (median), 3383 ms (95%), 3750 ms (longest)
+[09:21:59.810] POWER CUT on worker-0, 100 writes confirmed so far
+[09:22:12.574] ok    rec_0001 is done None
+[09:22:14.576] writes are confirmed again 14.9 s after the cut
+[09:22:24.581] FAIL  the test ran to its end URLError(TimeoutError('timed out'))
+[09:22:24.588] strict: 1 of 2 checks passed

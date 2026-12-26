@@ -1,0 +1,19 @@
+[08:59:06.422] POWER CUT on worker-0
+[08:59:21.445] ok    shop-0: rec_0001 is done from worker-0 to worker-1
+[08:59:21.445] ok    shop-1: rec_0002 is done from worker-0 to worker-1
+[08:59:21.446] shop-0: answers again 13.0 s after the cut. Counter 369 before, 371 after
+[08:59:21.446] ok    shop-0: same boot id and the counter goes on boot 49ed4cbd and 49ed4cbd
+[08:59:21.446] ok    shop-0: the second disk is from the same moment as the memory memory 371, disk 366
+[08:59:21.457] ok    shop-0: one copy, running on worker-1 [('mch_cfcf1bc20aa4221d892e', 'running', 'worker-1')]
+[08:59:22.680] ok    shop-0: its internal name leads to the new copy {'counter': 401, 'boot': '49ed4cbd', 'disk': 401}
+[08:59:22.681] shop-1: answers again 13.2 s after the cut. Counter 216 before, 213 after
+[08:59:22.681] ok    shop-1: same boot id and the counter goes on boot 4bac7525 and 4bac7525
+[08:59:22.681] ok    shop-1: the second disk is from the same moment as the memory memory 213, disk 212
+[08:59:22.689] ok    shop-1: one copy, running on worker-1 [('mch_69dbdfb75f8c1a0577d8', 'running', 'worker-1')]
+[08:59:22.834] ok    shop-1: its internal name leads to the new copy {'counter': 244, 'boot': '4bac7525', 'disk': 244}
+[08:59:58.485] ok    shop-0: still one copy after worker-0 is back [('mch_cfcf1bc20aa4221d892e', 'running', 'worker-1')]
+[08:59:58.994] ok    shop-0: still counting ({'counter': 721, 'boot': '49ed4cbd', 'disk': 720}, {'counter': 726, 'boot': '49ed4cbd', 'disk': 726})
+[08:59:59.003] ok    shop-1: still one copy after worker-0 is back [('mch_69dbdfb75f8c1a0577d8', 'running', 'worker-1')]
+[08:59:59.521] ok    shop-1: still counting ({'counter': 565, 'boot': '4bac7525', 'disk': 564}, {'counter': 570, 'boot': '4bac7525', 'disk': 568})
+[08:59:59.531] seconds from cut to answer: 13.0 13.2
+[08:59:59.545] cut: 14 of 14 checks passed

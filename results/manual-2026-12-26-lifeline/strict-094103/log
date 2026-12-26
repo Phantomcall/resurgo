@@ -1,0 +1,18 @@
+[09:41:16.933] without snapshots or proxy: 2457 writes a second, reply after 3 ms (median), 6 ms (95%), 13 ms (longest)
+[09:41:35.587] strict mode: 12 writes a second, reply after 687 ms (median), 776 ms (95%), 776 ms (longest)
+[09:41:35.783] POWER CUT on worker-0, 205 writes confirmed so far
+[09:41:51.050] ok    rec_0001 is done None
+[09:41:52.152] writes are confirmed again 16.5 s after the cut
+[09:42:00.620] the log has 12097 writes, read in 3.5 s, 1 tries
+[09:42:00.621] ok    no confirmed write is lost 0 of 277 lost []
+[09:42:35.363] ok    shop: still one copy after worker-0 is back [('mch_bdeae2efe81169d757f0', 'running', 'worker-1')]
+[09:42:37.445] ok    shop: still counting ({'counter': 400, 'boot': '901450b6', 'disk': 398}, {'counter': 407, 'boot': '901450b6', 'disk': 405})
+[09:42:37.774] strict mode: 11 writes a second, reply after 759 ms (median), 812 ms (95%), 813 ms (longest)
+[09:42:37.981] POWER CUT on worker-1, 717 writes confirmed so far
+[09:42:51.007] ok    rec_0002 is done None
+[09:42:51.809] writes are confirmed again 14.0 s after the cut
+[09:42:59.738] the log has 12097 writes, read in 2.9 s, 1 tries
+[09:42:59.739] ok    no confirmed write is lost 0 of 789 lost []
+[09:43:35.075] ok    shop: still one copy after worker-1 is back [('mch_4589139ebfb1529178bf', 'running', 'worker-0')]
+[09:43:37.045] FAIL  the test ran to its end TimeoutError('timed out')
+[09:43:37.054] strict: 7 of 8 checks passed

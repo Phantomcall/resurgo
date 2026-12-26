@@ -1,0 +1,8 @@
+[09:44:31.008] without snapshots or proxy: 1938 writes a second, reply after 4 ms (median), 8 ms (95%), 16 ms (longest)
+[09:44:49.895] strict mode: 1750 writes a second, reply after 3 ms (median), 8 ms (95%), 470 ms (longest)
+[09:44:50.085] POWER CUT on worker-0, 34057 writes confirmed so far
+[09:45:10.862] ok    rec_0001 is done None
+[09:45:10.866] writes are confirmed again 19.2 s after the cut
+[09:45:17.191] the log has 49110 writes, read in 1.3 s, 1 tries
+[09:45:17.213] ok    the check notices lost writes: without holding replies, some are lost 4104 of 43525 lost
+[09:45:17.229] strict_free: 2 of 2 checks passed

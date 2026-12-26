@@ -1,0 +1,79 @@
+/dev/vda on / type ext4 (rw,relatime)
+33554432
+09:08:51.598 stuck:       1 D kvm-nx-lpage-re -;
+09:25:19.120 stuck:       1 D python3         kernel_clone;
+09:42:35.352 stuck:       1 D python3         kernel_clone;
+09:51:28.124 stuck:       1 D tokio-rt-worker -;
+09:56:19.819 stuck:       1 D boxd-automation -;
+09:56:20.244 stuck:       1 D boxd-automation -;
+09:56:20.687 stuck:       1 D boxd-automation -;
+09:56:21.114 stuck:       1 D boxd-automation -;
+09:56:21.537 stuck:       1 D boxd-automation -;
+09:56:21.967 stuck:       1 D boxd-automation -;
+09:56:22.396 stuck:       1 D boxd-automation -;
+09:56:22.825 stuck:       1 D boxd-automation -;
+09:56:23.251 stuck:       1 D boxd-automation -;
+09:56:24.063 a small write took 406 ms
+09:56:26.316 stuck:       1 D boxd-automation -;
+09:56:26.749 stuck:       1 D boxd-automation -;
+09:56:27.177 stuck:       1 D boxd-automation -;
+09:56:27.610 stuck:       1 D boxd-automation -;
+09:56:28.038 stuck:       1 D boxd-automation -;
+09:57:19.923 stuck:       1 D python3         -;
+09:58:04.785 stuck:       1 D boxd-automation -;
+09:58:05.208 stuck:       1 D boxd-automation -;
+09:58:05.635 stuck:       1 D boxd-automation -;
+09:58:06.057 stuck:       1 D boxd-automation -;
+09:58:06.484 stuck:       1 D boxd-automation -;
+09:58:06.906 stuck:       1 D boxd-automation -;
+09:58:07.341 stuck:       1 D boxd-automation -;
+09:58:07.762 stuck:       1 D boxd-automation -;
+09:58:08.184 stuck:       1 D boxd-automation -;
+09:58:49.633 stuck:       1 D boxd-automation -;
+09:58:50.068 stuck:       1 D boxd-automation -;
+09:58:50.492 stuck:       1 D boxd-automation -;
+09:58:50.914 stuck:       1 D boxd-automation -;
+09:58:51.334 stuck:       1 D boxd-automation -;
+10:00:19.715 stuck:       1 D boxd-automation -;
+10:00:20.141 stuck:       1 D boxd-automation -;
+10:00:20.564 stuck:       1 D boxd-automation -;
+10:00:20.990 stuck:       1 D boxd-automation -;
+10:00:21.412 stuck:       1 D boxd-automation -;
+10:00:21.834 stuck:       1 D boxd-automation -;
+10:00:22.259 stuck:       1 D boxd-automation -;
+10:00:22.682 stuck:       1 D boxd-automation -;
+10:00:23.106 stuck:       1 D boxd-automation -;
+10:00:23.529 stuck:       1 D boxd-automation -;
+10:00:26.029 a small write took 2090 ms
+10:00:54.919 a small write took 2679 ms
+10:03:37.869 stuck:       1 D boxd-automation -;
+10:03:38.291 stuck:       1 D boxd-automation -;
+10:03:38.717 stuck:       1 D boxd-automation -;
+10:03:39.756 a small write took 632 ms
+10:03:43.586 stuck:       1 D boxd-automation -;
+10:04:34.846 stuck:       1 D boxd-automation -;
+10:04:35.270 stuck:       1 D boxd-automation -;
+10:04:35.699 stuck:       1 D boxd-automation -;
+10:04:55.673 stuck:       1 D boxd-automation -;
+10:04:56.094 stuck:       1 D boxd-automation -;
+10:04:56.518 stuck:       1 D boxd-automation -;
+10:04:56.945 stuck:       1 D boxd-automation -;
+10:04:57.370 stuck:       1 D boxd-automation -;
+10:04:57.791 stuck:       1 D boxd-automation -;
+10:04:58.213 stuck:       1 D boxd-automation -;
+10:04:58.635 stuck:       1 D boxd-automation -;
+10:04:59.058 stuck:       1 D boxd-automation -;
+10:05:05.646 a small write took 6182 ms
+10:05:13.455 a small write took 652 ms
+10:06:46.844 stuck:       1 D boxd-automation -;
+10:06:47.264 stuck:       1 D boxd-automation -;
+10:06:47.684 stuck:       1 D boxd-automation -;
+10:06:48.103 stuck:       1 D boxd-automation -;
+10:06:48.528 stuck:       1 D boxd-automation -;
+10:06:48.951 stuck:       1 D boxd-automation -;
+10:06:49.375 stuck:       1 D boxd-automation -;
+10:06:53.010 a small write took 3227 ms
+10:07:00.758 a small write took 2213 ms
+10:12:01.970 stuck:       1 D python3         folio_wait_bit_common;
+10:12:02.398 stuck:       1 D python3         folio_wait_bit_common;
+10:12:23.938 stuck:       1 D python3         jbd2_log_wait_commit;

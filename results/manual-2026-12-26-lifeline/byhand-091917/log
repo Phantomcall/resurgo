@@ -1,0 +1,22 @@
+[09:19:56.143] Lifeline is running, so it does the restore
+2026-12-26T09:19:37.602136589Z  fencing
+2026-12-26T09:19:54.852575457Z  choosing
+2026-12-26T09:19:54.854929009Z  retiring
+2026-12-26T09:19:54.874335418Z  restoring
+2026-12-26T09:19:55.195659361Z  rerouting
+2026-12-26T09:19:55.943594086Z  done
+shop runs on worker-1 from pnt_e34e7d283594a30fc30b
+[09:19:56.598] ok    restore with Lifeline running 19 s, counter 101 to 108, on worker-1
+[09:20:14.948] :20:13.889774Z  INFO resurgo::recover: choosing recovery="rec_0002" machine="shop"
+2026-12-26T09:20:13.892660Z  INFO resurgo::recover: retiring recovery="rec_0002" machine="shop"
+2026-12-26T09:20:13.920288Z  INFO resurgo::recover: restoring recovery="rec_0002" machine="shop"
+2026-12-26T09:20:14.136953Z  INFO resurgo::recover: rerouting recovery="rec_0002" machine="shop"
+2026-12-26T09:20:14.945107Z  INFO resurgo::recover: done recovery="rec_0002" machine="shop"
+2026-12-26T09:20:14.946552Z  INFO resurgo::recover: recovered recovery="rec_0002" machine="shop" worker="worker-0" seconds=18.319858002
+[09:20:14.965] ok    restore of the oldest kept point without Lifeline running counter 108 to 54, on worker-0
+[09:20:14.979] ok    a point that is not there is refused, and the machine runs on 2026-12-26T09:20:14.970910Z ERROR resurgo::recover: ALERT: recovery failed: shop has no ready point pnt_nothing. Next: nothing to do: Lifeline carries on by itself recovery="rec_0003" machine="shop" step="fencing"
+Error: not restored: shop has no ready point pnt_nothing
+[09:20:14.983] ok    a machine that is not there is refused Error: not restored: no protected machine is called nobody. `resurgo status` lists them
+[09:20:14.988] MACHINE              WORKER       STATE        LAST SNAPSHOT
+shop                 worker-0     protected    18 s ago, pnt_05ee3141500be37a74cc
+[09:20:14.994] byhand: 4 of 4 checks passed

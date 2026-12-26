@@ -1,0 +1,23 @@
+[09:00:35.599] POWER CUT on worker-0, Lifeline is to be killed at suspected
+[09:00:47.372] Lifeline killed 0.13 s into it, at no recovery yet
+[09:01:06.141] ok    killed at suspected: rec_0001 is done ['suspected', 'fencing', 'choosing', 'retiring', 'restoring', 'rerouting', 'done']
+[09:01:06.141] shop: answers again 29.0 s after the cut. Counter 252 before, 246 after
+[09:01:06.141] ok    shop: same boot id and the counter goes on boot 607979c8 and 607979c8
+[09:01:06.141] ok    shop: the second disk is from the same moment as the memory memory 246, disk 242
+[09:01:06.150] ok    shop: one copy, running on worker-1 [('mch_df7c325fc34f70f5833c', 'running', 'worker-1')]
+[09:01:06.496] ok    shop: its internal name leads to the new copy {'counter': 258, 'boot': '607979c8', 'disk': 257}
+[09:01:38.332] ok    shop: still one copy after worker-0 is back [('mch_df7c325fc34f70f5833c', 'running', 'worker-1')]
+[09:01:38.841] ok    shop: still counting ({'counter': 568, 'boot': '607979c8', 'disk': 568}, {'counter': 573, 'boot': '607979c8', 'disk': 572})
+[09:01:39.520] POWER CUT on worker-1, Lifeline is to be killed at fencing
+[09:01:54.514] Lifeline killed 0.11 s into it, at restoring
+[09:01:57.516] ok    killed at fencing: rec_0002 is done ['suspected', 'fencing', 'choosing', 'retiring', 'restoring', 'rerouting', 'done']
+[09:01:57.516] shop: answers again 16.6 s after the cut. Counter 578 before, 542 after
+[09:01:57.516] ok    shop: same boot id and the counter goes on boot 607979c8 and 607979c8
+[09:01:57.516] ok    shop: the second disk is from the same moment as the memory memory 542, disk 540
+[09:01:57.529] ok    shop: one copy, running on worker-0 [('mch_a0de37dbf5b2f3e041be', 'running', 'worker-0')]
+[09:01:58.383] ok    shop: its internal name leads to the new copy {'counter': 566, 'boot': '607979c8', 'disk': 565}
+[09:02:30.541] ok    shop: still one copy after worker-1 is back [('mch_a0de37dbf5b2f3e041be', 'running', 'worker-0')]
+[09:02:31.666] ok    shop: still counting ({'counter': 877, 'boot': '607979c8', 'disk': 875}, {'counter': 886, 'boot': '607979c8', 'disk': 883})
+[09:02:34.732] POWER CUT on worker-0, Lifeline is to be killed at choosing
+[09:03:34.736] FAIL  the test ran to its end SystemExit('FAILED: waited 60 s for the step choosing, last: []')
+[09:03:34.742] kill: 14 of 15 checks passed
