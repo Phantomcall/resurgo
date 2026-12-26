@@ -243,7 +243,7 @@ async fn survive(scene: Scene, plan: Plan) -> Option<Step> {
         // It was back before its power was cut, so it was left alone.
         let all = recoveries(dir.path());
         assert_eq!((all.len(), all[0].result, all[0].step()), (1, Outcome::Failed, Step::Fencing), "{context}");
-        assert!(all[0].may_retry && fake.state().machines.contains_key(&old), "{context}");
+        assert!(all[0].called_off && all[0].may_retry && fake.state().machines.contains_key(&old), "{context}");
         return None;
     }
     let point = if matches!(scene, Scene::BrokenPoint) { &points[1] } else { &points[2] };
@@ -408,6 +408,7 @@ async fn nothing_is_restored_without_a_confirmed_power_off() {
     let [recovery] = &recoveries(dir.path())[..] else { panic!("one recovery") };
     assert_eq!((recovery.result, recovery.step()), (Outcome::Failed, Step::Fencing));
     assert!(recovery.reason.as_ref().unwrap().contains("cannot confirm that w0 is off"));
+    assert!(!recovery.called_off);
     assert_eq!(fake.state().executing, BTreeMap::from([(old.clone(), "w0".to_owned())]));
 
     // The worker was only cut off. Once it is back, its machine is protected again.
@@ -1031,7 +1032,11 @@ async fn a_restore_by_hand_is_refused_when_the_name_is_not_clear() {
         assert_eq!(all.len(), 3);
         let expected = if renamed { "is now called \"old-shop\"" } else { "is not protected" };
         for refused in &all[1..] {
-            assert!(refused.refused && refused.reason.as_ref().unwrap().contains(expected), "{:?}", refused.reason);
+            assert!(
+                refused.refused && !refused.called_off && refused.reason.as_ref().unwrap().contains(expected),
+                "{:?}",
+                refused.reason
+            );
         }
         assert_eq!(fake.state().executing.keys().collect::<Vec<_>>(), [&id], "renamed: {renamed}");
     }
@@ -1087,6 +1092,7 @@ async fn a_worker_that_is_back_before_its_power_is_cut_keeps_it() {
     let all = recoveries(dir.path());
     assert_eq!((all.len(), all[0].result), (1, Outcome::Failed));
     assert!(all[0].reason.as_ref().unwrap().contains("w0 is alive again"), "{:?}", all[0].reason);
+    assert!(all[0].called_off && all[0].may_retry && !all[0].refused);
     assert!(fake.state().powered_off.is_empty() && fake.state().captures > before, "it is protected again");
     assert_eq!(fake.state().named("shop")[0].id, old);
 
@@ -1095,6 +1101,23 @@ async fn a_worker_that_is_back_before_its_power_is_cut_keeps_it() {
     sleep(Duration::from_secs(30)).await;
     running.abort();
     assert_eq!(whole(&fake, ""), "w1");
+    let all = recoveries(dir.path());
+    assert!(all.len() == 2 && all[1].result == Outcome::Done && !all[1].called_off);
+}
+
+/// A state directory from before `called_off` and the other later fields still opens.
+#[tokio::test(start_paused = true)]
+async fn records_of_an_earlier_lifeline_can_be_read() {
+    let (_, _, _, dir) = Scene::Plain.set();
+    let id = recoveries(dir.path())[0].id.clone();
+    let file = dir.path().join("recoveries").join(format!("{id}.json"));
+    let mut record: serde_json::Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
+    for field in ["ids", "retired", "refused", "after_failure", "called_off"] {
+        assert!(record.as_object_mut().unwrap().remove(field).is_some(), "{field}");
+    }
+    std::fs::write(&file, record.to_string()).unwrap();
+    let old = &recoveries(dir.path())[0];
+    assert!(old.id == id && !old.called_off && !old.refused);
 }
 
 /// Lifeline starts again together with the control server, which has not heard from the healthy worker yet.

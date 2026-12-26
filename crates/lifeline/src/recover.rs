@@ -60,11 +60,13 @@ struct Stop {
     may_retry: bool,
     /// See [`Recovery::refused`].
     refused: bool,
+    /// See [`Recovery::called_off`].
+    called_off: bool,
 }
 
 impl From<String> for Stop {
     fn from(why: String) -> Self {
-        Self { why, may_retry: false, refused: false }
+        Self { why, may_retry: false, refused: false, called_off: false }
     }
 }
 
@@ -108,6 +110,7 @@ async fn go<C: Cluster, P: Power>(context: Arc<Context<C, P>>, recovery: Recover
             recovery.result = Outcome::Failed;
             recovery.may_retry = stop.may_retry;
             recovery.refused = stop.refused;
+            recovery.called_off = stop.called_off;
             if stop.refused {
                 tracing::warn!(recovery = recovery.id, machine = recovery.machine, "not restored: {}", stop.why);
             } else {
@@ -200,7 +203,7 @@ impl<C: Cluster, P: Power> Run<'_, C, P> {
                 return Ok(());
             }
             let why = format!("{worker} is alive again, so its power was not cut and nothing was restored");
-            return Err(Stop { why, may_retry: true, refused: false });
+            return Err(Stop { why, may_retry: true, refused: false, called_off: true });
         }
         // A person asked for it, so the machine may be running well. Find out first that it can be restored. If not,
         // nothing has changed. If the stop fails, protection goes on, unless new points would push out the good ones.
@@ -632,7 +635,7 @@ impl<C: Cluster, P: Power> Run<'_, C, P> {
                 // All has moved, so if the new worker died, this is an ordinary failure of a protected machine.
                 let may_retry = !self.is_alive(recovery.to.as_deref().unwrap_or_default()).await?;
                 let why = format!("the machine runs, but port {} does not answer: {failure}", port.port);
-                return Err(Stop { why, may_retry, refused: false });
+                return Err(Stop { why, may_retry, refused: false, called_off: false });
             }
         }
         Ok(())

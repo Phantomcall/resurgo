@@ -338,6 +338,7 @@ pub fn new_recovery<C, P>(
         may_retry: false,
         retired: false,
         refused: false,
+        called_off: false,
         after_failure: false,
     }
 }

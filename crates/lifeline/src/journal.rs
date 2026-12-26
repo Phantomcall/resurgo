@@ -92,6 +92,9 @@ pub struct Recovery {
     /// The request was turned down before anything was done, so it says nothing about the machine.
     #[serde(default)]
     pub refused: bool,
+    /// The worker was alive again before its power was cut. The machine was left where it was, and nobody has to act.
+    #[serde(default)]
+    pub called_off: bool,
     /// The recovery before it failed and left points that a person may still want.
     #[serde(default)]
     pub after_failure: bool,
