@@ -31,6 +31,8 @@ pub struct State {
     /// Workers that die as soon as a machine is started on them.
     pub traps: BTreeSet<String>,
     pub power_is_broken: bool,
+    /// The one worker whose power control does not answer.
+    pub stuck_power: Option<String>,
     pub nothing_listens: bool,
     pub names_cannot_move: bool,
     /// A worker that is cut off as soon as Lifeline asks whether the service on it answers.
@@ -154,6 +156,10 @@ impl State {
         if self.workers[worker].alive {
             self.dies_at.insert(worker.into(), Instant::now() + Duration::from_secs(15));
         }
+    }
+
+    fn no_power_control(&self, worker: &str) -> bool {
+        self.power_is_broken || self.stuck_power.as_deref() == Some(worker)
     }
 
     fn reaches(&self, machine: &str) -> bool {
@@ -289,7 +295,7 @@ impl Fake {
 impl Power for Fake {
     async fn off(&self, worker: &str) -> Result<(), String> {
         let off = self.call(false, |state| {
-            if state.power_is_broken {
+            if state.no_power_control(worker) {
                 return Err("the power control does not answer".to_owned());
             }
             state.power_off(worker);
@@ -299,11 +305,12 @@ impl Power for Fake {
     }
 
     async fn status(&self, worker: &str) -> PowerState {
-        let status = self.call(false, |state| match (state.power_is_broken, state.powered_off.contains(worker)) {
-            (true, _) => PowerState::Unknown,
-            (_, true) => PowerState::Off,
-            _ => PowerState::On,
-        });
+        let status =
+            self.call(false, |state| match (state.no_power_control(worker), state.powered_off.contains(worker)) {
+                (true, _) => PowerState::Unknown,
+                (_, true) => PowerState::Off,
+                _ => PowerState::On,
+            });
         status.await.unwrap()
     }
 }

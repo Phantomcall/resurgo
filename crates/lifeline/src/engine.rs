@@ -48,6 +48,8 @@ pub struct Engine<C, P> {
     detector: Detector,
     /// The newest recovery of each machine, by name.
     latest: BTreeMap<String, Recovery>,
+    /// What was the newest before that one, in case it is refused.
+    before: BTreeMap<String, Recovery>,
     running: JoinSet<Recovery>,
     /// The snapshot loop of each machine, by name, with the machine's id and whether it is in strict mode.
     snapshots: BTreeMap<String, (String, bool, JoinHandle<()>)>,
@@ -68,6 +70,7 @@ impl<C: Cluster, P: Power> Engine<C, P> {
         let mut engine = Self {
             detector: Detector::new(context.started, context.config.confirm_after),
             latest: BTreeMap::new(),
+            before: BTreeMap::new(),
             running: JoinSet::new(),
             snapshots: BTreeMap::new(),
             warned: BTreeSet::new(),
@@ -79,10 +82,18 @@ impl<C: Cluster, P: Power> Engine<C, P> {
                 engine.running.spawn(recover::carry_on(engine.context.clone(), recovery.clone()));
             }
             if !recovery.refused {
-                engine.latest.insert(recovery.machine.clone(), recovery);
+                engine.make_latest(recovery);
             }
         }
         Ok(engine)
+    }
+
+    fn make_latest(&mut self, recovery: Recovery) {
+        let name = recovery.machine.clone();
+        match self.latest.insert(name.clone(), recovery) {
+            Some(last) => self.before.insert(name, last),
+            None => self.before.remove(&name),
+        };
     }
 
     pub async fn run(mut self) {
@@ -112,6 +123,10 @@ impl<C: Cluster, P: Power> Engine<C, P> {
     async fn look(&mut self) -> Result<(), String> {
         while let Some(ended) = self.running.try_join_next() {
             match ended {
+                Ok(recovery) if recovery.refused => match self.before.remove(&recovery.machine) {
+                    Some(last) => drop(self.latest.insert(recovery.machine, last)),
+                    None => drop(self.latest.remove(&recovery.machine)),
+                },
                 Ok(recovery) => drop(self.latest.insert(recovery.machine.clone(), recovery)),
                 Err(error) => tracing::error!("ALERT: a recovery crashed. Restart Lifeline to carry on: {error}"),
             }
@@ -136,7 +151,8 @@ impl<C: Cluster, P: Power> Engine<C, P> {
             }
         }
         self.requests(&machines).await;
-        self.snapshot(&workers, &protected).await;
+        let labelled: Vec<_> = machines.iter().filter(|machine| machine.is_protected()).collect();
+        self.snapshot(&workers, &protected, &labelled).await;
         Ok(())
     }
 
@@ -200,7 +216,7 @@ impl<C: Cluster, P: Power> Engine<C, P> {
             tracing::error!(machine = recovery.machine, "ALERT: cannot start the recovery: {error:#}");
             return;
         }
-        self.latest.insert(recovery.machine.clone(), recovery.clone());
+        self.make_latest(recovery.clone());
         if recovery.is_running() {
             self.running.spawn(recover::run(self.context.clone(), recovery));
         }
@@ -238,12 +254,13 @@ impl<C: Cluster, P: Power> Engine<C, P> {
     }
 
     /// Starts and stops snapshot loops until they match the machines there are.
-    async fn snapshot(&mut self, workers: &[Worker], protected: &[Machine]) {
-        // The proxy cannot tell whose snapshot covers a reply, so a second machine's would release too much.
-        let strict = self.context.proxy.is_some() && protected.len() == 1;
-        if self.context.proxy.is_some() && protected.len() > 1 {
+    async fn snapshot(&mut self, workers: &[Worker], protected: &[Machine], labelled: &[&Machine]) {
+        // The proxy cannot tell whose snapshot covers a reply, so a second machine's would release too much. One that
+        // has the label but cannot be protected counts too: the replies may be its own.
+        let strict = self.context.proxy.is_some() && labelled.len() == 1;
+        if self.context.proxy.is_some() && labelled.len() > 1 {
             if self.warned.insert(STRICT.to_owned()) {
-                let names: Vec<_> = protected.iter().map(|machine| machine.name.as_str()).collect();
+                let names: Vec<_> = labelled.iter().map(|machine| machine.name.as_str()).collect();
                 let names = names.join(", ");
                 tracing::error!("ALERT: no reply is released. Strict mode covers one machine, not {names}");
             }
@@ -292,6 +309,16 @@ pub fn new_recovery<C, P>(
         old.nets.clone_from(&last.old.nets);
         ports.clone_from(&last.ports);
     }
+    let known = last.filter(|last| last.newest_copy().0 == machine.id || last.old.id == machine.id);
+    let mut ids = match known {
+        Some(last) => last.ids.clone(),
+        // A restored machine has older points under ids that this Lifeline never heard of.
+        None if machine.labels.contains_key(RECOVERY) => None,
+        None => Some(Vec::new()),
+    };
+    if let Some(ids) = ids.as_mut().filter(|ids| !ids.contains(&machine.id)) {
+        ids.push(machine.id.clone());
+    }
     Recovery {
         id: context.journal.new_id(),
         machine: machine.name.clone(),
@@ -304,12 +331,14 @@ pub fn new_recovery<C, P>(
         request: None,
         only_point: None,
         old,
+        ids,
         ports,
         tried: Vec::new(),
         new_machine: None,
         may_retry: false,
         retired: false,
         refused: false,
+        after_failure: false,
     }
 }
 
@@ -358,6 +387,7 @@ pub fn requested<C, P>(
         if id == old.id && recovery.from.is_none() {
             recovery.from = worker.map(Into::into);
         }
+        recovery.after_failure = last.blocks() && last.point.is_some();
         recovery.retired = !there && last.retired && last.new_machine.is_none();
     }
     recovery

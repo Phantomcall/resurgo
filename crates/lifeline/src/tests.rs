@@ -29,6 +29,7 @@ fn setting_with(fake: &Fake, dir: &Path, confirm_after: Duration, strict: bool) 
         snapshot_every: Duration::from_secs(5),
         keep_ready: 3,
         confirm_after,
+        dead_after: Duration::from_secs(30),
         strict,
         proxy: String::new(),
         state_dir: dir.into(),
@@ -1108,4 +1109,219 @@ async fn a_worker_that_has_not_reported_yet_keeps_its_power_after_a_restart() {
     running.abort();
     assert!(fake.state().powered_off.is_empty());
     assert_eq!((whole(&fake, "").as_str(), &fake.state().named("shop")[0].id), ("w0", &old));
+}
+
+/// A mistyped restore after a failed recovery must not let the good points go.
+#[tokio::test(start_paused = true)]
+async fn probe_typo_costs_the_good_points() {
+    let (fake, _, points) = cluster();
+    let dir = state_dir();
+    fake.state().nothing_listens = true;
+    fake.state().cut_power("w0");
+    lifeline(&fake, dir.path(), 200).await;
+    assert!(points.iter().all(|point| fake.state().points.contains_key(point)), "kept so far");
+    ask(dir.path(), "r1", "shop", Some("pnt_typo"));
+    lifeline(&fake, dir.path(), 60).await;
+    let left = points.iter().filter(|point| fake.state().points.contains_key(*point)).count();
+    assert_eq!(left, points.len(), "good points left");
+}
+
+/// As the existing test, but with virtax's default dead_after of 30 s: the cut-off worker looks alive for longer.
+#[tokio::test(start_paused = true)]
+async fn probe_dead_after_30() {
+    let (fake, old, _) = cluster();
+    let dir = state_dir();
+    let context = setting(&fake, dir.path());
+    let request = Request { id: "r1".into(), machine: "shop".into(), point: None };
+    let machines: Vec<_> = fake.state().machines.values().cloned().collect();
+    let recovery = requested(&context, &request, &machines, None);
+    context.journal.save(&recovery).unwrap();
+    let running = tokio::spawn(crate::recover::run(context, recovery));
+    sleep(Duration::from_secs(5)).await;
+    fake.state().executing.insert(old, "w0".into());
+    sleep(Duration::from_secs(25)).await;
+    fake.state().seem_dead("w0");
+    let _ = running.await;
+    let state = fake.state();
+    assert!(state.breaches.is_empty(), "{:?}", state.breaches.first());
+}
+
+/// Two dead workers. The power control of one is broken. How long does the other's machine wait?
+#[tokio::test(start_paused = true)]
+async fn probe_one_broken_power_control_delays_all() {
+    let mut state = State::default();
+    for name in ["w0", "w1"] {
+        state.add_worker(name, 4096);
+    }
+    for n in 0..4 {
+        let id = state.add_machine(&format!("m{n}"), "w0");
+        state.add_point(&id, PointState::Ready);
+    }
+    let fake = Fake::new(state);
+    let dir = state_dir();
+    fake.state().power_is_broken = true;
+    fake.state().seem_dead("w0");
+    let from = Instant::now();
+    let running = tokio::spawn(Engine::start(setting(&fake, dir.path())).unwrap().run());
+    while recoveries(dir.path()).len() < 4 || recoveries(dir.path()).iter().any(Recovery::is_running) {
+        sleep(Duration::from_secs(1)).await;
+    }
+    running.abort();
+    assert!(
+        from.elapsed() < Duration::from_secs(60),
+        "four machines of one worker took {} s to give up",
+        from.elapsed().as_secs()
+    );
+}
+
+/// Strict mode must not confirm writes of a service that is not being snapshotted.
+#[tokio::test(start_paused = true)]
+async fn probe_strict_with_a_double_name() {
+    let fake = strict_cluster();
+    let dir = state_dir();
+    fake.state().add_machine("other", "w1");
+    let double = fake.state().add_machine("shop2", "w1");
+    fake.state().machines.get_mut(&double).unwrap().name = "shop".into();
+    strictly(&fake, dir.path(), 0, Duration::from_secs(40)).await;
+    let state = fake.state();
+    let covered = state.points.values().filter(|point| point.machine == "shop").count();
+    assert!(state.confirmed.is_empty(), "{} writes confirmed, {covered} snapshots of shop", state.confirmed.len());
+}
+
+/// A new machine that only shares the name of a deleted one.
+#[tokio::test(start_paused = true)]
+async fn probe_points_of_a_deleted_machine() {
+    let (fake, old, _) = cluster();
+    let dir = state_dir();
+    let new = {
+        let mut state = fake.state();
+        state.machines.remove(&old);
+        state.executing.remove(&old);
+        state.add_machine("shop", "w0")
+    };
+    fake.state().cut_power("w0");
+    lifeline(&fake, dir.path(), 60).await;
+    let one = &recoveries(dir.path())[0];
+    let of = one.point.as_ref().map(|point| fake.state().points[point].of.clone());
+    assert!(
+        of.as_ref().is_none_or(|of| *of == new),
+        "{:?}: {new} was restored from a point of the deleted {of:?}",
+        one.result
+    );
+}
+
+/// Lifeline is killed at every call around a restore with a typo, after a recovery that failed.
+#[test]
+fn a_refused_restore_changes_nothing_even_when_lifeline_is_killed() {
+    let cases: Vec<_> = (0..40).map(|n| (n / 2, n % 2 == 0)).collect();
+    each(&cases, |&(at, after_effect)| {
+        simulated(async {
+            let (fake, _, points) = cluster();
+            let dir = state_dir();
+            fake.state().nothing_listens = true;
+            fake.state().cut_power("w0");
+            lifeline(&fake, dir.path(), 200).await;
+            ask(dir.path(), "r1", "shop", Some("pnt_typo"));
+            fake.plan(Some(Plan { trouble: Trouble::Kill, at, after_effect }));
+            lifeline(&fake, dir.path(), 30).await;
+            fake.plan(None);
+            lifeline(&fake, dir.path(), 60).await;
+            let state = fake.state();
+            assert!(points.iter().all(|point| state.points.contains_key(point)), "killed at {at}, {after_effect}");
+            let all = recoveries(dir.path());
+            assert!(all.len() == 2 && all[1].refused, "killed at {at}, {after_effect}");
+        });
+    });
+}
+
+/// The good points also stay when the restore gets further, and then the old copy cannot be stopped for sure.
+#[tokio::test(start_paused = true)]
+async fn a_restore_that_cannot_stop_the_old_copy_keeps_the_good_points() {
+    let (fake, _, points) = cluster();
+    let dir = state_dir();
+    fake.state().nothing_listens = true;
+    fake.state().cut_power("w0");
+    lifeline(&fake, dir.path(), 200).await;
+    fake.state().power_on("w0");
+    fake.state().power_is_broken = true;
+    fake.state().seem_dead("w1");
+    ask(dir.path(), "r1", "shop", None);
+    lifeline(&fake, dir.path(), 120).await;
+    let all = recoveries(dir.path());
+    assert!(all.len() == 2 && all[1].reason.as_ref().unwrap().contains("cannot confirm that w1 is off"));
+    fake.state().come_back("w1");
+    lifeline(&fake, dir.path(), 60).await;
+    assert!(points.iter().all(|point| fake.state().points.contains_key(point)));
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_deleted_machines_point_is_used_only_when_it_is_named() {
+    let (fake, old, points) = cluster();
+    let dir = state_dir();
+    let new = {
+        let mut state = fake.state();
+        state.machines.remove(&old);
+        state.executing.remove(&old);
+        state.add_machine("shop", "w0")
+    };
+    ask(dir.path(), "r1", "shop", None);
+    fake.state().capture_takes = Duration::from_secs(1000);
+    lifeline(&fake, dir.path(), 60).await;
+    let reason = recoveries(dir.path())[0].reason.clone().unwrap();
+    assert!(
+        reason.contains("3 are of a deleted machine") && reason.contains("resurgo restore shop --point"),
+        "{reason}"
+    );
+    assert!(fake.state().executing.contains_key(&new));
+    ask(dir.path(), "r2", "shop", Some(&points[1]));
+    lifeline(&fake, dir.path(), 90).await;
+    whole(&fake, "from the named point");
+    assert_eq!(recoveries(dir.path())[1].point.as_ref(), Some(&points[1]));
+}
+
+/// A restored copy has no points of its own yet when its worker dies too. Those of the copy before are the same machine,
+/// also for a Lifeline with a new state directory.
+#[tokio::test(start_paused = true)]
+async fn a_restored_copy_still_owns_the_points_of_the_one_before() {
+    for forgets in [false, true] {
+        let (fake, _, points) = cluster();
+        let (first, second) = (state_dir(), state_dir());
+        fake.state().add_worker("w2", 1024);
+        fake.state().capture_takes = Duration::from_secs(1000);
+        fake.state().cut_power("w0");
+        lifeline(&fake, first.path(), 30).await;
+        assert_eq!(whole(&fake, "first"), "w1");
+        fake.state().cut_power("w1");
+        let dir = if forgets { second.path() } else { first.path() };
+        lifeline(&fake, dir, 60).await;
+        assert_eq!(whole(&fake, &format!("second, forgets: {forgets}")), "w2");
+        assert_eq!(recoveries(dir).last().unwrap().point.as_ref(), points.last());
+    }
+}
+
+/// Two workers die. The broken power control of one does not hold up the machines of the other.
+#[tokio::test(start_paused = true)]
+async fn a_stuck_power_control_holds_up_its_own_worker_only() {
+    let mut state = State::default();
+    for name in ["w0", "w1", "w2"] {
+        state.add_worker(name, 4096);
+    }
+    for (name, worker) in [("a", "w0"), ("b", "w0"), ("shop", "w1")] {
+        let id = state.add_machine(name, worker);
+        state.add_point(&id, PointState::Ready);
+    }
+    state.stuck_power = Some("w0".into());
+    let fake = Fake::new(state);
+    let dir = state_dir();
+    let running = tokio::spawn(Engine::start(setting(&fake, dir.path())).unwrap().run());
+    sleep(Duration::from_secs(18)).await;
+    fake.state().seem_dead("w0");
+    fake.state().cut_power("w1");
+    sleep(Duration::from_secs(10)).await;
+    let shop = recoveries(dir.path()).into_iter().find(|one| one.machine == "shop").unwrap();
+    assert_eq!((shop.result, shop.to.as_deref()), (Outcome::Done, Some("w2")));
+    sleep(Duration::from_secs(40)).await;
+    running.abort();
+    let others: Vec<_> = recoveries(dir.path()).into_iter().filter(|one| one.machine != "shop").collect();
+    assert!(others.len() == 2 && others.iter().all(|one| one.result == Outcome::Failed && one.step() == Step::Fencing));
 }
