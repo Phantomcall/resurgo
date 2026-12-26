@@ -1,5 +1,6 @@
 /**
- * The status API, as section 8 of the PRD describes it, plus the `reason` that Lifeline saves with each recovery.
+ * The status API, as section 8 of the PRD describes it, plus three fields that Lifeline saves with each recovery:
+ * `reason`, `may_retry` and `refused`. Without the last two, every recovery that failed looks as if it needs a person.
  * Every answer is checked here, so a change on the server shows up as one clear message
  * and not as a wrong number on the screen.
  */
@@ -33,6 +34,10 @@ export type Recovery = {
   result: "running" | "done" | "failed";
   /** Why it failed, in Lifeline's words. */
   reason: string | null;
+  /** It failed, but nobody has to act: Lifeline goes on by itself. */
+  may_retry: boolean;
+  /** A restore by hand that was turned down before anything was done. It says nothing about the machine. */
+  refused: boolean;
   steps: StepTime[];
 };
 export type Event = {
@@ -97,6 +102,8 @@ export const recoveries: Read<Recovery[]> = list(
     point: maybe(text),
     result: (v, w) => maybe(oneOf(["running", "done", "failed"]))(v, w) ?? "running",
     reason: maybe(text),
+    may_retry: (v, w) => maybe(flag)(v, w) ?? false,
+    refused: (v, w) => maybe(flag)(v, w) ?? false,
     steps: list(shape<StepTime>({ step: oneOf(STEPS), at: time })),
   }),
 );

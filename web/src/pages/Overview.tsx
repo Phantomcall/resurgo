@@ -1,12 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import type { Live } from "../live/connection.ts";
-import { clusterNow } from "../live/view.ts";
+import { clusterNow, ending, timings } from "../live/view.ts";
 import { Mark } from "../parts/Mark.tsx";
 import { Steps } from "../parts/Steps.tsx";
 import { Words } from "../parts/Words.tsx";
 import { to } from "../route.ts";
 import { type Story, machineWords, seconds, snapshotWords, tell, workerWords } from "../words.ts";
-import { timings } from "../live/view.ts";
 
 /** Some steps last a few hundredths of a second. A headline has to stay long enough to be read. */
 function useReadable(story: Story): Story {
@@ -65,7 +64,7 @@ export function Overview({ live }: { live: Live }) {
         {story.offer === "replay" && last && <p className="next"><a className="button" href={to("recoveries", last.id)}>Watch it again, slowly</a></p>}
         {!story.show && last && live.link === "live" && (
           <p className="next quiet">
-            Last recovery: <a href={to("recoveries", last.id)}>{last.machine}, {last.result === "done" ? seconds(timings(last, now).total) : "not restored"}</a>
+            Last recovery: <a href={to("recoveries", last.id)}>{last.machine}, {last.result === "done" ? seconds(timings(last, now).total) : ending(last) === "called off" ? "not needed" : "not restored"}</a>
           </p>
         )}
       </div>
