@@ -91,22 +91,24 @@ cp -r scripts ~/scripts && cd ~/scripts
 
 ### Protect a machine
 
-On the same host, from the root of this repository. You need [rustup](https://rustup.rs), which installs the right version of Rust the first time.
+On the same host, from the root of this repository. You need a C compiler (`sudo apt-get install -y build-essential`) and [rustup](https://rustup.rs), which installs the right version of Rust the first time.
 
 ```bash
 sudo mkdir -p /var/lib/resurgo && sudo chown "$USER" /var/lib/resurgo
-export VIRTAX_API=10.77.0.10 VIRTAX_API_KEY="$(cat ~/cluster/virtax/.virtax-state/api-key)"
+export PATH="$HOME/.local/bin:$PATH" VIRTAX_API=10.77.0.10 VIRTAX_API_KEY="$(cat ~/cluster/virtax/.virtax-state/api-key)"
 cargo build --release -p resurgo-lifeline
 target/release/resurgo run
 ```
 
-Then, in another terminal with the same two variables:
+Then, in another terminal, in the same folder and after the same `export` line:
 
 ```bash
-vx machine update <machine-id> --label resurgo/protect=true
+vx machine list                          # 3-gate1.sh left one called shop-... on worker-1. Use its ID below
+vx machine update mch_... --label resurgo/protect=true
 target/release/resurgo status            # the first snapshot shows within 10 seconds
-~/scripts/power off worker-0             # pull the plug, if that is where the machine runs
-target/release/resurgo status            # it runs on the other worker
+~/scripts/power off worker-1             # pull the plug on the worker it runs on
+target/release/resurgo status            # after half a minute, it runs on worker-0
+~/scripts/power on worker-1              # switch the worker on again
 ```
 
 `resurgo restore <machine>` restores one by hand. The settings are in [`resurgo.toml`](resurgo.toml), and [crates/lifeline/README.md](crates/lifeline/README.md) has the details.
