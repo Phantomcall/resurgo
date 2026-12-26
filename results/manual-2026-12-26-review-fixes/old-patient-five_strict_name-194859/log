@@ -1,0 +1,4 @@
+[19:49:57.136] [('shop', 'mch_786cf9c7b2cddb694fec'), ('shop-other', 'mch_e917ddaaf19b740bb92f'), ('shop', 'mch_210722a53a9b02227bdb')]
+[19:50:22.667] FAIL  no reply goes out for a machine without snapshots 288 writes confirmed, 0 snapshots of shop
+[19:50:22.667] FAIL  an alert says why ['2026-12-26T19:49:57.653096Z ERROR resurgo::engine: ALERT: not protected. A protected machine needs a name that no other protected machine has id="mch_786cf9c7b2cddb694fec" name="shop"', '2026-12-26T19:49:57.653148Z ERROR resurgo::engine: ALERT: not protected. A protected machine needs a name that no other protected machine has id="mch_210722a53a9b02227bdb" name="shop"']
+[19:50:22.686] five_strict_name: 0 of 2 checks passed

@@ -1,0 +1,43 @@
+[19:58:21.074] POWER CUT on worker-0
+[19:59:07.793] shop-0: 120 lookups, failed at -1.1s(connect,2.13s) +3.3s(connect,2.0s) +7.5s(connect,2.0s) | recoveries seen ended +13.0s, answers again by name +14.0s
+[19:59:07.793] ok    shop-0: its name works in the end [[1798315147.3338552, 'shop-0', '10.128.0.4', 0.0, '8e298ec4']]
+[19:59:07.793] shop-1: 120 lookups, failed at +1.0s(connect,2.02s) +5.3s(connect,2.0s) +9.5s(dns,0.75s) | recoveries seen ended +13.0s, answers again by name +13.4s
+[19:59:07.793] ok    shop-1: its name works in the end [[1798315147.3444853, 'shop-1', '10.128.0.5', 0.0, '3a0c9f72']]
+[19:59:07.793] shop-still-1: 120 lookups, failed at never | recoveries seen ended +13.0s, answers again by name +13.8s
+[19:59:07.793] ok    shop-still-1: its name works in the end [[1798315147.3489301, 'shop-still-1', '10.128.0.7', 0.0, 'b15046bb']]
+[19:59:48.695] POWER CUT on worker-1
+[20:00:36.453] shop-0: 118 lookups, failed at -0.3s(connect,2.05s) +3.9s(connect,2.0s) +8.1s(connect,2.0s) | recoveries seen ended +15.4s, answers again by name +16.4s
+[20:00:36.453] ok    shop-0: its name works in the end [[1798315235.8997967, 'shop-0', '10.128.0.4', 0.0, '8e298ec4']]
+[20:00:36.454] shop-1: 118 lookups, failed at +1.7s(connect,2.0s) +5.9s(connect,2.0s) +10.2s(connect,2.01s) | recoveries seen ended +15.4s, answers again by name +16.5s
+[20:00:36.454] ok    shop-1: its name works in the end [[1798315235.9206247, 'shop-1', '10.128.0.5', 0.0, '3a0c9f72']]
+[20:00:36.454] shop-still-0: 118 lookups, failed at never | recoveries seen ended +15.4s, answers again by name +16.2s
+[20:00:36.454] ok    shop-still-0: its name works in the end [[1798315235.9341948, 'shop-still-0', '10.128.0.6', 0.0, '01bed5be']]
+[20:01:20.755] POWER CUT on worker-0
+[20:02:08.465] shop-0: 99 lookups, failed at -0.0s(connect,2.0s) +4.2s(connect,2.0s) +8.4s(connect,2.0s) +12.6s(connect,2.0s) | recoveries seen ended +20.2s, answers again by name +21.5s
+[20:02:08.465] ok    shop-0: its name works in the end [[1798315327.9739974, 'shop-0', '10.128.0.4', 0.0, '8e298ec4']]
+[20:02:08.466] shop-1: 99 lookups, failed at +2.0s(connect,2.0s) +6.2s(connect,2.0s) +10.4s(connect,2.0s) +14.6s(connect,2.0s) | recoveries seen ended +20.2s, answers again by name +21.5s
+[20:02:08.466] ok    shop-1: its name works in the end [[1798315327.9792967, 'shop-1', '10.128.0.5', 0.0, '3a0c9f72']]
+[20:02:08.466] shop-still-1: 99 lookups, failed at never | recoveries seen ended +20.2s, answers again by name +21.3s
+[20:02:08.466] ok    shop-still-1: its name works in the end [[1798315327.984146, 'shop-still-1', '10.128.0.7', 0.0, '96b8f790']]
+[20:02:49.882] POWER CUT on worker-1
+[20:03:38.476] shop-0: 89 lookups, failed at -0.1s(connect,2.0s) +4.1s(connect,2.01s) +8.4s(connect,2.0s) +12.6s(connect,2.0s) +16.8s(dns,0.92s) | recoveries seen ended +21.2s, answers again by name +22.5s
+[20:03:38.476] ok    shop-0: its name works in the end [[1798315417.8945332, 'shop-0', '10.128.0.4', 0.0, '8e298ec4']]
+[20:03:38.477] shop-1: 89 lookups, failed at +1.9s(connect,2.01s) +6.1s(connect,2.0s) +10.4s(connect,2.01s) +14.6s(connect,2.01s) | recoveries seen ended +21.2s, answers again by name +22.2s
+[20:03:38.477] ok    shop-1: its name works in the end [[1798315417.9094412, 'shop-1', '10.128.0.5', 0.0, '3a0c9f72']]
+[20:03:38.477] shop-still-0: 89 lookups, failed at never | recoveries seen ended +21.2s, answers again by name +22.2s
+[20:03:38.477] ok    shop-still-0: its name works in the end [[1798315417.9294245, 'shop-still-0', '10.128.0.6', 0.0, '51d4ee68']]
+[20:04:47.709] POWER CUT on worker-0
+[20:05:37.685] shop-0: 100 lookups, failed at -2.2s(connect,2.36s) +2.3s(connect,2.0s) +6.6s(connect,2.0s) | recoveries seen ended +12.7s, answers again by name +14.3s
+[20:05:37.685] ok    shop-0: its name works in the end [[1798315534.614062, 'shop-0', '10.128.0.4', 0.01, '8e298ec4']]
+[20:05:37.686] shop-1: 100 lookups, failed at +0.1s(connect,2.0s) +4.3s(connect,2.0s) +8.6s(connect,2.01s) | recoveries seen ended +12.7s, answers again by name +13.7s
+[20:05:37.686] ok    shop-1: its name works in the end [[1798315535.8274455, 'shop-1', '10.128.0.5', 0.0, '3a0c9f72']]
+[20:05:37.686] shop-still-1: 100 lookups, failed at never | recoveries seen ended +12.7s, answers again by name +14.1s
+[20:05:37.686] ok    shop-still-1: its name works in the end [[1798315536.8642406, 'shop-still-1', '10.128.0.7', 0.0, '71f2054b']]
+[20:06:19.847] POWER CUT on worker-1
+[20:07:08.734] shop-0: 97 lookups, failed at -0.4s(connect,2.01s) +3.8s(connect,2.01s) +8.0s(connect,2.0s) | recoveries seen ended +16.5s, answers again by name +17.1s
+[20:07:08.734] ok    shop-0: its name works in the end [[1798315625.4589128, 'shop-0', '10.128.0.4', 0.01, '8e298ec4']]
+[20:07:08.734] shop-1: 97 lookups, failed at +1.6s(connect,2.0s) +5.8s(connect,2.0s) +10.0s(connect,2.0s) | recoveries seen ended +16.5s, answers again by name +17.1s
+[20:07:08.734] ok    shop-1: its name works in the end [[1798315626.9713771, 'shop-1', '10.128.0.5', 0.0, '3a0c9f72']]
+[20:07:08.735] shop-still-0: 97 lookups, failed at never | recoveries seen ended +16.5s, answers again by name +16.9s
+[20:07:08.735] ok    shop-still-0: its name works in the end [[1798315628.0178363, 'shop-still-0', '10.128.0.6', 0.0, '56777ebd']]
+[20:07:44.814] names: 18 of 18 checks passed

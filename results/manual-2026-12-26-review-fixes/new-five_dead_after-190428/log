@@ -1,0 +1,4 @@
+[19:05:44.431] ok    a restore with dead_after = 30s works 35 s
+[19:06:05.709] ok    a restore with dead_after = 15s works 20 s
+[19:06:05.716] ok    the setting decides the wait [35, 20]
+[19:06:05.728] five_dead_after: 3 of 3 checks passed

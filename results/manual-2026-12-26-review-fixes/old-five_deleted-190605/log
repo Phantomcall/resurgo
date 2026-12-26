@@ -1,0 +1,11 @@
+[19:06:32.055] shop mch_3afe1310fbad11fea1a2 is deleted, boot 1e655f46
+[19:06:50.990] a new shop mch_9845dec606b303624ca1, boot 8f329145
+[19:07:11.450] shop runs on worker-1 from pnt_ff540d6d6140c7dc25e2
+2026-12-26T19:07:09.106937Z  INFO resurgo::recover: choosing recovery="rec_1798312011001" machine="shop"
+2026-12-26T19:07:09.125395Z  INFO resurgo::recover: retiring recovery="rec_1798312011001" machine="shop"
+2026-12-26T19:07:09.434158Z  INFO resurgo::recover: restoring recovery="rec_1798312011001" machine="shop"
+2026-12-26T19:07:10.213611Z  INFO resurgo::recover: rerouting recovery="rec_1798312011001" machine="shop"
+2026-12-26T19:07:11.422320Z  INFO resurgo::recover: done recovery="rec_1798312011001" machine="shop"
+2026-12-26T19:07:11.431998Z  INFO resurgo::recover: recovered recovery="rec_1798312011001" machine="shop" worker="worker-1" seconds=20.425778414
+[19:07:12.718] FAIL  the new machine does not get the deleted one's memory boot 1e655f46
+[19:07:12.729] five_deleted: 0 of 1 checks passed

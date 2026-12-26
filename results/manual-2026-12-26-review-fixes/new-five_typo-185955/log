@@ -1,0 +1,13 @@
+[19:00:31.453] POWER CUT on worker-0. Nothing listens behind the port 21356
+[19:01:48.317] ok    the recovery failed at its last step the machine runs, but port 8081 does not answer: cannot get an answer from the service: nothing listens there
+[19:01:48.322] good points: {'pnt_d3d22c28e08c9cd52cab', 'pnt_3f44cc2ac8efebec15a7', 'pnt_b1a09349a7b09953b1b3'}
+[19:01:48.728] Lifeline is running, so it does the restore
+2026-12-26T19:01:48.616152532Z  fencing
+Error: not restored: shop has no ready point pnt_typo
+[19:01:48.728] ok    the typo is refused 1
+[19:02:13.733] ok    the good points are still there 3 of 3 left
+[19:02:13.738] MACHINE              WORKER       STATE        LAST SNAPSHOT
+shop                 worker-1     failed       103 s ago, pnt_3f44cc2ac8efebec15a7
+  the machine runs, but port 8081 does not answer: cannot get an answer from the service: nothing listens there
+  Next: fix the cause, then run `resurgo restore shop`
+[19:02:13.746] five_typo: 3 of 3 checks passed
