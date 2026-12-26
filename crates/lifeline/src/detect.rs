@@ -47,8 +47,12 @@ impl Detector {
 
         for worker in workers {
             if worker.alive {
-                if self.dead.remove(&worker.name).is_some() {
-                    tracing::warn!(worker = worker.name, "false alarm: the worker is alive again");
+                match self.dead.remove(&worker.name) {
+                    Some((since, _)) if now - since < self.confirm_after => {
+                        tracing::warn!(worker = worker.name, "false alarm: the worker is alive");
+                    }
+                    Some(_) => tracing::info!(worker = worker.name, "the worker is alive again"),
+                    None => {}
                 }
             } else if !blind && !self.dead.contains_key(&worker.name) {
                 tracing::warn!(worker = worker.name, "suspected: virtax reports the worker as dead");

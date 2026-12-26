@@ -16,6 +16,7 @@ use crate::config::Config;
 use crate::detect::{AWAY, Detector};
 use crate::journal::{Journal, Outcome, Recovery, Step, StepAt};
 use crate::power::{Power, PowerState};
+use crate::proxy::Proxy;
 
 /// For a machine to start or stop, and for a service to answer.
 const LONG: Duration = Duration::from_secs(60);
@@ -30,6 +31,8 @@ const TRIES: usize = 3;
 pub struct Context<C, P> {
     pub cluster: C,
     pub power: P,
+    /// Only there in strict mode.
+    pub proxy: Option<Box<dyn Proxy>>,
     pub journal: Journal,
     pub config: Config,
     /// When Lifeline started.
@@ -262,12 +265,12 @@ impl<C: Cluster, P: Power> Run<'_, C, P> {
     /// Picks the newest point that was not tried yet, and a worker with room for it.
     async fn choose(&mut self) -> Result<(), Stop> {
         let recovery = &self.recovery;
-        let points = insist("read the points", FOREVER, || self.cluster().points(&recovery.machine)).await?;
+        let points = usable(insist("read the points", FOREVER, || self.cluster().points(&recovery.machine)).await?);
         let wanted = |point: &Point| match &recovery.only_point {
             Some(only) => point.id == *only,
             None => !recovery.tried.contains(&point.id),
         };
-        let Some(point) = usable(points).into_iter().find(wanted) else {
+        let Some(point) = points.into_iter().find(wanted) else {
             return Err(match &recovery.only_point {
                 Some(only) => format!("{} has no ready point {only}", recovery.machine),
                 None if recovery.tried.is_empty() => format!("{} has no ready point", recovery.machine),
@@ -275,6 +278,16 @@ impl<C: Cluster, P: Power> Run<'_, C, P> {
             }
             .into());
         };
+        // In strict mode, everyone who got a reply has to find their write again.
+        let released = self.context.proxy.as_ref().and_then(|_| self.context.journal.released(&recovery.machine));
+        if let Some(released) = released.filter(|released| point.made < released.made) {
+            let (older, newer) = (point.id, released.point);
+            return Err(format!(
+                "{older} is older than {newer}, whose replies went out, so it lacks confirmed writes. To restore it \
+                 anyway, set strict = false"
+            )
+            .into());
+        }
 
         // Once the old record is gone, virtax may not say which ports led to it.
         let ports = insist("read the ports", FOREVER, || self.cluster().ports(&recovery.old.id)).await?;

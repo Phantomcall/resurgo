@@ -8,6 +8,7 @@ mod engine;
 mod fake;
 mod journal;
 mod power;
+mod proxy;
 mod recover;
 mod snapshots;
 #[cfg(test)]
@@ -90,6 +91,10 @@ async fn context(config: Config) -> Result<Arc<Context<Virtax, power::Commands>>
     Ok(Arc::new(Context {
         cluster: connect().await?,
         power: power::Commands(config.power.clone()),
+        proxy: match config.strict {
+            true => Some(Box::new(proxy::Http::new(&config.proxy)?)),
+            false => None,
+        },
         journal: Journal::open(&config.state_dir)?,
         config,
         started: tokio::time::Instant::now(),
@@ -98,9 +103,6 @@ async fn context(config: Config) -> Result<Arc<Context<Virtax, power::Commands>>
 }
 
 async fn run(config: Config) -> Result<()> {
-    if config.strict {
-        bail!("strict mode is not built yet (L10). Set strict = false in the settings file");
-    }
     let Some(_lock) = lock(&config.state_dir)? else {
         bail!("Lifeline is already running with {}", config.state_dir.display());
     };

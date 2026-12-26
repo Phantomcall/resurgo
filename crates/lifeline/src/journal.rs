@@ -2,10 +2,12 @@
 //!
 //! One JSON file per recovery, replaced whole: a file is either the old version or the new one, never half of each.
 
+use std::collections::BTreeMap;
 use std::fs::{self, File};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
+use std::time::SystemTime;
 
 use anyhow::{Context, Result};
 use jiff::Timestamp;
@@ -112,16 +114,47 @@ impl Recovery {
     }
 }
 
+/// The newest point of a machine whose replies the strict proxy was told to release.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Released {
+    pub point: String,
+    pub made: SystemTime,
+}
+
 pub struct Journal {
     dir: PathBuf,
     next: Mutex<u32>,
+    /// By machine, as in `released.json`.
+    released: Mutex<BTreeMap<String, Released>>,
+    released_file: PathBuf,
+}
+
+/// Replaces the file whole. Returns once the new version would survive a power cut.
+fn replace(path: &Path, value: &impl Serialize) -> Result<()> {
+    let part = path.with_extension("part");
+    let write = || -> std::io::Result<()> {
+        let mut file = File::create(&part)?;
+        file.write_all(&serde_json::to_vec_pretty(value)?)?;
+        file.sync_all()?;
+        fs::rename(&part, path)?;
+        File::open(path.parent().unwrap_or(Path::new(".")))?.sync_all()
+    };
+    write().with_context(|| format!("cannot save {}", path.display()))
 }
 
 impl Journal {
     pub fn open(state_dir: &Path) -> Result<Self> {
         let dir = state_dir.join("recoveries");
         fs::create_dir_all(&dir).with_context(|| format!("cannot make {}", dir.display()))?;
-        let journal = Self { dir, next: Mutex::new(1) };
+        let released_file = state_dir.join("released.json");
+        let released = match fs::read(&released_file) {
+            Ok(text) => {
+                serde_json::from_slice(&text).with_context(|| format!("{} is damaged", released_file.display()))?
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => BTreeMap::new(),
+            Err(error) => return Err(error).with_context(|| format!("cannot read {}", released_file.display())),
+        };
+        let journal = Self { dir, next: Mutex::new(1), released: Mutex::new(released), released_file };
         let last = journal.load()?.iter().filter_map(|one| one.id.strip_prefix("rec_")?.parse().ok()).max();
         *journal.next.lock().unwrap() = last.unwrap_or(0) + 1;
         Ok(journal)
@@ -136,16 +169,19 @@ impl Journal {
 
     /// Returns once the recovery would survive a power cut.
     pub fn save(&self, recovery: &Recovery) -> Result<()> {
-        let path = self.dir.join(format!("{}.json", recovery.id));
-        let part = path.with_extension("part");
-        let write = || -> std::io::Result<()> {
-            let mut file = File::create(&part)?;
-            file.write_all(&serde_json::to_vec_pretty(recovery)?)?;
-            file.sync_all()?;
-            fs::rename(&part, &path)?;
-            File::open(&self.dir)?.sync_all()
-        };
-        write().with_context(|| format!("cannot save {}", path.display()))
+        replace(&self.dir.join(format!("{}.json", recovery.id)), recovery)
+    }
+
+    /// The point that this machine must never go back behind in strict mode.
+    pub fn released(&self, machine: &str) -> Option<Released> {
+        self.released.lock().unwrap().get(machine).cloned()
+    }
+
+    /// To be saved before the proxy is told, so that no crash can hide that replies went out.
+    pub fn release(&self, machine: &str, released: Released) -> Result<()> {
+        let mut all = self.released.lock().unwrap();
+        all.insert(machine.to_owned(), released);
+        replace(&self.released_file, &*all)
     }
 
     /// Every recovery, oldest first.

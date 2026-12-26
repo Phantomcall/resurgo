@@ -18,7 +18,11 @@ pub struct Config {
     /// How long a worker has to stay dead before Lifeline acts.
     #[serde(deserialize_with = "duration")]
     pub confirm_after: Duration,
+    /// Hold every reply until a snapshot covers it. Needs the strict proxy.
     pub strict: bool,
+    /// Where the strict proxy takes Lifeline's calls.
+    #[serde(default = "proxy")]
+    pub proxy: String,
     pub state_dir: PathBuf,
     /// Where the status API listens. Lifeline does not use it itself.
     #[allow(dead_code)]
@@ -35,6 +39,10 @@ pub struct PowerCommands {
     #[allow(dead_code)]
     pub on: String,
     pub status: String,
+}
+
+fn proxy() -> String {
+    "http://127.0.0.1:7700".to_owned()
 }
 
 fn duration<'de, D: Deserializer<'de>>(from: D) -> Result<Duration, D::Error> {

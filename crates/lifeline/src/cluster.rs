@@ -135,8 +135,8 @@ pub trait Cluster: Send + Sync + 'static {
     fn points(&self, machine: &str) -> impl Future<Output = Answer<Vec<Point>>> + Send;
     /// Takes a point and answers its id. It is not ready yet.
     fn capture(&self, machine: &Machine) -> impl Future<Output = Answer<String>> + Send;
-    /// Answers once the point is ready, or refuses once it has failed.
-    fn point_ready(&self, point: &str) -> impl Future<Output = Answer<()>> + Send;
+    /// Answers when the point was made, once it is ready. Refuses once it has failed.
+    fn point_ready(&self, point: &str) -> impl Future<Output = Answer<SystemTime>> + Send;
     fn remove_point(&self, point: &str) -> impl Future<Output = Answer<()>> + Send;
     /// The public ports that lead to this machine.
     fn ports(&self, machine: &str) -> impl Future<Output = Answer<Vec<Port>>> + Send;

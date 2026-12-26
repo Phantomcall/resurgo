@@ -15,20 +15,22 @@ use crate::config::Config;
 use crate::engine::{Engine, Request, new_recovery, requested};
 use crate::fake::{Fake, Plan, State, Trouble};
 use crate::journal::{Journal, Outcome, Recovery, Step, StepAt};
+use crate::proxy::Proxy;
 use crate::recover::{Context, usable};
 
 type Setting = Arc<Context<Fake, Fake>>;
 
 fn setting(fake: &Fake, dir: &Path) -> Setting {
-    setting_with(fake, dir, Duration::from_secs(2))
+    setting_with(fake, dir, Duration::from_secs(2), false)
 }
 
-fn setting_with(fake: &Fake, dir: &Path, confirm_after: Duration) -> Setting {
+fn setting_with(fake: &Fake, dir: &Path, confirm_after: Duration, strict: bool) -> Setting {
     let config = Config {
         snapshot_every: Duration::from_secs(5),
         keep_ready: 3,
         confirm_after,
-        strict: false,
+        strict,
+        proxy: String::new(),
         state_dir: dir.into(),
         status_listen: String::new(),
         power: BTreeMap::new(),
@@ -37,6 +39,7 @@ fn setting_with(fake: &Fake, dir: &Path, confirm_after: Duration) -> Setting {
     Arc::new(Context {
         cluster: fake.clone(),
         power: fake.clone(),
+        proxy: strict.then(|| Box::new(fake.clone()) as Box<dyn Proxy>),
         journal,
         config,
         started: Instant::now(),
@@ -157,7 +160,7 @@ async fn see_it_through(fake: &Fake, dir: &Path, look_every: Duration, seconds_a
         }
         sleep(Duration::from_secs(seconds_after)).await;
     };
-    let setting = setting_with(fake, dir, Duration::from_millis(500));
+    let setting = setting_with(fake, dir, Duration::from_millis(500), false);
     tokio::select! {
         () = lifeline_with(setting, fake, 600) => {}
         () = over => {}
@@ -173,6 +176,23 @@ impl Drop for StopAll<'_> {
             self.0.store(self.1, Ordering::Relaxed);
         }
     }
+}
+
+/// Runs every case, six at a time.
+fn each<T: Sync, R: Send>(cases: &[T], run: impl Fn(&T) -> R + Sync) -> Vec<R> {
+    let next = AtomicUsize::new(0);
+    let work = || {
+        let _stop = StopAll(&next, cases.len());
+        let mut results = Vec::new();
+        while let Some(case) = cases.get(next.fetch_add(1, Ordering::Relaxed)) {
+            results.push(run(case));
+        }
+        results
+    };
+    std::thread::scope(|scope| {
+        let threads: Vec<_> = (0..6).map(|_| scope.spawn(work)).collect();
+        threads.into_iter().flat_map(|thread| thread.join().unwrap()).collect()
+    })
 }
 
 fn simulated<T>(what: impl Future<Output = T>) -> T {
@@ -196,19 +216,8 @@ fn trouble_at_any_moment_leaves_one_copy() {
             }
         }
     }
-    let next = AtomicUsize::new(0);
-    let work = || {
-        let _stop = StopAll(&next, cases.len());
-        let mut killed_in = BTreeSet::new();
-        while let Some(&(scene, plan)) = cases.get(next.fetch_add(1, Ordering::Relaxed)) {
-            killed_in.extend(simulated(survive(scene, plan)));
-        }
-        killed_in
-    };
-    let killed_in: BTreeSet<Step> = std::thread::scope(|scope| {
-        let threads: Vec<_> = (0..6).map(|_| scope.spawn(work)).collect();
-        threads.into_iter().flat_map(|thread| thread.join().unwrap()).collect()
-    });
+    let killed_in = each(&cases, |&(scene, plan)| simulated(survive(scene, plan)));
+    let killed_in: BTreeSet<Step> = killed_in.into_iter().flatten().collect();
     println!("{} cases", cases.len());
     for step in [Step::Fencing, Step::Choosing, Step::Retiring, Step::Restoring, Step::Rerouting] {
         assert!(killed_in.contains(&step), "never killed in {}", step.name());
@@ -592,4 +601,175 @@ async fn two_machines_with_one_name_are_not_protected() {
     fake.state().add_machine("shop", "w1");
     lifeline(&fake, dir.path(), 30).await;
     assert_eq!(fake.state().captures, 0);
+}
+
+/// Two workers and `shop` with no points yet, behind the strict proxy.
+fn strict_cluster() -> Fake {
+    let (fake, ..) = cluster();
+    fake.state().points.clear();
+    fake.state().capture_takes = Duration::from_millis(100);
+    fake
+}
+
+/// Runs Lifeline in strict mode while a client writes every 50 ms. Answers the next write's number.
+async fn strictly(fake: &Fake, dir: &Path, first: u32, time: Duration) -> u32 {
+    let mut next = first;
+    let client = async {
+        loop {
+            fake.state().write(next);
+            next += 1;
+            sleep(Duration::from_millis(50)).await;
+        }
+    };
+    let mut setting = setting_with(fake, dir, Duration::from_secs(2), true);
+    // As if it had been running for a while, so that it acts on a dead worker without waiting first.
+    Arc::get_mut(&mut setting).unwrap().started -= Duration::from_secs(20);
+    let engine = Engine::start(setting).unwrap();
+    tokio::select! {
+        () = client => {}
+        () = engine.run() => {}
+        () = fake.0.killed.notified() => {}
+        () = sleep(time) => {}
+    }
+    next
+}
+
+/// Promise 5: every write whose reply went out is in the copy that runs now.
+fn no_confirmed_write_is_lost(fake: &Fake, context: &str) {
+    let state = fake.state();
+    let has = &state.writes[&state.named("shop")[0].id];
+    let lost: Vec<_> = state.confirmed.difference(has).collect();
+    assert!(lost.is_empty(), "{context}: {} confirmed writes are lost, such as {}", lost.len(), lost[0]);
+}
+
+/// L10: power is cut at every moment of a snapshot, and Lifeline is killed at every call around that.
+#[test]
+fn strict_mode_loses_no_confirmed_write() {
+    let kill = |at, after_effect| Some(Plan { trouble: Trouble::Kill, at, after_effect });
+    let mut cases: Vec<_> = (0..200).step_by(3).map(|cut_ms| (cut_ms, None, None)).collect();
+    let calls = each(&cases, |&(cut_ms, ..)| simulated(survive_strictly(cut_ms, None, None)));
+    let calls = calls.into_iter().max().unwrap();
+    assert!(calls > 50, "only {calls} calls");
+    for after_effect in [false, true] {
+        cases.extend((0..24).map(|at| (400, kill(at, after_effect), None)));
+        cases.extend((0..calls).map(|at| (at as u64 * 7 % 200, None, kill(at, after_effect))));
+    }
+    each(&cases, |&(cut_ms, before, after)| simulated(survive_strictly(cut_ms, before, after)));
+    println!("{} cases, {calls} calls", cases.len());
+}
+
+/// `before` and `after` say when Lifeline is killed: at a call before the power cut, or at one after it. Answers how
+/// many calls there were from the cut until snapshots were running again.
+async fn survive_strictly(cut_ms: u64, before: Option<Plan>, after: Option<Plan>) -> usize {
+    let context = format!("cut after {cut_ms} ms, {before:?}, {after:?}");
+    let (fake, dir) = (strict_cluster(), state_dir());
+    let mut next = strictly(&fake, dir.path(), 0, Duration::from_secs(1)).await;
+    assert!(!fake.state().confirmed.is_empty(), "{context}");
+    fake.plan(before);
+    next = strictly(&fake, dir.path(), next, Duration::from_millis(cut_ms)).await;
+    fake.state().cut_power("w0");
+    fake.plan(after);
+    next = strictly(&fake, dir.path(), next, Duration::from_secs(4)).await;
+    let calls = fake.calls();
+    fake.plan(None);
+    let end = strictly(&fake, dir.path(), next, Duration::from_secs(5)).await;
+
+    assert_eq!(whole(&fake, &context), "w1");
+    no_confirmed_write_is_lost(&fake, &context);
+    let newest = fake.state().confirmed.last().copied().unwrap_or_default();
+    assert!(newest + 20 > end, "{context}: no reply went out after write {newest} of {end}");
+    calls
+}
+
+/// L10: snapshots go on without the proxy, but no reply does. A reply that waits starts a snapshot at once.
+#[tokio::test(start_paused = true)]
+async fn without_the_strict_proxys_answer_no_reply_goes_out() {
+    let (fake, dir) = (strict_cluster(), state_dir());
+    fake.state().proxy_is_silent = true;
+    let next = strictly(&fake, dir.path(), 0, Duration::from_secs(60)).await;
+    assert!((11..=14).contains(&fake.state().captures), "{} snapshots", fake.state().captures);
+    assert!(fake.state().confirmed.is_empty() && !fake.state().held.is_empty());
+
+    fake.state().proxy_is_silent = false;
+    let next = strictly(&fake, dir.path(), next, Duration::from_secs(10)).await;
+    let newest = *fake.state().confirmed.last().unwrap();
+    assert!(newest + 10 > next, "the last reply that went out is {} ms old", (next - newest) * 50);
+}
+
+/// The proxy marks replies as covered while the snapshot is already being taken. They are not in it.
+#[test]
+fn a_proxy_that_hears_too_late_releases_nothing() {
+    let cases: Vec<u64> = (0..60).map(|n| n * 40).collect();
+    each(&cases, |&cut_ms| {
+        simulated(async {
+            let (fake, dir) = (strict_cluster(), state_dir());
+            fake.state().proxy_is_late = true;
+            let next = strictly(&fake, dir.path(), 0, Duration::from_millis(3000 + cut_ms)).await;
+            fake.state().cut_power("w0");
+            strictly(&fake, dir.path(), next, Duration::from_secs(5)).await;
+            whole(&fake, "");
+            no_confirmed_write_is_lost(&fake, &format!("cut after {cut_ms} ms"));
+        });
+    });
+}
+
+#[tokio::test(start_paused = true)]
+async fn strict_mode_never_goes_back_behind_a_reply() {
+    let (fake, dir) = (strict_cluster(), state_dir());
+    strictly(&fake, dir.path(), 0, Duration::from_secs(20)).await;
+    let points = usable(fake.state().points.values().cloned().collect());
+    fake.state().broken_points.insert(points[0].id.clone());
+    fake.state().cut_power("w0");
+    strictly(&fake, dir.path(), 9000, Duration::from_secs(120)).await;
+    let all = recoveries(dir.path());
+    assert_eq!((all.len(), all[0].result), (1, Outcome::Failed));
+    assert!(all[0].reason.as_ref().unwrap().contains("lacks confirmed writes"), "{:?}", all[0].reason);
+    assert!(fake.state().executing.is_empty());
+
+    ask(dir.path(), "r1", "shop", Some(&points[1].id));
+    strictly(&fake, dir.path(), 9000, Duration::from_secs(30)).await;
+    assert!(recoveries(dir.path())[1].reason.as_ref().unwrap().contains("set strict = false"));
+    ask(dir.path(), "r2", "shop", Some(&points[1].id));
+    lifeline(&fake, dir.path(), 60).await;
+    assert_eq!(whole(&fake, "a person accepted the loss"), "w1");
+}
+
+/// Lifeline is killed around the moment replies go out, and then the newest point does not start.
+#[test]
+fn no_crash_hides_that_replies_went_out() {
+    let cases: Vec<_> = (0..48).map(|n| (n / 2, n % 2 == 0)).collect();
+    let restored = each(&cases, |&(at, after_effect)| {
+        simulated(async {
+            let (fake, dir) = (strict_cluster(), state_dir());
+            strictly(&fake, dir.path(), 0, Duration::from_secs(1)).await;
+            fake.plan(Some(Plan { trouble: Trouble::Kill, at, after_effect }));
+            strictly(&fake, dir.path(), 1000, Duration::from_secs(5)).await;
+            fake.plan(None);
+            let points = usable(fake.state().points.values().cloned().collect());
+            fake.state().broken_points.insert(points[0].id.clone());
+            fake.state().cut_power("w0");
+            strictly(&fake, dir.path(), 2000, Duration::from_secs(100)).await;
+            if fake.state().executing.is_empty() {
+                return false;
+            }
+            no_confirmed_write_is_lost(&fake, &format!("killed at call {at}, {after_effect}"));
+            true
+        })
+    });
+    // An older point is fine as long as no reply went out after it.
+    assert!(restored.contains(&true) && restored.contains(&false), "{restored:?}");
+}
+
+/// The proxy cannot tell whose snapshot covers a reply.
+#[tokio::test(start_paused = true)]
+async fn strict_mode_covers_one_machine_only() {
+    let (fake, dir) = (strict_cluster(), state_dir());
+    fake.state().add_machine("other", "w1");
+    let next = strictly(&fake, dir.path(), 0, Duration::from_secs(30)).await;
+    assert!(fake.state().confirmed.is_empty());
+    assert!(fake.state().captures >= 10);
+    let id = fake.state().named("other")[0].id.clone();
+    fake.state().machines.get_mut(&id).unwrap().labels.clear();
+    strictly(&fake, dir.path(), next, Duration::from_secs(10)).await;
+    assert!(!fake.state().confirmed.is_empty());
 }

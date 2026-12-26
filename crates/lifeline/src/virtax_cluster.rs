@@ -129,9 +129,10 @@ impl Cluster for Virtax {
         taken.map(|point| point.id.to_string()).map_err(failure)
     }
 
-    async fn point_ready(&self, id: &str) -> Answer<()> {
-        match point(self.0.point(id).ready().await.map_err(failure)?).state {
-            PointState::Ready => Ok(()),
+    async fn point_ready(&self, id: &str) -> Answer<SystemTime> {
+        let point = point(self.0.point(id).ready().await.map_err(failure)?);
+        match point.state {
+            PointState::Ready => Ok(point.made),
             PointState::Keeping => Err(Failure::Later("the point is still being kept".into())),
             PointState::Failed(why) => Err(Failure::Refused(why)),
         }

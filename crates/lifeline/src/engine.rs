@@ -23,6 +23,9 @@ const LOOK_LIMIT: Duration = Duration::from_secs(3);
 // Otherwise slow answers would look like an absence, and no worker would ever be found dead.
 const _: () = assert!(LOOK_EVERY.as_millis() + LOOK_LIMIT.as_millis() < AWAY.as_millis());
 
+/// What was warned about when strict mode covers more than one machine.
+const STRICT: &str = "strict";
+
 /// `resurgo restore`, as it is handed to a running Lifeline.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Request {
@@ -46,13 +49,14 @@ pub struct Engine<C, P> {
     /// The newest recovery of each machine, by name.
     latest: BTreeMap<String, Recovery>,
     running: JoinSet<Recovery>,
-    snapshots: BTreeMap<String, (String, JoinHandle<()>)>,
+    /// The snapshot loop of each machine, by name, with the machine's id and whether it is in strict mode.
+    snapshots: BTreeMap<String, (String, bool, JoinHandle<()>)>,
     warned: BTreeSet<String>,
 }
 
 impl<C, P> Drop for Engine<C, P> {
     fn drop(&mut self) {
-        for (_, task) in self.snapshots.values() {
+        for (.., task) in self.snapshots.values() {
             task.abort();
         }
     }
@@ -175,7 +179,7 @@ impl<C: Cluster, P: Power> Engine<C, P> {
     }
 
     async fn begin(&mut self, recovery: Recovery) {
-        if let Some((_, task)) = self.snapshots.remove(&recovery.machine) {
+        if let Some((.., task)) = self.snapshots.remove(&recovery.machine) {
             task.abort();
             let _ = task.await;
         }
@@ -222,6 +226,18 @@ impl<C: Cluster, P: Power> Engine<C, P> {
 
     /// Starts and stops snapshot loops until they match the machines there are.
     async fn snapshot(&mut self, workers: &[Worker], protected: &[Machine]) {
+        // The proxy cannot tell whose snapshot covers a reply, so a second machine's would release too much.
+        let strict = self.context.proxy.is_some() && protected.len() == 1;
+        if self.context.proxy.is_some() && protected.len() > 1 {
+            if self.warned.insert(STRICT.to_owned()) {
+                let names: Vec<_> = protected.iter().map(|machine| machine.name.as_str()).collect();
+                let names = names.join(", ");
+                tracing::error!("ALERT: no reply is released. Strict mode covers one machine, not {names}");
+            }
+        } else {
+            self.warned.remove(STRICT);
+        }
+
         let mut wanted = BTreeMap::new();
         for machine in protected {
             let alive = workers.iter().any(|one| one.alive && Some(&one.name) == machine.worker.as_ref());
@@ -230,8 +246,9 @@ impl<C: Cluster, P: Power> Engine<C, P> {
                 wanted.insert(machine.name.clone(), machine);
             }
         }
-        self.snapshots.retain(|name, (id, task)| {
-            let keep = wanted.get(name).is_some_and(|machine| machine.id == *id) && !task.is_finished();
+        self.snapshots.retain(|name, (id, was_strict, task)| {
+            let same = wanted.get(name).is_some_and(|machine| machine.id == *id) && *was_strict == strict;
+            let keep = same && !task.is_finished();
             if !keep {
                 tracing::info!(machine = name, id, "snapshots stopped");
                 task.abort();
@@ -240,8 +257,8 @@ impl<C: Cluster, P: Power> Engine<C, P> {
         });
         for (name, machine) in wanted {
             self.snapshots.entry(name).or_insert_with(|| {
-                let task = tokio::spawn(snapshots::protect(self.context.clone(), machine.clone()));
-                (machine.id.clone(), task)
+                let task = tokio::spawn(snapshots::protect(self.context.clone(), machine.clone(), strict));
+                (machine.id.clone(), strict, task)
             });
         }
     }

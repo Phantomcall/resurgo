@@ -10,6 +10,7 @@ use tokio::time::Instant;
 
 use crate::cluster::*;
 use crate::power::{Power, PowerState};
+use crate::proxy::{Answered, Call, Proxy};
 
 pub const MIB: u64 = 1 << 20;
 
@@ -41,6 +42,15 @@ pub struct State {
     /// How many captures were asked for.
     pub captures: usize,
     pub capture_takes: Duration,
+    /// The writes that each machine and each point has.
+    pub writes: BTreeMap<String, BTreeSet<u32>>,
+    /// The replies the strict proxy holds: the write, and the snapshot that covers it.
+    pub held: BTreeMap<u32, Option<u64>>,
+    /// The writes whose replies went out.
+    pub confirmed: BTreeSet<u32>,
+    pub proxy_is_silent: bool,
+    /// The proxy hears of a snapshot only after Lifeline has given up waiting for its answer.
+    pub proxy_is_late: bool,
     /// Every breach of "one copy" seen.
     pub breaches: Vec<String>,
     next: u32,
@@ -83,7 +93,17 @@ impl State {
         let disks = ["boot", "data"].map(|block| (block.to_owned(), format!("{id}-{block}"))).to_vec();
         let point = Point { id: id.clone(), machine: of.name, of: of.id, made, state, disks, memory: of.memory };
         self.points.insert(id.clone(), point);
+        self.writes.insert(id.clone(), self.writes.get(machine).cloned().unwrap_or_default());
         id
+    }
+
+    /// A client's write, through the strict proxy and the public port.
+    pub fn write(&mut self, write: u32) {
+        let shop = self.routes["port-shop"].clone();
+        if self.reaches(&shop) {
+            self.writes.entry(shop).or_default().insert(write);
+            self.held.insert(write, None);
+        }
     }
 
     /// The worker's process is gone, and virtax has noticed.
@@ -115,7 +135,8 @@ impl State {
         self.executing.extend(self.machines.values().filter(has).map(|machine| (machine.id.clone(), worker.into())));
     }
 
-    fn power_off(&mut self, worker: &str) {
+    /// The worker's process is gone. Virtax notices 15 seconds later.
+    pub fn power_off(&mut self, worker: &str) {
         self.powered_off.insert(worker.into());
         self.executing.retain(|_, on| on != worker);
         if self.workers[worker].alive {
@@ -275,6 +296,50 @@ impl Power for Fake {
     }
 }
 
+impl State {
+    /// What the proxy does, as section 8 of the PRD describes it.
+    fn proxy(&mut self, call: Call) {
+        match call {
+            Call::Waiting => {}
+            Call::Starting(number) => {
+                self.held.values_mut().for_each(|covered| _ = covered.get_or_insert(number));
+            }
+            Call::Ready(number) => {
+                let covered = |_: &u32, by: &mut Option<u64>| by.is_some_and(|by| by <= number);
+                let out: Vec<_> = self.held.extract_if(.., covered).collect();
+                self.confirmed.extend(out.into_iter().map(|(write, _)| write));
+            }
+            Call::Recovered => self.held.clear(),
+        }
+    }
+}
+
+impl Proxy for Fake {
+    fn send(&self, call: Call) -> Answered<'_> {
+        Box::pin(async move {
+            while call == Call::Waiting && self.state().held.is_empty() {
+                tokio::time::sleep(Duration::from_millis(5)).await;
+            }
+            if self.state().proxy_is_late && matches!(call, Call::Starting(_)) {
+                let fake = self.clone();
+                tokio::spawn(async move {
+                    tokio::time::sleep(Duration::from_millis(1080)).await;
+                    fake.state().proxy(call);
+                });
+                std::future::pending::<()>().await;
+            }
+            let answer = self.call(false, |state| {
+                if state.proxy_is_silent {
+                    return Err("nobody is there".to_owned());
+                }
+                state.proxy(call);
+                Ok(())
+            });
+            answer.await.unwrap()
+        })
+    }
+}
+
 impl Cluster for Fake {
     async fn workers(&self) -> Answer<Vec<Worker>> {
         self.ask(|state| Ok(state.workers.values().cloned().collect())).await
@@ -303,7 +368,7 @@ impl Cluster for Fake {
         .await
     }
 
-    async fn point_ready(&self, point: &str) -> Answer<()> {
+    async fn point_ready(&self, point: &str) -> Answer<SystemTime> {
         let takes = self.state().capture_takes;
         tokio::time::sleep(takes).await;
         self.ask(|state| {
@@ -313,7 +378,7 @@ impl Cluster for Fake {
                 return Err(Failure::Later("still being kept".into()));
             }
             point.state = PointState::Ready;
-            Ok(())
+            Ok(point.made)
         })
         .await
     }
@@ -394,6 +459,7 @@ impl Cluster for Fake {
                 called_off: broken.then(|| "the point is broken".to_owned()),
             };
             state.machines.insert(id.clone(), machine);
+            state.writes.insert(id.clone(), state.writes[&restore.point].clone());
             Ok(id)
         })
         .await

@@ -992,7 +992,10 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "clap",
+ "http-body-util",
  "humantime",
+ "hyper",
+ "hyper-util",
  "jiff",
  "serde",
  "serde_json",
