@@ -1,0 +1,85 @@
+{
+  "counted_from": "2026-12-30T19:00:00Z",
+  "runs": [
+    {
+      "run": "r-0001",
+      "counted": true,
+      "fault": "power",
+      "strict": false,
+      "seed": 1,
+      "commit": "3101450",
+      "fault_at": "2026-12-31T11:00:00Z",
+      "first_good_answer_ms": 11170,
+      "data_lost_ms": 2000,
+      "writes_confirmed": 4000,
+      "promises": [
+        "pass",
+        "pass",
+        "pass",
+        "pass",
+        "not_run"
+      ],
+      "result": "pass",
+      "recovery": "rec_1",
+      "timeline": {
+        "machine": "shop",
+        "from": "worker-0",
+        "to": "worker-1",
+        "steps": [
+          {
+            "step": "suspected",
+            "after_ms": 8790
+          },
+          {
+            "step": "fencing",
+            "after_ms": 10790
+          }
+        ]
+      }
+    },
+    {
+      "run": "r-0002",
+      "counted": true,
+      "fault": "power",
+      "strict": false,
+      "seed": 2,
+      "commit": "3101450",
+      "fault_at": "2026-12-31T12:00:00Z",
+      "first_good_answer_ms": null,
+      "data_lost_ms": null,
+      "writes_confirmed": 4000,
+      "promises": [
+        "pass",
+        "pass",
+        "pass",
+        "fail",
+        "not_run"
+      ],
+      "result": "fail",
+      "recovery": null,
+      "timeline": null
+    },
+    {
+      "run": "r-0003",
+      "counted": true,
+      "fault": "power",
+      "strict": false,
+      "seed": 3,
+      "commit": "3101450",
+      "fault_at": "2026-12-31T13:00:00Z",
+      "first_good_answer_ms": 11170,
+      "data_lost_ms": 2000,
+      "writes_confirmed": 4000,
+      "promises": [
+        "pass",
+        "pass",
+        "pass",
+        "pass",
+        "not_run"
+      ],
+      "result": "pass",
+      "recovery": "rec_3",
+      "timeline": null
+    }
+  ]
+}

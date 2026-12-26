@@ -1,0 +1,129 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import type { Live } from "../src/live/connection.ts";
+import type { Machine, Recovery, Step, Worker } from "../src/live/contract.ts";
+import { age, list, snapshotWords, tell } from "../src/words.ts";
+
+const NOW = Date.parse("2026-12-30T10:00:00Z");
+const machine = (name: string, change: Partial<Machine> = {}): Machine => ({
+  name, worker: "worker-0", state: "protected", last_ready_point: "p", last_ready_at: NOW - 3000, strict: false, warning: null, ...change,
+});
+const worker = (name: string, change: Partial<Worker> = {}): Worker => ({ name, health: "alive", power: "on", ...change });
+const dead: Partial<Worker> = { health: "dead", power: "unknown" };
+const recovery = (steps: [Step, number][], change: Partial<Recovery> = {}): Recovery => ({
+  id: "rec_1", machine: "shop", from: "worker-0", to: "worker-1", point: "p", result: "running", reason: null, steps: steps.map(([step, ago]) => ({ step, at: NOW - ago })), ...change,
+});
+const live = (machines: Machine[], workers: Worker[], recoveries: Recovery[] = [], change: Partial<Live> = {}): Live => ({
+  link: "live", status: { machines, workers }, recoveries, alerts: [], heardAt: NOW, clockAhead: 0, problem: null, ...change,
+});
+const two = [worker("worker-0"), worker("worker-1")];
+const say = (l: Live) => tell(l, NOW, NOW);
+
+test("says plainly when all is well, and names what can't be brought back", () => {
+  const s = say(live([machine("shop"), machine("scratch", { state: "unprotected", last_ready_at: null })], two));
+  assert.equal(s.head, "Everything is running.");
+  assert.equal(s.detail, "shop has a copy in the pool. scratch has none, so it can’t be brought back.");
+});
+
+test("a late snapshot shows before virtax notices anything", () => {
+  const s = say(live([machine("shop", { last_ready_at: NOW - 9000 })], two));
+  assert.equal(s.head, "shop’s next snapshot is late.");
+  assert.match(s.detail, /virtax still calls worker-0 alive/);
+});
+
+test("a machine that has just come back isn't called late before its next snapshot is due", () => {
+  const shop = machine("shop", { worker: "worker-1", last_ready_at: NOW - 15_000 }), w = worker("worker-1");
+  const back = (ago: number) => [recovery([["suspected", ago + 2380], ["done", ago]], { result: "done" })];
+  assert.equal(snapshotWords(shop, NOW, w, back(1000))!.text, "Snapshot 15 s old");
+  assert.equal(snapshotWords(shop, NOW, w, back(9000))!.text, "Snapshot 15 s old, late");
+  assert.equal(snapshotWords(shop, NOW, w, [])!.text, "Snapshot 15 s old, late");
+});
+
+test("follows a recovery from doubt to return", () => {
+  const down = [worker("worker-0", dead), worker("worker-1")];
+  const gone = machine("shop", { state: "recovering" });
+  assert.equal(say(live([gone], down, [recovery([["suspected", 500]])])).head, "worker-0 looks dead.");
+  assert.equal(say(live([gone], down, [recovery([["suspected", 2100], ["fencing", 100]])])).head, "worker-0 is dead.");
+  assert.equal(say(live([gone], down, [recovery([["suspected", 2200], ["fencing", 200], ["choosing", 10]])])).head, "Bringing shop back.");
+  const done = recovery([["suspected", 3380], ["fencing", 1380], ["done", 1000]], { result: "done" });
+  const s = say(live([machine("shop", { worker: "worker-1" })], down, [done]));
+  assert.equal(s.head, "shop is back, with its memory.");
+  assert.match(s.detail, /^It answered on worker-1 2\.4 seconds after virtax gave up on worker-0\./);
+  assert.equal(s.offer, "replay");
+});
+
+test("several machines are told as one story", () => {
+  const steps: [Step, number][] = [["suspected", 2200], ["fencing", 200], ["choosing", 10]];
+  const s = say(live([machine("shop", { state: "recovering" }), machine("mail", { state: "recovering" })], [worker("worker-0", dead), worker("worker-1")],
+    [recovery(steps), recovery(steps, { id: "rec_2", machine: "mail" })]));
+  assert.equal(s.head, "Bringing shop and mail back.");
+});
+
+test("a failed power-off says why nothing was started, and what to do", () => {
+  const s = say(live([machine("shop", { state: "failed" })], [worker("worker-0", dead), worker("worker-1")],
+    [recovery([["suspected", 9000], ["fencing", 7000]], { result: "failed", to: null, point: null, reason: "cannot confirm that worker-0 is off, so nothing was restored: `x` failed (exit status: 1): " })]));
+  assert.equal(s.head, "shop was not restored.");
+  assert.match(s.detail, /could not be confirmed off/);
+  assert.equal(s.next, "Fix the power control of worker-0, then run this where Resurgo runs:");
+  assert.equal(s.command, "resurgo restore shop");
+  assert.match(s.reason!, /failed \(exit status: 1\)\.$/);
+});
+
+test("without any snapshot there is nothing to restore, so no command is offered", () => {
+  const s = say(live([machine("shop", { state: "failed", last_ready_at: null })], [worker("worker-0", dead), worker("worker-1")],
+    [recovery([["suspected", 9000], ["fencing", 7000], ["choosing", 6900]], { result: "failed", to: null, point: null })]));
+  assert.match(s.next!, /^Start worker-0 again\. shop then starts without its memory/);
+  assert.equal(s.command, undefined);
+});
+
+test("a restore by hand never says that a server died", () => {
+  const during = say(live([machine("shop", { state: "recovering" })], two, [recovery([["fencing", 3000]], { to: null, point: null })]));
+  assert.equal(during.head, "Restoring shop by hand.");
+  assert.match(during.detail, /has to stop first/);
+  const after = say(live([machine("shop", { worker: "worker-1" })], two, [recovery([["fencing", 19_300], ["choosing", 2000], ["done", 1000]], { result: "done" })]));
+  assert.equal(after.head, "shop is back, with its memory.");
+  assert.match(after.detail, /^It was restored by hand on worker-1, in 18\.3 seconds\./);
+  assert.ok(![during, after].some((s) => /dead|gave up/.test(s.head + s.detail)));
+});
+
+test("every step where a recovery can stop has its own explanation", () => {
+  const steps: Step[] = ["fencing", "choosing", "retiring", "restoring", "rerouting"];
+  const said = steps.map((_, n) => say(live([machine("shop", { state: "failed" })], two,
+    [recovery([["suspected", 9000], ...steps.slice(0, n + 1).map((s, i): [Step, number] => [s, 8000 - i * 100])], { result: "failed" })])).detail);
+  assert.equal(new Set(said).size, steps.length);
+});
+
+test("one server left is worth a warning, once the return has been read", () => {
+  const old = recovery([["suspected", 200_000], ["done", 190_000]], { result: "done" });
+  const s = say(live([machine("shop", { worker: "worker-1" })], [worker("worker-0", { ...dead, power: "off" }), worker("worker-1")], [old]));
+  assert.equal(s.head, "Running on one server.");
+  assert.equal(s.last?.id, "rec_1");
+});
+
+test("no news is never shown as good news", () => {
+  assert.equal(say(live([machine("shop")], two, [], { link: "lost", heardAt: NOW - 70_000 })).head, "Lost contact with Resurgo.");
+  assert.match(say(live([machine("shop")], two, [], { link: "lost", heardAt: NOW - 70_000 })).detail, /stood 1 min ago/);
+  const never = say({ ...live([], []), status: null, link: "lost", heardAt: null });
+  assert.equal(never.head, "Can’t reach Resurgo.");
+  assert.equal(never.offer, "recording");
+});
+
+test("an answer in the wrong shape is named, not called lost contact", () => {
+  const s = say(live([machine("shop")], two, [], { link: "lost", unreadable: true, problem: "The status API sent something unexpected: x." }));
+  assert.equal(s.head, "Can’t read Resurgo’s answers.");
+  assert.match(s.detail, /^The status API sent something unexpected: x\. /);
+});
+
+test("other states: nothing protected, a warning, all servers dead, a machine still stranded", () => {
+  assert.equal(say(live([machine("a", { state: "unprotected", last_ready_at: null })], two)).command, "resurgo/protect=true");
+  assert.equal(say(live([], two)).head, "Nothing is protected yet.");
+  assert.deepEqual([say(live([machine("a", { warning: "Only 1 snapshot kept." })], two))].map((s) => [s.head, s.detail]), [["a needs a look.", "Only 1 snapshot kept."]]);
+  assert.equal(say(live([machine("a")], [worker("worker-0", dead), worker("worker-1", dead)])).head, "Every server looks dead.");
+  assert.equal(say(live([machine("a")], [worker("worker-0", dead), worker("worker-1")])).head, "worker-0 is dead.");
+  assert.match(say(live([machine("a", { last_ready_at: null })], two)).detail, /waiting for a first snapshot/);
+});
+
+test("lists and ages read naturally", () => {
+  assert.deepEqual([list(["a"]), list(["a", "b"]), list(["a", "b", "c"]), list(["a", "b", "c", "d"])], ["a", "a and b", "a, b and c", "4 machines"]);
+  assert.deepEqual([age(3.9), age(61), age(7300), age(200_000)], ["3 s", "1 min", "2 h", "2 days"]);
+});

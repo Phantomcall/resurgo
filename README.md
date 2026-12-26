@@ -11,6 +11,20 @@ Resurgo has two parts:
 
 It works with standard virtax 0.1.21, and nothing has to be installed inside the machines it protects.
 
+![Two servers drawn as towers standing in water. The left one is dead, with a red light on its roof. The lit floors that were its machines are crossing the water to the right one.](docs/control-room.webp)
+
+*The control room replaying a real power cut from 26 December. Each block of lit floors is a machine, and its reflection is its newest snapshot. The server on the left has just died, and its two machines are moving to the other one.*
+
+## What is new
+
+Virtax can already take a snapshot of a running machine, memory included, and keep it in storage that every worker can read. But when a worker dies, its docs say its machines "can't be started on another worker". Resurgo adds what is missing in between:
+
+- **Recovery without a person.** It notices the dead worker, picks the snapshots and starts the machines somewhere else.
+- **One copy, for certain.** It restores nothing until the dead worker's power is confirmed off. If it can't confirm that, it stops and tells you what to fix.
+- **It survives its own crash.** Each step is saved before it starts, so a restarted Lifeline carries on from there.
+- **Strict mode.** For services that can't lose anything they confirmed, replies wait until a snapshot covers them.
+- **Proof you can repeat.** Quorum breaks servers on purpose and checks five exact promises. Every run is saved, and failed ones are shown.
+
 ## Status
 
 Resurgo is being built for the virtax holiday hackathon. This is what exists today:
@@ -18,10 +32,11 @@ Resurgo is being built for the virtax holiday hackathon. This is what exists tod
 | Part | State |
 |---|---|
 | Test cluster scripts | Working |
-| Recovery run by hand, from a script | Working. See the [first power-cut tests](results/manual-2026-12-26/README.md). |
+| Lifeline | Working on the test cluster, with real power cuts. See [its tests](results/manual-2026-12-26-lifeline/README.md). |
+| Strict mode | Lifeline's half works, tested with a stand-in for the proxy. The proxy isn't built yet. |
 | Report generator | Working |
-| Control room | Design in progress, on sample data |
-| Lifeline, Quorum, demo service, strict mode | Not built yet. The text below describes the plan. |
+| Control room | Working on recorded and sample data. The status API that it reads live isn't built yet. |
+| Quorum, demo service | Not built yet. The text below describes the plan. |
 
 ## What it promises
 
@@ -52,7 +67,7 @@ Every number in this section comes from a saved run in [`results/`](results/). F
 3. **Choosing.** For each protected machine, it picks the newest snapshot that is ready.
 4. **Retiring.** It copies the snapshot's disks and removes the old machine's record, so the old copy can't start again when the worker returns.
 5. **Restoring.** It starts the machine on a healthy worker from the snapshot.
-6. **Rerouting.** It moves the public port and the internal name to the new copy.
+6. **Rerouting.** It moves the public port and the internal name to the new copy, and waits until the service answers.
 7. **Done.** It records the timings and starts protecting the new copy.
 
 The power-off matters most. A worker can look dead when only its network has failed, and its machines may still be running and taking writes. Powering it off is the only way to be sure there is one copy.
@@ -74,9 +89,41 @@ cp -r scripts ~/scripts && cd ~/scripts
 
 [scripts/README.md](scripts/README.md) explains each script and what hasn't been tested.
 
-### Rebuild the results
+### Protect a machine
 
-You need [rustup](https://rustup.rs). It installs the right version of Rust the first time.
+On the same host, from the root of this repository. You need a C compiler (`sudo apt-get install -y build-essential`) and [rustup](https://rustup.rs), which installs the right version of Rust the first time.
+
+```bash
+sudo mkdir -p /var/lib/resurgo && sudo chown "$USER" /var/lib/resurgo
+export PATH="$HOME/.local/bin:$PATH" VIRTAX_API=10.77.0.10 VIRTAX_API_KEY="$(cat ~/cluster/virtax/.virtax-state/api-key)"
+cargo build --release -p resurgo-lifeline
+target/release/resurgo run
+```
+
+Then, in another terminal, in the same folder and after the same `export` line:
+
+```bash
+vx machine list                          # 3-gate1.sh left one called shop-... on worker-1. Use its ID below
+vx machine update mch_... --label resurgo/protect=true
+target/release/resurgo status            # the first snapshot shows within 10 seconds
+~/scripts/power off worker-1             # pull the plug on the worker it runs on
+target/release/resurgo status            # after half a minute, it runs on worker-0
+~/scripts/power on worker-1              # switch the worker on again
+```
+
+`resurgo restore <machine>` restores one by hand. The settings are in [`resurgo.toml`](resurgo.toml), and [crates/lifeline/README.md](crates/lifeline/README.md) has the details.
+
+### Open the control room
+
+You need Node 24, but no cluster to watch the recorded power cut:
+
+```bash
+cd web && npm install && npm run dev     # then open http://localhost:7610/#/recording
+```
+
+[web/README.md](web/README.md) explains what the picture means and how to connect it to a cluster.
+
+### Rebuild the results
 
 ```bash
 cargo run -p resurgo-report              # rewrite the results above and the evidence data
@@ -89,18 +136,24 @@ If a saved run is incomplete or contradicts itself, the report names the file an
 ## Limits
 
 - Powering off a worker also stops the machines on it that Resurgo doesn't protect. They are not restored.
+- Strict mode covers one protected machine, and it is slow. The [first measurements](results/manual-2026-12-26-lifeline/README.md#cost-of-strict-mode) say how slow.
+- Protected machines need different names.
+- After a recovery that failed, Resurgo takes no new snapshots of that machine until you act, so the good ones are kept. `resurgo status` says what to do.
+- A recovery keeps the old machine's disks. Remove them by hand.
+- Public ports and internal names move with a machine. Virtax hosts and SSH gateways don't.
 - Open network connections break during a recovery. Clients have to reconnect.
 - Resurgo can't undo messages, payments or emails that a machine already sent before it was restored to an earlier moment.
 - Each machine has its own snapshots. There is no single moment shared by several machines.
 - Resurgo doesn't survive the loss of the control server or the shared storage.
 - Don't add a disk to a machine while it is protected. A snapshot taken right after can fail to start ([virtax issue #2058](https://github.com/boxd-sh/virtax/issues/2058)).
-- Workers report to virtax every 10 seconds, so `dead_after` has to stay at 15 seconds or more. We saw healthy workers marked dead at 5.
+- virtax's `dead_after` has to be 15 seconds, as our scripts set it. Workers report every 10 seconds, and at 5 we saw healthy ones marked dead. Above 15, a restore by hand can start a second copy, because Lifeline counts on 15.
 
 ## Repository
 
 | Folder | What is in it |
 |---|---|
 | [`crates/`](crates/) | The Rust programs |
+| [`web/`](web/README.md) | The control room |
 | [`scripts/`](scripts/README.md) | The test cluster and its power control |
 | [`results/`](results/) | Every saved run |
 | [`docs/`](docs/README.md) | The plan and the research behind it |

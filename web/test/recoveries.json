@@ -1,0 +1,343 @@
+{
+ "cut": {
+  "id": "rec_0001",
+  "machine": "shop-0",
+  "from": "worker-0",
+  "to": "worker-1",
+  "point": "pnt_85a55eac801f4b7ad443",
+  "result": "done",
+  "reason": null,
+  "steps": [
+   {
+    "step": "suspected",
+    "at": "2026-12-26T08:59:14.122815236Z"
+   },
+   {
+    "step": "fencing",
+    "at": "2026-12-26T08:59:16.624101551Z"
+   },
+   {
+    "step": "choosing",
+    "at": "2026-12-26T08:59:16.682065685Z"
+   },
+   {
+    "step": "retiring",
+    "at": "2026-12-26T08:59:16.721207112Z"
+   },
+   {
+    "step": "restoring",
+    "at": "2026-12-26T08:59:16.746079988Z"
+   },
+   {
+    "step": "rerouting",
+    "at": "2026-12-26T08:59:17.694996634Z"
+   },
+   {
+    "step": "done",
+    "at": "2026-12-26T08:59:19.749683736Z"
+   }
+  ],
+  "request": null,
+  "only_point": null,
+  "old": {
+   "id": "mch_b1a04d032b8a57b8de2d",
+   "name": "shop-0",
+   "labels": {
+    "resurgo/protect": "true"
+   },
+   "tags": [
+    "lab"
+   ],
+   "worker": "worker-0",
+   "phase": "Running",
+   "nets": [
+    {
+     "name": "eth0",
+     "names": [
+      "shop-0"
+     ]
+    }
+   ],
+   "memory": 536870912,
+   "called_off": null
+  },
+  "ports": [
+   {
+    "id": "prt_f0eb92d9416d8fcea8d6",
+    "net": "eth0",
+    "port": 8080,
+    "tcp": true
+   }
+  ],
+  "tried": [],
+  "new_machine": "mch_cfcf1bc20aa4221d892e",
+  "may_retry": false
+ },
+ "cut_too": {
+  "id": "rec_0002",
+  "machine": "shop-1",
+  "from": "worker-0",
+  "to": "worker-1",
+  "point": "pnt_5313ed62cf563daea135",
+  "result": "done",
+  "reason": null,
+  "steps": [
+   {
+    "step": "suspected",
+    "at": "2026-12-26T08:59:14.122815236Z"
+   },
+   {
+    "step": "fencing",
+    "at": "2026-12-26T08:59:16.624825432Z"
+   },
+   {
+    "step": "choosing",
+    "at": "2026-12-26T08:59:16.772538907Z"
+   },
+   {
+    "step": "retiring",
+    "at": "2026-12-26T08:59:16.777996944Z"
+   },
+   {
+    "step": "restoring",
+    "at": "2026-12-26T08:59:16.80947789Z"
+   },
+   {
+    "step": "rerouting",
+    "at": "2026-12-26T08:59:17.891146684Z"
+   },
+   {
+    "step": "done",
+    "at": "2026-12-26T08:59:19.799869869Z"
+   }
+  ],
+  "request": null,
+  "only_point": null,
+  "old": {
+   "id": "mch_efc47e7d5adf76feb2c3",
+   "name": "shop-1",
+   "labels": {
+    "resurgo/protect": "true"
+   },
+   "tags": [
+    "lab"
+   ],
+   "worker": "worker-0",
+   "phase": "Running",
+   "nets": [
+    {
+     "name": "eth0",
+     "names": [
+      "shop-1"
+     ]
+    }
+   ],
+   "memory": 536870912,
+   "called_off": null
+  },
+  "ports": [
+   {
+    "id": "prt_4124c38cc127a118a994",
+    "net": "eth0",
+    "port": 8080,
+    "tcp": true
+   }
+  ],
+  "tried": [],
+  "new_machine": "mch_69dbdfb75f8c1a0577d8",
+  "may_retry": false
+ },
+ "power_broken": {
+  "id": "rec_0001",
+  "machine": "shop",
+  "from": "worker-0",
+  "to": null,
+  "point": null,
+  "result": "failed",
+  "reason": "cannot confirm that worker-0 is off, so nothing was restored: `echo cannot; exit 1` failed (exit status: 1): ",
+  "steps": [
+   {
+    "step": "suspected",
+    "at": "2026-12-26T09:15:36.695390758Z"
+   },
+   {
+    "step": "fencing",
+    "at": "2026-12-26T09:15:39.196473867Z"
+   }
+  ],
+  "request": null,
+  "only_point": null,
+  "old": {
+   "id": "mch_0754cf21199db5396ebc",
+   "name": "shop",
+   "labels": {
+    "resurgo/protect": "true"
+   },
+   "tags": [
+    "lab"
+   ],
+   "worker": "worker-0",
+   "phase": "Running",
+   "nets": [
+    {
+     "name": "eth0",
+     "names": [
+      "shop"
+     ]
+    }
+   ],
+   "memory": 536870912,
+   "called_off": null
+  },
+  "ports": [],
+  "tried": [],
+  "new_machine": null,
+  "may_retry": false
+ },
+ "by_hand": {
+  "id": "rec_0001",
+  "machine": "shop",
+  "from": "worker-0",
+  "to": "worker-1",
+  "point": "pnt_e34e7d283594a30fc30b",
+  "result": "done",
+  "reason": null,
+  "steps": [
+   {
+    "step": "fencing",
+    "at": "2026-12-26T09:19:37.602136589Z"
+   },
+   {
+    "step": "choosing",
+    "at": "2026-12-26T09:19:54.852575457Z"
+   },
+   {
+    "step": "retiring",
+    "at": "2026-12-26T09:19:54.854929009Z"
+   },
+   {
+    "step": "restoring",
+    "at": "2026-12-26T09:19:54.874335418Z"
+   },
+   {
+    "step": "rerouting",
+    "at": "2026-12-26T09:19:55.195659361Z"
+   },
+   {
+    "step": "done",
+    "at": "2026-12-26T09:19:55.943594086Z"
+   }
+  ],
+  "request": "1798276777226024416",
+  "only_point": null,
+  "old": {
+   "id": "mch_48d1d81f04e8bec0b15a",
+   "name": "shop",
+   "labels": {
+    "resurgo/protect": "true"
+   },
+   "tags": [
+    "lab"
+   ],
+   "worker": "worker-0",
+   "phase": "Running",
+   "nets": [
+    {
+     "name": "eth0",
+     "names": [
+      "shop"
+     ]
+    }
+   ],
+   "memory": 536870912,
+   "called_off": null
+  },
+  "ports": [
+   {
+    "id": "prt_dcd4d7e5b56a373eb90f",
+    "net": "eth0",
+    "port": 8080,
+    "tcp": true
+   }
+  ],
+  "tried": [],
+  "new_machine": "mch_8dfc1df7181d5dd83c90",
+  "may_retry": false
+ },
+ "no_such_point": {
+  "id": "rec_0003",
+  "machine": "shop",
+  "from": "worker-0",
+  "to": null,
+  "point": null,
+  "result": "failed",
+  "reason": "shop has no ready point pnt_nothing",
+  "steps": [
+   {
+    "step": "fencing",
+    "at": "2026-12-26T09:20:14.969270125Z"
+   }
+  ],
+  "request": "1798276814967667284",
+  "only_point": "pnt_nothing",
+  "old": {
+   "id": "mch_9e50b209795efd7543ad",
+   "name": "shop",
+   "labels": {
+    "resurgo/protect": "true",
+    "resurgo/recovery": "rec_0002"
+   },
+   "tags": [
+    "lab"
+   ],
+   "worker": "worker-0",
+   "phase": "Running",
+   "nets": [
+    {
+     "name": "eth0",
+     "names": [
+      "shop"
+     ]
+    }
+   ],
+   "memory": 536870912,
+   "called_off": null
+  },
+  "ports": [],
+  "tried": [],
+  "new_machine": null,
+  "may_retry": true
+ },
+ "no_such_machine": {
+  "id": "rec_0004",
+  "machine": "nobody",
+  "from": null,
+  "to": null,
+  "point": null,
+  "result": "failed",
+  "reason": "no protected machine is called nobody. `resurgo status` lists them",
+  "steps": [
+   {
+    "step": "fencing",
+    "at": "2026-12-26T09:20:14.982756792Z"
+   }
+  ],
+  "request": "1798276814981502562",
+  "only_point": null,
+  "old": {
+   "id": "",
+   "name": "nobody",
+   "labels": {},
+   "tags": [],
+   "worker": null,
+   "phase": "Stopped",
+   "nets": [],
+   "memory": 0,
+   "called_off": null
+  },
+  "ports": [],
+  "tried": [],
+  "new_machine": null,
+  "may_retry": true
+ }
+}

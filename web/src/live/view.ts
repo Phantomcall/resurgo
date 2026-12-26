@@ -1,0 +1,57 @@
+/** What the screen says, worked out from the API's answers. No layout and no colour here. */
+import type { Live } from "./connection.ts";
+import { STEPS, type Machine, type Recovery, type Step } from "./contract.ts";
+
+/** The cluster's time now, or its time at the last news if contact is lost. Ages must not keep growing by guesswork. */
+export function clusterNow(live: Live, now: number): number {
+  return (live.link === "lost" && live.heardAt !== null ? live.heardAt : now) + live.clockAhead;
+}
+
+/** Seconds since the machine's last ready snapshot. Null when it has none. */
+export function snapshotAge(machine: Machine, clusterTime: number): number | null {
+  return machine.last_ready_at === null ? null : Math.max(0, clusterTime - machine.last_ready_at) / 1000;
+}
+
+/** Someone ran `resurgo restore`. No server had to die for it, so it starts at the second step. */
+export const byHand = (r: Pick<Recovery, "steps">) => r.steps.length > 0 && !r.steps.some((s) => s.step === "suspected");
+
+export type StepView = {
+  step: Step;
+  state: "finished" | "current" | "stopped" | "waiting";
+  /** Seconds from the start of the recovery to the start of this step. */
+  after: number | null;
+  /** Seconds this step has taken so far, or took. `done` takes no time. */
+  took: number | null;
+};
+export type RecoveryView = { total: number; steps: StepView[] };
+
+/** Each step with its timings. A step ends when the next one begins. */
+export function timings(recovery: Recovery, clusterTime: number): RecoveryView {
+  const at = new Map(recovery.steps.map((s) => [s.step, s.at]));
+  const times = [...at.values()];
+  const start = Math.min(...times);
+  const last = Math.max(...times);
+  const running = recovery.result === "running";
+  const end = running ? Math.max(last, clusterTime) : last;
+  const steps = STEPS.flatMap((step, n): StepView | [] => {
+    if (step === "suspected" && byHand(recovery)) return [];
+    const began = at.get(step);
+    if (began === undefined) return { step, state: "waiting", after: null, took: null };
+    const after = (began - start) / 1000;
+    if (step === "done") return { step, state: "finished", after, took: 0 };
+    const next = STEPS.slice(n + 1).map((s) => at.get(s)).find((t) => t !== undefined);
+    if (next !== undefined) return { step, state: "finished", after, took: (next - began) / 1000 };
+    // A failed recovery doesn't say when it gave up, so the time of its last step isn't known.
+    return running ? { step, state: "current", after, took: (end - began) / 1000 } : { step, state: "stopped", after, took: null };
+  });
+  return { total: times.length ? (end - start) / 1000 : 0, steps };
+}
+
+const began = (r: Recovery) => Math.min(...r.steps.map((s) => s.at));
+
+/** Recoveries to show now: all that are running, or the latest one if none is. */
+export function showing(recoveries: Recovery[]): Recovery[] {
+  const started = recoveries.filter((r) => r.steps.length > 0).sort((a, b) => began(b) - began(a));
+  const running = started.filter((r) => r.result === "running");
+  return running.length ? running : started.slice(0, 1);
+}
