@@ -1,0 +1,19 @@
+# Resurgo's settings. The format is a shared contract: see section 8 of the PRD before you change it.
+# Virtax's address and key come from VIRTAX_API and VIRTAX_API_KEY, never from this file.
+snapshot_every  = "5s"
+keep_ready      = 3
+confirm_after   = "2s"
+strict          = false
+state_dir       = "/var/lib/resurgo"
+status_listen   = "127.0.0.1:7600"
+
+# Each command runs with "sh -c". "status" prints on, off or unknown, and unknown counts as still on.
+[power.worker-0]
+off    = "scripts/power off worker-0"
+on     = "scripts/power on worker-0"
+status = "scripts/power status worker-0"
+
+[power.worker-1]
+off    = "scripts/power off worker-1"
+on     = "scripts/power on worker-1"
+status = "scripts/power status worker-1"

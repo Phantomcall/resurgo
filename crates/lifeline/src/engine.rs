@@ -1,0 +1,347 @@
+//! The loop behind `resurgo run`: it watches workers and machines, and starts and stops everything else.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::time::Duration;
+
+use anyhow::Result;
+use jiff::Timestamp;
+use serde::{Deserialize, Serialize};
+use tokio::task::{JoinHandle, JoinSet};
+use tokio::time::Instant;
+
+use crate::cluster::*;
+use crate::detect::{AWAY, Detector};
+use crate::journal::{Outcome, Recovery, Step, StepAt};
+use crate::power::Power;
+use crate::recover::{self, Context};
+use crate::snapshots;
+
+const LOOK_EVERY: Duration = Duration::from_millis(500);
+const LOOK_LIMIT: Duration = Duration::from_secs(3);
+// Otherwise slow answers would look like an absence, and no worker would ever be found dead.
+const _: () = assert!(LOOK_EVERY.as_millis() + LOOK_LIMIT.as_millis() < AWAY.as_millis());
+
+/// What was warned about when strict mode covers more than one machine.
+const STRICT: &str = "strict";
+
+/// `resurgo restore`, as it is handed to a running Lifeline.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Request {
+    pub id: String,
+    pub machine: String,
+    pub point: Option<String>,
+}
+
+impl Request {
+    /// An older request is not carried out: whoever asked has been told that it failed.
+    pub const VALID: Duration = Duration::from_secs(20);
+
+    pub fn dir(state_dir: &Path) -> PathBuf {
+        state_dir.join("requests")
+    }
+}
+
+pub struct Engine<C, P> {
+    context: Arc<Context<C, P>>,
+    detector: Detector,
+    /// The newest recovery of each machine, by name.
+    latest: BTreeMap<String, Recovery>,
+    running: JoinSet<Recovery>,
+    /// The snapshot loop of each machine, by name, with the machine's id and whether it is in strict mode.
+    snapshots: BTreeMap<String, (String, bool, JoinHandle<()>)>,
+    warned: BTreeSet<String>,
+}
+
+impl<C, P> Drop for Engine<C, P> {
+    fn drop(&mut self) {
+        for (.., task) in self.snapshots.values() {
+            task.abort();
+        }
+    }
+}
+
+impl<C: Cluster, P: Power> Engine<C, P> {
+    /// Reads the saved recoveries and carries on with the unfinished ones.
+    pub fn start(context: Arc<Context<C, P>>) -> Result<Self> {
+        let mut engine = Self {
+            detector: Detector::new(context.started, context.config.confirm_after),
+            latest: BTreeMap::new(),
+            running: JoinSet::new(),
+            snapshots: BTreeMap::new(),
+            warned: BTreeSet::new(),
+            context,
+        };
+        for recovery in engine.context.journal.load()? {
+            if recovery.is_running() {
+                tracing::warn!(recovery = recovery.id, step = recovery.step().name(), "carrying on after a restart");
+                engine.running.spawn(recover::run(engine.context.clone(), recovery.clone()));
+            }
+            engine.latest.insert(recovery.machine.clone(), recovery);
+        }
+        Ok(engine)
+    }
+
+    pub async fn run(mut self) {
+        let mut ticks = tokio::time::interval(LOOK_EVERY);
+        ticks.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+        let mut unseen = 0;
+        loop {
+            ticks.tick().await;
+            match self.look().await {
+                Ok(()) => {
+                    if unseen > 1 {
+                        tracing::info!("the cluster is in sight again");
+                    }
+                    unseen = 0;
+                }
+                Err(why) => {
+                    unseen += 1;
+                    // A single lost answer is nothing to wake someone for.
+                    if unseen == 2 {
+                        tracing::error!("ALERT: cannot see the cluster, so a dead worker goes unnoticed: {why}");
+                    }
+                }
+            }
+        }
+    }
+
+    async fn look(&mut self) -> Result<(), String> {
+        while let Some(ended) = self.running.try_join_next() {
+            match ended {
+                Ok(recovery) => drop(self.latest.insert(recovery.machine.clone(), recovery)),
+                Err(error) => tracing::error!("ALERT: a recovery crashed. Restart Lifeline to carry on: {error}"),
+            }
+        }
+
+        let cluster = &self.context.cluster;
+        let both = async { tokio::try_join!(cluster.workers(), cluster.machines()) };
+        let (workers, machines) = tokio::time::timeout(LOOK_LIMIT, both)
+            .await
+            .map_err(|_| "no answer in time".to_owned())?
+            .map_err(|failure| failure.to_string())?;
+
+        let dead = self.detector.look(Instant::now(), &workers);
+        self.forgive(&workers, &machines);
+        let protected = self.protected(&machines);
+        for (worker, suspected) in dead {
+            for machine in protected.iter().filter(|machine| machine.worker.as_deref() == Some(&worker)) {
+                let last = self.latest.get(&machine.name);
+                if last.is_none_or(|last| !last.is_running() && !last.blocks()) {
+                    self.begin(new_recovery(&self.context, machine, suspected, last)).await;
+                }
+            }
+        }
+        self.requests(&machines).await;
+        self.snapshot(&workers, &protected).await;
+        Ok(())
+    }
+
+    /// The machines to protect: labelled, with a name that no other of them has.
+    fn protected(&mut self, machines: &[Machine]) -> Vec<Machine> {
+        let labelled: Vec<_> = machines.iter().filter(|machine| machine.is_protected()).collect();
+        let mut protected = Vec::new();
+        for machine in &labelled {
+            let same = labelled.iter().filter(|other| other.name == machine.name).count();
+            let recovering = self.latest.get(&machine.name).is_some_and(Recovery::is_running);
+            if !machine.name.is_empty() && same == 1 {
+                protected.push((*machine).clone());
+            } else if !recovering && self.warned.insert(machine.id.clone()) {
+                tracing::error!(
+                    id = machine.id,
+                    name = machine.name,
+                    "ALERT: not protected. A protected machine needs a name that no other protected machine has"
+                );
+            }
+        }
+        protected
+    }
+
+    /// After a recovery that failed, new snapshots would push out the points that a person may still want. They may go
+    /// on when there was nothing to restore from yet and the machine runs again, or when a person took the label off.
+    fn forgive(&mut self, workers: &[Worker], machines: &[Machine]) {
+        for last in self.latest.values_mut().filter(|last| last.blocks()) {
+            let runs_again = machines.iter().any(|machine| {
+                let alive = workers.iter().any(|one| one.alive && Some(&one.name) == machine.worker.as_ref());
+                machine.id == last.old.id && machine.phase == Phase::Running && alive
+            });
+            let mut named = machines.iter().filter(|machine| machine.name == last.machine).peekable();
+            let let_go = named.peek().is_some() && named.all(|machine| !machine.is_protected());
+            if (last.point.is_none() && runs_again) || let_go {
+                tracing::info!(machine = last.machine, "the recovery that failed no longer stands in the way");
+                last.may_retry = true;
+                if let Err(error) = self.context.journal.save(last) {
+                    tracing::error!("ALERT: {error:#}");
+                }
+            }
+        }
+    }
+
+    async fn begin(&mut self, recovery: Recovery) {
+        if let Some((.., task)) = self.snapshots.remove(&recovery.machine) {
+            task.abort();
+            let _ = task.await;
+        }
+        if let Err(error) = self.context.journal.save(&recovery) {
+            tracing::error!(machine = recovery.machine, "ALERT: cannot start the recovery: {error:#}");
+            return;
+        }
+        self.latest.insert(recovery.machine.clone(), recovery.clone());
+        if recovery.is_running() {
+            self.running.spawn(recover::run(self.context.clone(), recovery));
+        }
+    }
+
+    async fn requests(&mut self, machines: &[Machine]) {
+        let Ok(files) = std::fs::read_dir(Request::dir(&self.context.config.state_dir)) else { return };
+        for path in files.filter_map(|file| Some(file.ok()?.path())) {
+            if path.extension().is_none_or(|extension| extension != "json") {
+                continue;
+            }
+            let made = std::fs::metadata(&path).and_then(|about| about.modified());
+            let read = std::fs::read(&path).map_err(anyhow::Error::from);
+            match read.and_then(|text| Ok(serde_json::from_slice::<Request>(&text)?)) {
+                Err(error) => tracing::error!("ignoring the request {}: {error}", path.display()),
+                Ok(request) if made.is_ok_and(|at| at.elapsed().is_ok_and(|age| age > Request::VALID)) => {
+                    tracing::warn!(machine = request.machine, "ignoring a restore that was asked for too long ago");
+                }
+                Ok(request) => {
+                    let last = self.latest.get(&request.machine);
+                    if last.is_some_and(Recovery::is_running) {
+                        // Answered once the recovery under way has ended.
+                        continue;
+                    }
+                    if last.is_none_or(|last| last.request.as_ref() != Some(&request.id)) {
+                        let recovery = requested(&self.context, &request, machines, last);
+                        self.begin(recovery).await;
+                    }
+                }
+            }
+            if let Err(error) = std::fs::remove_file(&path) {
+                tracing::error!("cannot remove {}: {error}", path.display());
+            }
+        }
+    }
+
+    /// Starts and stops snapshot loops until they match the machines there are.
+    async fn snapshot(&mut self, workers: &[Worker], protected: &[Machine]) {
+        // The proxy cannot tell whose snapshot covers a reply, so a second machine's would release too much.
+        let strict = self.context.proxy.is_some() && protected.len() == 1;
+        if self.context.proxy.is_some() && protected.len() > 1 {
+            if self.warned.insert(STRICT.to_owned()) {
+                let names: Vec<_> = protected.iter().map(|machine| machine.name.as_str()).collect();
+                let names = names.join(", ");
+                tracing::error!("ALERT: no reply is released. Strict mode covers one machine, not {names}");
+            }
+        } else {
+            self.warned.remove(STRICT);
+        }
+
+        let mut wanted = BTreeMap::new();
+        for machine in protected {
+            let alive = workers.iter().any(|one| one.alive && Some(&one.name) == machine.worker.as_ref());
+            let free = self.latest.get(&machine.name).is_none_or(|last| !last.is_running() && !last.blocks());
+            if machine.phase == Phase::Running && alive && free {
+                wanted.insert(machine.name.clone(), machine);
+            }
+        }
+        self.snapshots.retain(|name, (id, was_strict, task)| {
+            let same = wanted.get(name).is_some_and(|machine| machine.id == *id) && *was_strict == strict;
+            let keep = same && !task.is_finished();
+            if !keep {
+                tracing::info!(machine = name, id, "snapshots stopped");
+                task.abort();
+            }
+            keep
+        });
+        for (name, machine) in wanted {
+            self.snapshots.entry(name).or_insert_with(|| {
+                let task = tokio::spawn(snapshots::protect(self.context.clone(), machine.clone(), strict));
+                (machine.id.clone(), strict, task)
+            });
+        }
+    }
+}
+
+pub fn new_recovery<C, P>(
+    context: &Context<C, P>,
+    machine: &Machine,
+    suspected: Timestamp,
+    last: Option<&Recovery>,
+) -> Recovery {
+    let mut old = machine.clone();
+    let mut ports = Vec::new();
+    // If the last recovery made this copy and then failed, names and ports may not have moved to it yet.
+    let unfinished =
+        |last: &&Recovery| last.result == Outcome::Failed && last.new_machine.as_ref() == Some(&machine.id);
+    if let Some(last) = last.filter(unfinished) {
+        old.nets.clone_from(&last.old.nets);
+        ports.clone_from(&last.ports);
+    }
+    Recovery {
+        id: context.journal.new_id(),
+        machine: machine.name.clone(),
+        from: machine.worker.clone(),
+        to: None,
+        point: None,
+        result: Outcome::Running,
+        reason: None,
+        steps: vec![StepAt { step: Step::Suspected, at: suspected }],
+        request: None,
+        only_point: None,
+        old,
+        ports,
+        tried: Vec::new(),
+        new_machine: None,
+        may_retry: false,
+    }
+}
+
+/// The recovery that answers a request. The machine may be running, or be gone since a recovery that failed.
+pub fn requested<C, P>(
+    context: &Context<C, P>,
+    request: &Request,
+    machines: &[Machine],
+    last: Option<&Recovery>,
+) -> Recovery {
+    let now = Timestamp::now();
+    let named: Vec<_> = machines.iter().filter(|one| one.is_protected() && one.name == request.machine).collect();
+    let (old, ports, reason) = match (named.as_slice(), last) {
+        // A port may still lead to the copy before this one.
+        ([one], Some(last)) if last.result == Outcome::Failed => ((*one).clone(), last.ports.clone(), None),
+        ([one], _) => ((*one).clone(), Vec::new(), None),
+        ([], Some(last)) => (last.old.clone(), last.ports.clone(), None),
+        (several, _) => {
+            let nothing = Machine {
+                id: String::new(),
+                name: request.machine.clone(),
+                labels: BTreeMap::new(),
+                tags: Vec::new(),
+                worker: None,
+                phase: Phase::Stopped,
+                nets: Vec::new(),
+                memory: 0,
+                called_off: None,
+            };
+            let reason = if several.is_empty() {
+                format!("no protected machine is called {}. `resurgo status` lists them", request.machine)
+            } else {
+                format!("{} protected machines are called {}", several.len(), request.machine)
+            };
+            (nothing, Vec::new(), Some(reason))
+        }
+    };
+    let mut recovery = new_recovery(context, &old, now, last);
+    recovery.machine = request.machine.clone();
+    recovery.steps = vec![StepAt { step: Step::Fencing, at: now }];
+    recovery.request = Some(request.id.clone());
+    recovery.only_point = request.point.clone();
+    recovery.ports = ports;
+    if reason.is_some() {
+        recovery.result = Outcome::Failed;
+        recovery.may_retry = true;
+        recovery.reason = reason;
+    }
+    recovery
+}

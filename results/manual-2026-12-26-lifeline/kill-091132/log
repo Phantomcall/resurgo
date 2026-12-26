@@ -1,0 +1,21 @@
+[09:11:53.663] POWER CUT on worker-0, Lifeline is to be killed at rerouting
+[09:12:11.412] Lifeline killed 0.25 s into it, at rerouting
+[09:12:14.414] ok    killed at rerouting: rec_0001 is done ['suspected', 'fencing', 'choosing', 'retiring', 'restoring', 'rerouting', 'done']
+[09:12:14.414] shop: answers again 18.7 s after the cut. Counter 122 before, 103 after
+[09:12:14.414] ok    shop: same boot id and the counter goes on boot e7e729ff and e7e729ff
+[09:12:14.414] ok    shop: the second disk is from the same moment as the memory memory 103, disk 98
+[09:12:14.424] ok    shop: one copy, running on worker-1 [('mch_fb43a438d4ade5c94e66', 'running', 'worker-1')]
+[09:12:15.312] ok    shop: its internal name leads to the new copy {'counter': 132, 'boot': 'e7e729ff', 'disk': 131}
+[09:12:47.345] ok    shop: still one copy after worker-0 is back [('mch_fb43a438d4ade5c94e66', 'running', 'worker-1')]
+[09:12:47.855] ok    shop: still counting ({'counter': 442, 'boot': 'e7e729ff', 'disk': 441}, {'counter': 447, 'boot': 'e7e729ff', 'disk': 447})
+[09:12:49.658] POWER CUT on worker-1, Lifeline is to be killed at restoring
+[09:13:00.080] Lifeline killed 0.08 s into it, at restoring
+[09:13:03.082] ok    killed at restoring: rec_0002 is done ['suspected', 'fencing', 'choosing', 'retiring', 'restoring', 'rerouting', 'done']
+[09:13:03.082] shop: answers again 11.9 s after the cut. Counter 462 before, 457 after
+[09:13:03.082] ok    shop: same boot id and the counter goes on boot e7e729ff and e7e729ff
+[09:13:03.082] ok    shop: the second disk is from the same moment as the memory memory 457, disk 455
+[09:13:03.091] ok    shop: one copy, running on worker-0 [('mch_1a41aec4870a1108e6a7', 'running', 'worker-0')]
+[09:13:03.897] ok    shop: its internal name leads to the new copy {'counter': 480, 'boot': 'e7e729ff', 'disk': 479}
+[09:13:35.450] ok    shop: still one copy after worker-1 is back [('mch_1a41aec4870a1108e6a7', 'running', 'worker-0')]
+[09:13:35.960] ok    shop: still counting ({'counter': 786, 'boot': 'e7e729ff', 'disk': 784}, {'counter': 791, 'boot': 'e7e729ff', 'disk': 790})
+[09:13:35.979] kill: 14 of 14 checks passed

@@ -1,0 +1,3 @@
+[08:51:00.027] ok    no snapshots without the label 
+[08:51:20.119] FAIL  the test ran to its end SystemExit('FAILED: waited 20 s for a snapshot, last: []')
+[08:51:20.130] label: 1 of 2 checks passed
