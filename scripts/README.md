@@ -30,4 +30,5 @@ The scripts expect to be in `~/scripts` on the host. They keep everything else i
 - `3-gate1.sh` is a test script, not Lifeline. It protects one machine, and it doesn't handle a failure in the middle of a recovery.
 - `dead_after` is 15 seconds on purpose. Workers report every 10 seconds, so a lower value marks healthy workers as dead.
 - Starting the cluster again after the host was stopped has not been tested. Try `1-servers.sh`, then `2-virtax.sh`.
+- `power` looks for the cluster in `~/cluster`. Another user, or `sudo`, has another home folder, so set `CLUSTER_DIR` for them. Without it, `power` answers `unknown`, and Lifeline then restores nothing.
 - `~/cluster/virtax/.virtax-state` holds the cluster's keys. Never commit it.
