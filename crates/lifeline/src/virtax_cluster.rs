@@ -24,7 +24,8 @@ fn failure(error: Error) -> Failure {
     match error {
         Error::Missing(_) => Failure::Gone,
         Error::Unavailable(Unavailable::NotInApi | Unavailable::NotBuilt { .. }) => Failure::Refused(why),
-        Error::Unavailable(_) | Error::Transport(_) => Failure::Later(why),
+        Error::Unavailable(Unavailable::NoLeader) | Error::Transport(_) => Failure::Unreachable(why),
+        Error::Unavailable(_) => Failure::Later(why),
         Error::Conflict(
             Conflict::WrongPhase { .. }
             | Conflict::NotReady { .. }
@@ -123,8 +124,8 @@ impl Cluster for Virtax {
     }
 
     async fn capture(&self, machine: &Machine) -> Answer<String> {
-        let name = format!("resurgo-{}", machine.name);
-        let taken = self.0.machine(machine.id.as_str()).capture().name(name).label(MACHINE, &machine.name).await;
+        // The label says which machine it is. In the name, a long one could go over virtax's limit.
+        let taken = self.0.machine(machine.id.as_str()).capture().name("resurgo").label(MACHINE, &machine.name).await;
         taken.map(|point| point.id.to_string()).map_err(failure)
     }
 

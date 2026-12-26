@@ -11,28 +11,30 @@ use crate::cluster::Worker;
 /// Workers report every 10 seconds. After Lifeline or the control server was away, one that looks dead may only not
 /// have reported to it yet, so wait for longer than that.
 const SETTLE: Duration = Duration::from_secs(15);
-/// Not having seen the workers for this long counts as having been away.
-const AWAY: Duration = Duration::from_secs(2);
+/// Not having seen the workers for this long counts as having been away. A worker's last report is at most 10 seconds
+/// old when we lose sight, so for less than 5 seconds none can look dead (`dead_after` is 15) only because of us.
+pub const AWAY: Duration = Duration::from_secs(4);
 
 pub struct Detector {
     confirm_after: Duration,
     dead: BTreeMap<String, (Instant, Timestamp)>,
     settled_at: Instant,
-    last_look: Instant,
+    last_look: Option<Instant>,
     blind: bool,
 }
 
 impl Detector {
-    pub fn new(now: Instant, confirm_after: Duration) -> Self {
-        Self { confirm_after, dead: BTreeMap::new(), settled_at: now + SETTLE, last_look: now, blind: false }
+    /// `started` is when Lifeline started.
+    pub fn new(started: Instant, confirm_after: Duration) -> Self {
+        Self { confirm_after, dead: BTreeMap::new(), settled_at: started + SETTLE, last_look: None, blind: false }
     }
 
     /// Takes what virtax says now, and answers the workers that are surely dead, with when each was first suspected.
     pub fn look(&mut self, now: Instant, workers: &[Worker]) -> Vec<(String, Timestamp)> {
-        if now - self.last_look > AWAY {
+        if self.last_look.is_some_and(|last| now - last > AWAY) {
             self.start_over(now);
         }
-        self.last_look = now;
+        self.last_look = Some(now);
 
         let blind = !workers.iter().any(|worker| worker.alive);
         if blind {
@@ -98,6 +100,25 @@ mod tests {
         assert_eq!(first_sure(&mut detector, start, 20.5, 22.0, [false, true]), None);
         assert_eq!(first_sure(&mut detector, start, 22.5, 25.0, [true, true]), None);
         assert_eq!(first_sure(&mut detector, start, 25.5, 40.0, [false, true]), Some(27.5));
+    }
+
+    #[test]
+    fn slow_answers_do_not_hide_a_dead_worker() {
+        let (mut detector, start) = detector();
+        let workers = |alive| {
+            [("w0", alive), ("w1", true)].map(|(name, alive)| Worker {
+                name: name.into(),
+                alive,
+                open: true,
+                room: None,
+            })
+        };
+        let look_every = Duration::from_millis(3500);
+        for n in 0..6 {
+            assert!(detector.look(start + look_every * n, &workers(true)).is_empty());
+        }
+        assert!(detector.look(start + look_every * 6, &workers(false)).is_empty());
+        assert_eq!(detector.look(start + look_every * 7, &workers(false)).len(), 1);
     }
 
     #[test]

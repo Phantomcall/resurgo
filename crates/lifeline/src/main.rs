@@ -16,6 +16,7 @@ mod virtax_cluster;
 
 use std::collections::BTreeMap;
 use std::fs::{File, TryLockError};
+use std::io::IsTerminal;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};
@@ -59,7 +60,8 @@ enum Command {
 async fn main() -> Result<()> {
     let arguments = Arguments::parse();
     let filter = tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into());
-    tracing_subscriber::fmt().with_env_filter(filter).with_writer(std::io::stderr).init();
+    let colour = std::io::stderr().is_terminal();
+    tracing_subscriber::fmt().with_env_filter(filter).with_writer(std::io::stderr).with_ansi(colour).init();
     let config = Config::read(&arguments.config)?;
     match arguments.command {
         Command::Run => run(config).await,
@@ -90,6 +92,7 @@ async fn context(config: Config) -> Result<Arc<Context<Virtax, power::Commands>>
         power: power::Commands(config.power.clone()),
         journal: Journal::open(&config.state_dir)?,
         config,
+        started: tokio::time::Instant::now(),
         fencing: Default::default(),
     }))
 }
@@ -136,7 +139,8 @@ async fn restore(config: Config, machine: String, point: Option<String>) -> Resu
             println!("{} runs on {} from {}", ended.machine, or(&ended.to), or(&ended.point));
             Ok(())
         }
-        _ => bail!("not restored: {}", ended.reason.unwrap_or_default()),
+        _ if ended.may_retry => bail!("not restored: {}", ended.reason.unwrap_or_default()),
+        _ => bail!("not restored: {}\nNext: {}", ended.reason.clone().unwrap_or_default(), ended.advice()),
     }
 }
 
@@ -149,9 +153,19 @@ async fn hand_over(config: &Config, request: &Request) -> Result<Recovery> {
     std::fs::rename(&part, part.with_extension("json"))?;
     let journal = Journal::open(&config.state_dir)?;
     let mut shown = 0;
+    let asked = std::time::Instant::now();
+    println!("Lifeline is running, so it does the restore");
     loop {
         tokio::time::sleep(Duration::from_millis(200)).await;
         let Some(one) = journal.load()?.into_iter().find(|one| one.request.as_ref() == Some(&request.id)) else {
+            // The margin is for a Lifeline that took the request at the last moment.
+            if asked.elapsed() > Request::VALID + Duration::from_secs(5) {
+                bail!(
+                    "not restored: Lifeline did not take the request, and now it will not. It may be busy with another \
+                     recovery of {}, or not reach virtax. Its log says which",
+                    request.machine
+                );
+            }
             continue;
         };
         for step in one.steps.iter().skip(shown) {
@@ -202,8 +216,8 @@ async fn status(config: &Config) -> Result<()> {
         });
         let worker = machine.and_then(|machine| machine.worker.as_deref()).unwrap_or("-");
         println!("{name:<20} {worker:<12} {state:<12} {snapshot}");
-        if let Some(reason) = last.filter(|one| one.blocks()).and_then(|one| one.reason.as_ref()) {
-            println!("  {reason}\n  Next: fix the cause, then run `resurgo restore {name}`");
+        if let Some(one) = last.filter(|one| one.blocks()) {
+            println!("  {}\n  Next: {}", one.reason.as_deref().unwrap_or_default(), one.advice());
         }
     }
     Ok(())

@@ -11,6 +11,8 @@ use crate::recover::{Context, usable};
 
 /// A point that takes longer than this to become ready is given up.
 const READY: Duration = Duration::from_secs(60);
+/// Without a new snapshot for this long, someone has to know.
+const STALE: Duration = Duration::from_secs(30);
 
 /// Runs until it is aborted. One at a time: the next capture starts only once the last point is ready or given up.
 pub async fn protect<C: Cluster, P: Power>(context: Arc<Context<C, P>>, machine: Machine) {
@@ -18,11 +20,25 @@ pub async fn protect<C: Cluster, P: Power>(context: Arc<Context<C, P>>, machine:
     tracing::info!(machine = machine.name, id = machine.id, ?every, "protecting");
     wait_for_the_last(&context.cluster, &machine).await;
     let mut due = Instant::now();
+    let mut last_good = Instant::now();
+    let mut alerted = false;
     loop {
         let worked = match capture(&context.cluster, &machine).await {
-            Ok(()) => true,
+            Ok(()) => {
+                if alerted {
+                    tracing::info!(machine = machine.name, "snapshots work again");
+                }
+                last_good = Instant::now();
+                alerted = false;
+                true
+            }
             Err(failure) => {
                 tracing::warn!(machine = machine.name, "no snapshot: {failure}");
+                if !alerted && last_good.elapsed() > STALE {
+                    let seconds = last_good.elapsed().as_secs();
+                    tracing::error!(machine = machine.name, seconds, "ALERT: no new snapshot for too long: {failure}");
+                    alerted = true;
+                }
                 false
             }
         };

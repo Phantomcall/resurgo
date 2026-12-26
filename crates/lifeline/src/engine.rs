@@ -12,14 +12,16 @@ use tokio::task::{JoinHandle, JoinSet};
 use tokio::time::Instant;
 
 use crate::cluster::*;
-use crate::detect::Detector;
+use crate::detect::{AWAY, Detector};
 use crate::journal::{Outcome, Recovery, Step, StepAt};
 use crate::power::Power;
 use crate::recover::{self, Context};
 use crate::snapshots;
 
 const LOOK_EVERY: Duration = Duration::from_millis(500);
-const LOOK_LIMIT: Duration = Duration::from_secs(5);
+const LOOK_LIMIT: Duration = Duration::from_secs(3);
+// Otherwise slow answers would look like an absence, and no worker would ever be found dead.
+const _: () = assert!(LOOK_EVERY.as_millis() + LOOK_LIMIT.as_millis() < AWAY.as_millis());
 
 /// `resurgo restore`, as it is handed to a running Lifeline.
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -30,6 +32,9 @@ pub struct Request {
 }
 
 impl Request {
+    /// An older request is not carried out: whoever asked has been told that it failed.
+    pub const VALID: Duration = Duration::from_secs(20);
+
     pub fn dir(state_dir: &Path) -> PathBuf {
         state_dir.join("requests")
     }
@@ -57,7 +62,7 @@ impl<C: Cluster, P: Power> Engine<C, P> {
     /// Reads the saved recoveries and carries on with the unfinished ones.
     pub fn start(context: Arc<Context<C, P>>) -> Result<Self> {
         let mut engine = Self {
-            detector: Detector::new(Instant::now(), context.config.confirm_after),
+            detector: Detector::new(context.started, context.config.confirm_after),
             latest: BTreeMap::new(),
             running: JoinSet::new(),
             snapshots: BTreeMap::new(),
@@ -77,10 +82,23 @@ impl<C: Cluster, P: Power> Engine<C, P> {
     pub async fn run(mut self) {
         let mut ticks = tokio::time::interval(LOOK_EVERY);
         ticks.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+        let mut unseen = 0;
         loop {
             ticks.tick().await;
-            if let Err(why) = self.look().await {
-                tracing::warn!("cannot see the cluster: {why}");
+            match self.look().await {
+                Ok(()) => {
+                    if unseen > 1 {
+                        tracing::info!("the cluster is in sight again");
+                    }
+                    unseen = 0;
+                }
+                Err(why) => {
+                    unseen += 1;
+                    // A single lost answer is nothing to wake someone for.
+                    if unseen == 2 {
+                        tracing::error!("ALERT: cannot see the cluster, so a dead worker goes unnoticed: {why}");
+                    }
+                }
             }
         }
     }
@@ -105,8 +123,9 @@ impl<C: Cluster, P: Power> Engine<C, P> {
         let protected = self.protected(&machines);
         for (worker, suspected) in dead {
             for machine in protected.iter().filter(|machine| machine.worker.as_deref() == Some(&worker)) {
-                if self.latest.get(&machine.name).is_none_or(|last| !last.is_running() && !last.blocks()) {
-                    self.begin(new_recovery(&self.context, machine, suspected)).await;
+                let last = self.latest.get(&machine.name);
+                if last.is_none_or(|last| !last.is_running() && !last.blocks()) {
+                    self.begin(new_recovery(&self.context, machine, suspected, last)).await;
                 }
             }
         }
@@ -135,15 +154,18 @@ impl<C: Cluster, P: Power> Engine<C, P> {
         protected
     }
 
-    /// Nothing was touched if the power could not be cut. So once that worker is back, all is as it was.
+    /// After a recovery that failed, new snapshots would push out the points that a person may still want. They may go
+    /// on when there was nothing to restore from yet and the machine runs again, or when a person took the label off.
     fn forgive(&mut self, workers: &[Worker], machines: &[Machine]) {
-        for last in self.latest.values_mut().filter(|last| last.blocks() && last.step() == Step::Fencing) {
-            let back = machines.iter().any(|machine| {
+        for last in self.latest.values_mut().filter(|last| last.blocks()) {
+            let runs_again = machines.iter().any(|machine| {
                 let alive = workers.iter().any(|one| one.alive && Some(&one.name) == machine.worker.as_ref());
                 machine.id == last.old.id && machine.phase == Phase::Running && alive
             });
-            if back {
-                tracing::info!(machine = last.machine, "its worker is back: protecting it again");
+            let mut named = machines.iter().filter(|machine| machine.name == last.machine).peekable();
+            let let_go = named.peek().is_some() && named.all(|machine| !machine.is_protected());
+            if (last.point.is_none() && runs_again) || let_go {
+                tracing::info!(machine = last.machine, "the recovery that failed no longer stands in the way");
                 last.may_retry = true;
                 if let Err(error) = self.context.journal.save(last) {
                     tracing::error!("ALERT: {error:#}");
@@ -173,9 +195,13 @@ impl<C: Cluster, P: Power> Engine<C, P> {
             if path.extension().is_none_or(|extension| extension != "json") {
                 continue;
             }
+            let made = std::fs::metadata(&path).and_then(|about| about.modified());
             let read = std::fs::read(&path).map_err(anyhow::Error::from);
             match read.and_then(|text| Ok(serde_json::from_slice::<Request>(&text)?)) {
                 Err(error) => tracing::error!("ignoring the request {}: {error}", path.display()),
+                Ok(request) if made.is_ok_and(|at| at.elapsed().is_ok_and(|age| age > Request::VALID)) => {
+                    tracing::warn!(machine = request.machine, "ignoring a restore that was asked for too long ago");
+                }
                 Ok(request) => {
                     let last = self.latest.get(&request.machine);
                     if last.is_some_and(Recovery::is_running) {
@@ -221,7 +247,21 @@ impl<C: Cluster, P: Power> Engine<C, P> {
     }
 }
 
-fn new_recovery<C, P>(context: &Context<C, P>, machine: &Machine, suspected: Timestamp) -> Recovery {
+pub fn new_recovery<C, P>(
+    context: &Context<C, P>,
+    machine: &Machine,
+    suspected: Timestamp,
+    last: Option<&Recovery>,
+) -> Recovery {
+    let mut old = machine.clone();
+    let mut ports = Vec::new();
+    // If the last recovery made this copy and then failed, names and ports may not have moved to it yet.
+    let unfinished =
+        |last: &&Recovery| last.result == Outcome::Failed && last.new_machine.as_ref() == Some(&machine.id);
+    if let Some(last) = last.filter(unfinished) {
+        old.nets.clone_from(&last.old.nets);
+        ports.clone_from(&last.ports);
+    }
     Recovery {
         id: context.journal.new_id(),
         machine: machine.name.clone(),
@@ -233,8 +273,8 @@ fn new_recovery<C, P>(context: &Context<C, P>, machine: &Machine, suspected: Tim
         steps: vec![StepAt { step: Step::Suspected, at: suspected }],
         request: None,
         only_point: None,
-        old: machine.clone(),
-        ports: Vec::new(),
+        old,
+        ports,
         tried: Vec::new(),
         new_machine: None,
         may_retry: false,
@@ -251,11 +291,9 @@ pub fn requested<C, P>(
     let now = Timestamp::now();
     let named: Vec<_> = machines.iter().filter(|one| one.is_protected() && one.name == request.machine).collect();
     let (old, ports, reason) = match (named.as_slice(), last) {
-        ([one], last) => {
-            // A port may still lead to the copy before this one.
-            let ports = last.filter(|last| last.result == Outcome::Failed).map(|last| last.ports.clone());
-            ((*one).clone(), ports.unwrap_or_default(), None)
-        }
+        // A port may still lead to the copy before this one.
+        ([one], Some(last)) if last.result == Outcome::Failed => ((*one).clone(), last.ports.clone(), None),
+        ([one], _) => ((*one).clone(), Vec::new(), None),
         ([], Some(last)) => (last.old.clone(), last.ports.clone(), None),
         (several, _) => {
             let nothing = Machine {
@@ -277,7 +315,7 @@ pub fn requested<C, P>(
             (nothing, Vec::new(), Some(reason))
         }
     };
-    let mut recovery = new_recovery(context, &old, now);
+    let mut recovery = new_recovery(context, &old, now, last);
     recovery.machine = request.machine.clone();
     recovery.steps = vec![StepAt { step: Step::Fencing, at: now }];
     recovery.request = Some(request.id.clone());

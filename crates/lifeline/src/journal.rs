@@ -95,6 +95,21 @@ impl Recovery {
     pub fn blocks(&self) -> bool {
         self.result == Outcome::Failed && !self.may_retry
     }
+
+    /// What that person should do.
+    pub fn advice(&self) -> String {
+        let name = &self.machine;
+        let from = self.from.as_deref().unwrap_or("its worker");
+        if self.may_retry {
+            "nothing to do: Lifeline carries on by itself".to_owned()
+        } else if self.step() == Step::Fencing {
+            format!("fix the power control of {from}, then run `resurgo restore {name}`")
+        } else if self.point.is_none() {
+            format!("start {from} again. {name} then starts without its memory, and is protected again")
+        } else {
+            format!("fix the cause, then run `resurgo restore {name}`")
+        }
+    }
 }
 
 pub struct Journal {

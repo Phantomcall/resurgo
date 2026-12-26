@@ -5,6 +5,7 @@ use std::future::Future;
 use std::time::{Duration, SystemTime};
 
 use serde::{Deserialize, Serialize};
+use tokio::time::Instant;
 
 /// A machine with this label set to `true` is protected.
 pub const PROTECT: &str = "resurgo/protect";
@@ -107,6 +108,8 @@ pub enum Failure {
     Gone,
     /// It may work later. Whether the change was made is not always known.
     Later(String),
+    /// The control server gave no answer. Whether the change was made is not known.
+    Unreachable(String),
     /// Asking again will not help.
     Refused(String),
 }
@@ -115,7 +118,7 @@ impl std::fmt::Display for Failure {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Gone => f.write_str("it is not there"),
-            Self::Later(why) | Self::Refused(why) => f.write_str(why),
+            Self::Later(why) | Self::Unreachable(why) | Self::Refused(why) => f.write_str(why),
         }
     }
 }
@@ -152,24 +155,45 @@ pub trait Cluster: Send + Sync + 'static {
     fn listens(&self, machine: &str, port: u16) -> impl Future<Output = Answer<Option<bool>>> + Send;
 }
 
-/// Asks again until it works, is refused, or the time is up. Every attempt has a limit of its own.
+/// No limit: what is asked has to be known before anything else can be done.
+pub const FOREVER: Duration = Duration::from_secs(365 * 24 * 60 * 60);
+
+/// Asks again until it works, is refused, or the time is up. Time in which virtax cannot be reached does not count,
+/// because it says nothing about what was asked. Raises an alert once when it takes long.
 pub async fn insist<T, F>(what: &str, limit: Duration, mut ask: impl FnMut() -> F) -> Answer<T>
 where
     F: Future<Output = Answer<T>>,
 {
     const ATTEMPT: Duration = Duration::from_secs(12);
-    let end = tokio::time::Instant::now() + limit;
+    const PAUSE: Duration = Duration::from_millis(100);
+    const LONG: Duration = Duration::from_secs(30);
+    let started = Instant::now();
+    let mut end = started + limit;
+    let mut alerted = false;
+    let mut pause = PAUSE;
     loop {
-        let left = end.saturating_duration_since(tokio::time::Instant::now());
-        let why = match tokio::time::timeout(ATTEMPT.min(left), ask()).await {
-            Ok(Err(Failure::Later(why))) => why,
+        let asked = Instant::now();
+        let left = end.saturating_duration_since(asked);
+        let (why, counts) = match tokio::time::timeout(ATTEMPT.min(left), ask()).await {
+            Ok(Err(Failure::Later(why))) => (why, true),
+            Ok(Err(Failure::Unreachable(why))) => (why, false),
             Ok(answer) => return answer,
-            Err(_) => "no answer in time".to_owned(),
+            Err(_) => ("no answer in time".to_owned(), true),
         };
-        if tokio::time::Instant::now() + Duration::from_millis(250) >= end {
+        tokio::time::sleep(pause).await;
+        if counts {
+            pause = PAUSE;
+        } else {
+            end += asked.elapsed();
+            // A control server that is coming back has enough to do.
+            pause = (pause * 2).min(Duration::from_secs(1));
+        }
+        if Instant::now() >= end {
             return Err(Failure::Later(format!("cannot {what}: {why}")));
         }
-        tracing::debug!(what, why, "asking again");
-        tokio::time::sleep(Duration::from_millis(250)).await;
+        if !alerted && started.elapsed() > LONG {
+            tracing::error!("ALERT: still trying to {what}: {why}");
+            alerted = true;
+        }
     }
 }

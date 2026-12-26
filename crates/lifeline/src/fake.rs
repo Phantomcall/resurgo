@@ -6,6 +6,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime};
 
 use tokio::sync::Notify;
+use tokio::time::Instant;
 
 use crate::cluster::*;
 use crate::power::{Power, PowerState};
@@ -30,6 +31,13 @@ pub struct State {
     pub traps: BTreeSet<String>,
     pub power_is_broken: bool,
     pub nothing_listens: bool,
+    pub names_cannot_move: bool,
+    /// A worker that is cut off as soon as Lifeline asks whether the service on it answers.
+    pub cut_off_when_asked: Option<String>,
+    /// Until when the control server gives no answers.
+    silent_until: Option<Instant>,
+    /// When virtax will notice that a worker is off.
+    dies_at: BTreeMap<String, Instant>,
     /// How many captures were asked for.
     pub captures: usize,
     pub capture_takes: Duration,
@@ -90,25 +98,67 @@ impl State {
         self.workers.get_mut(worker).unwrap().alive = false;
     }
 
+    /// The network is back, and virtax sees again what runs there.
+    pub fn come_back(&mut self, worker: &str) {
+        self.workers.get_mut(worker).unwrap().alive = true;
+        for machine in self.machines.values_mut().filter(|machine| self.executing.contains_key(&machine.id)) {
+            machine.phase = Phase::Running;
+        }
+    }
+
+    /// The worker boots, and starts the machines it still has from the beginning.
+    pub fn power_on(&mut self, worker: &str) {
+        self.powered_off.remove(worker);
+        self.dies_at.remove(worker);
+        self.workers.get_mut(worker).unwrap().alive = true;
+        let has = |machine: &&Machine| machine.worker.as_deref() == Some(worker) && machine.phase == Phase::Running;
+        self.executing.extend(self.machines.values().filter(has).map(|machine| (machine.id.clone(), worker.into())));
+    }
+
+    fn power_off(&mut self, worker: &str) {
+        self.powered_off.insert(worker.into());
+        self.executing.retain(|_, on| on != worker);
+        if self.workers[worker].alive {
+            self.dies_at.insert(worker.into(), Instant::now() + Duration::from_secs(15));
+        }
+    }
+
+    fn reaches(&self, machine: &str) -> bool {
+        self.executing.get(machine).is_some_and(|worker| self.workers[worker].alive)
+    }
+
     pub fn named(&self, name: &str) -> Vec<&Machine> {
         self.machines.values().filter(|machine| machine.name == name).collect()
     }
 
+    /// Whatever the records say, no two copies of a machine may run, and none without a record.
     fn check_one_copy(&mut self) {
-        let mut seen = BTreeMap::new();
+        let mut names = BTreeSet::new();
         for id in self.executing.keys() {
-            // The name is lost with the record, so ids keep it.
-            let name = self.machines.get(id).map_or("?".to_owned(), |machine| machine.name.clone());
-            if name == "?" || seen.insert(name.clone(), id.clone()).is_some() {
-                self.breaches.push(format!("{id} ({name}) runs beside another copy or without a record"));
-            }
+            let breach = match self.machines.get(id) {
+                None => format!("{id} runs without a record"),
+                Some(machine) if !names.insert(&machine.name) => format!("{id} is a second {}", machine.name),
+                Some(_) => continue,
+            };
+            self.breaches.push(breach);
         }
     }
 }
 
-/// Where Lifeline is killed: at which call, and whether that call still took effect.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Trouble {
+    /// Lifeline is killed.
+    Kill,
+    /// The control server gives no answers for longer than any step may take.
+    Outage,
+    /// The first worker is powered on again.
+    Return,
+}
+
+/// What goes wrong, at which call, and whether that call still takes effect.
 #[derive(Clone, Copy, Debug)]
-pub struct Kill {
+pub struct Plan {
+    pub trouble: Trouble,
     pub at: usize,
     pub after_effect: bool,
 }
@@ -116,7 +166,7 @@ pub struct Kill {
 pub struct Shared {
     pub state: Mutex<State>,
     calls: AtomicUsize,
-    kill: Mutex<Option<Kill>>,
+    plan: Mutex<Option<Plan>>,
     pub killed: Notify,
 }
 
@@ -129,7 +179,7 @@ impl Fake {
         let shared = Shared {
             state: Mutex::new(state),
             calls: AtomicUsize::new(0),
-            kill: Mutex::new(None),
+            plan: Mutex::new(None),
             killed: Notify::new(),
         };
         Self(Arc::new(shared))
@@ -139,76 +189,113 @@ impl Fake {
         self.0.state.lock().unwrap()
     }
 
-    pub fn kill_at(&self, kill: Option<Kill>) {
+    /// Counts calls from here on.
+    pub fn plan(&self, plan: Option<Plan>) {
         self.0.calls.store(0, Ordering::SeqCst);
-        *self.0.kill.lock().unwrap() = kill;
+        *self.0.plan.lock().unwrap() = plan;
     }
 
-    async fn call<T>(&self, act: impl FnOnce(&mut State) -> T) -> T {
+    pub fn calls(&self) -> usize {
+        self.0.calls.load(Ordering::SeqCst)
+    }
+
+    /// One call to virtax.
+    async fn ask<T>(&self, act: impl FnOnce(&mut State) -> Answer<T>) -> Answer<T> {
+        let lost = || Err(Failure::Unreachable("no control server answers".into()));
+        self.call(true, act).await.unwrap_or_else(lost)
+    }
+
+    /// None when no answer comes back.
+    async fn call<T>(&self, to_virtax: bool, act: impl FnOnce(&mut State) -> T) -> Option<T> {
+        tokio::time::sleep(Duration::from_millis(5)).await;
         let count = self.0.calls.fetch_add(1, Ordering::SeqCst);
-        let kill = *self.0.kill.lock().unwrap();
-        match kill {
-            Some(kill) if count >= kill.at => {
-                if count == kill.at {
-                    if kill.after_effect {
-                        act(&mut self.state());
-                    }
-                    self.0.killed.notify_one();
-                }
+        let plan = *self.0.plan.lock().unwrap();
+        if plan.is_some_and(|plan| plan.trouble == Trouble::Kill && count > plan.at) {
+            std::future::pending::<()>().await;
+        }
+        let strikes =
+            |after| plan.filter(|plan| plan.at == count && plan.after_effect == after).map(|plan| plan.trouble);
+        if let Some(trouble) = strikes(false) {
+            self.strike(trouble).await;
+        }
+        let answer = self.act(to_virtax, act);
+        if let Some(trouble) = strikes(true) {
+            self.strike(trouble).await;
+            if to_virtax && trouble == Trouble::Outage {
+                return None;
+            }
+        }
+        answer
+    }
+
+    fn act<T>(&self, to_virtax: bool, act: impl FnOnce(&mut State) -> T) -> Option<T> {
+        let mut state = self.state();
+        let now = Instant::now();
+        if to_virtax && state.silent_until.is_some_and(|until| now < until) {
+            return None;
+        }
+        let noticed: Vec<_> = state.dies_at.extract_if(.., |_, at| *at <= now).collect();
+        noticed.iter().for_each(|(worker, _)| state.seem_dead(worker));
+        let answer = act(&mut state);
+        state.check_one_copy();
+        Some(answer)
+    }
+
+    async fn strike(&self, trouble: Trouble) {
+        match trouble {
+            Trouble::Kill => {
+                self.0.killed.notify_one();
                 std::future::pending().await
             }
-            _ => {
-                tokio::time::sleep(Duration::from_millis(5)).await;
-                act(&mut self.state())
-            }
+            Trouble::Outage => self.state().silent_until = Some(Instant::now() + Duration::from_secs(70)),
+            Trouble::Return => self.state().power_on("w0"),
         }
     }
 }
 
 impl Power for Fake {
     async fn off(&self, worker: &str) -> Result<(), String> {
-        self.call(|state| {
+        let off = self.call(false, |state| {
             if state.power_is_broken {
                 return Err("the power control does not answer".to_owned());
             }
-            state.powered_off.insert(worker.into());
-            state.executing.retain(|_, on| on != worker);
+            state.power_off(worker);
             Ok(())
-        })
-        .await
+        });
+        off.await.unwrap()
     }
 
     async fn status(&self, worker: &str) -> PowerState {
-        self.call(|state| match (state.power_is_broken, state.powered_off.contains(worker)) {
+        let status = self.call(false, |state| match (state.power_is_broken, state.powered_off.contains(worker)) {
             (true, _) => PowerState::Unknown,
             (_, true) => PowerState::Off,
             _ => PowerState::On,
-        })
-        .await
+        });
+        status.await.unwrap()
     }
 }
 
 impl Cluster for Fake {
     async fn workers(&self) -> Answer<Vec<Worker>> {
-        self.call(|state| Ok(state.workers.values().cloned().collect())).await
+        self.ask(|state| Ok(state.workers.values().cloned().collect())).await
     }
 
     async fn machines(&self) -> Answer<Vec<Machine>> {
-        self.call(|state| Ok(state.machines.values().cloned().collect())).await
+        self.ask(|state| Ok(state.machines.values().cloned().collect())).await
     }
 
     async fn machine(&self, id: &str) -> Answer<Machine> {
-        self.call(|state| state.machines.get(id).cloned().ok_or(Failure::Gone)).await
+        self.ask(|state| state.machines.get(id).cloned().ok_or(Failure::Gone)).await
     }
 
     async fn points(&self, machine: &str) -> Answer<Vec<Point>> {
-        self.call(|state| Ok(state.points.values().filter(|point| point.machine == machine).cloned().collect())).await
+        self.ask(|state| Ok(state.points.values().filter(|point| point.machine == machine).cloned().collect())).await
     }
 
     async fn capture(&self, machine: &Machine) -> Answer<String> {
-        self.call(|state| {
+        self.ask(|state| {
             state.captures += 1;
-            if !state.executing.contains_key(&machine.id) {
+            if !state.reaches(&machine.id) {
                 return Err(Failure::Later("the worker does not answer".into()));
             }
             Ok(state.add_point(&machine.id, PointState::Keeping))
@@ -219,8 +306,8 @@ impl Cluster for Fake {
     async fn point_ready(&self, point: &str) -> Answer<()> {
         let takes = self.state().capture_takes;
         tokio::time::sleep(takes).await;
-        self.call(|state| {
-            let reachable = state.points.get(point).is_some_and(|point| state.executing.contains_key(&point.of));
+        self.ask(|state| {
+            let reachable = state.points.get(point).is_some_and(|point| state.reaches(&point.of));
             let point = state.points.get_mut(point).ok_or(Failure::Gone)?;
             if !reachable {
                 return Err(Failure::Later("still being kept".into()));
@@ -232,7 +319,7 @@ impl Cluster for Fake {
     }
 
     async fn remove_point(&self, point: &str) -> Answer<()> {
-        self.call(|state| {
+        self.ask(|state| {
             state.points.remove(point);
             Ok(())
         })
@@ -240,7 +327,7 @@ impl Cluster for Fake {
     }
 
     async fn ports(&self, machine: &str) -> Answer<Vec<Port>> {
-        self.call(|state| {
+        self.ask(|state| {
             let to = state.routes.iter().filter(|(_, to)| *to == machine && state.machines.contains_key(*to));
             Ok(to.map(|(id, _)| Port { id: id.clone(), net: "eth0".into(), port: 8080, tcp: true }).collect())
         })
@@ -248,7 +335,7 @@ impl Cluster for Fake {
     }
 
     async fn copies(&self, recovery: &str) -> Answer<Vec<(String, String)>> {
-        self.call(|state| {
+        self.ask(|state| {
             let copies = state.copies.iter().filter(|(_, (made_for, _))| made_for == recovery);
             Ok(copies.map(|(id, (_, of))| (of.clone(), id.clone())).collect())
         })
@@ -256,7 +343,7 @@ impl Cluster for Fake {
     }
 
     async fn copy_disk(&self, disk: &str, recovery: &str) -> Answer<String> {
-        self.call(|state| {
+        self.ask(|state| {
             let id = state.id("dsk");
             state.copies.insert(id.clone(), (recovery.into(), disk.into()));
             Ok(id)
@@ -265,11 +352,11 @@ impl Cluster for Fake {
     }
 
     async fn disk_ready(&self, disk: &str) -> Answer<()> {
-        self.call(|state| if state.copies.contains_key(disk) { Ok(()) } else { Err(Failure::Gone) }).await
+        self.ask(|state| if state.copies.contains_key(disk) { Ok(()) } else { Err(Failure::Gone) }).await
     }
 
     async fn remove_disk(&self, disk: &str) -> Answer<()> {
-        self.call(|state| {
+        self.ask(|state| {
             state.copies.remove(disk);
             Ok(())
         })
@@ -277,7 +364,7 @@ impl Cluster for Fake {
     }
 
     async fn restore(&self, restore: Restore) -> Answer<String> {
-        self.call(|state| {
+        self.ask(|state| {
             let point = state.points.get(&restore.point).cloned().ok_or(Failure::Gone)?;
             assert_eq!(restore.disks.len(), point.disks.len(), "every disk is restored");
             for (block, copy) in &restore.disks {
@@ -287,33 +374,33 @@ impl Cluster for Fake {
             let id = state.id("mch");
             let broken = state.broken_points.contains(&restore.point);
             let trapped = state.traps.remove(&restore.worker);
+            let there = state.workers[&restore.worker].alive && !state.powered_off.contains(&restore.worker);
+            if there && !broken {
+                state.executing.insert(id.clone(), restore.worker.clone());
+            }
+            if trapped {
+                // It is cut off with the machine running: only power can stop that copy.
+                state.seem_dead(&restore.worker);
+            }
             let machine = Machine {
                 id: id.clone(),
                 name: restore.name,
                 labels: restore.labels,
                 tags: restore.tags,
-                worker: (!broken).then(|| restore.worker.clone()),
-                phase: if broken || trapped { Phase::Stopped } else { Phase::Running },
+                worker: (!broken).then_some(restore.worker),
+                phase: if there && !broken && !trapped { Phase::Running } else { Phase::Stopped },
                 nets: vec![Net { name: "eth0".into(), names: Vec::new() }],
                 memory: point.memory,
                 called_off: broken.then(|| "the point is broken".to_owned()),
             };
             state.machines.insert(id.clone(), machine);
-            if !broken {
-                state.executing.insert(id.clone(), restore.worker.clone());
-            }
-            state.check_one_copy();
-            if trapped {
-                // It is cut off with the machine running: only power can stop that copy.
-                state.seem_dead(&restore.worker);
-            }
             Ok(id)
         })
         .await
     }
 
     async fn force_stop(&self, machine: &str) -> Answer<()> {
-        self.call(|state| {
+        self.ask(|state| {
             let known = state.machines.get_mut(machine).ok_or(Failure::Gone)?;
             if known.phase == Phase::Stopped {
                 return Err(Failure::Later("wrong phase: stopped".into()));
@@ -330,19 +417,21 @@ impl Cluster for Fake {
     }
 
     async fn remove_machine(&self, machine: &str) -> Answer<()> {
-        self.call(|state| {
+        self.ask(|state| {
             if state.machines.get(machine).is_some_and(|machine| machine.phase != Phase::Stopped) {
                 return Err(Failure::Later("wrong phase: running".into()));
             }
             state.machines.remove(machine);
-            state.check_one_copy();
             Ok(())
         })
         .await
     }
 
     async fn set_names(&self, machine: &str, net: &Net) -> Answer<()> {
-        self.call(|state| {
+        self.ask(|state| {
+            if state.names_cannot_move {
+                return Err(Failure::Later("not now".into()));
+            }
             let machine = state.machines.get_mut(machine).ok_or(Failure::Gone)?;
             machine.nets.iter_mut().find(|one| one.name == net.name).unwrap().names = net.names.clone();
             Ok(())
@@ -351,14 +440,23 @@ impl Cluster for Fake {
     }
 
     async fn route(&self, port: &Port, machine: &str) -> Answer<()> {
-        self.call(|state| {
+        self.ask(|state| {
             state.routes.insert(port.id.clone(), machine.into());
             Ok(())
         })
         .await
     }
 
-    async fn listens(&self, _: &str, _: u16) -> Answer<Option<bool>> {
-        self.call(|state| Ok(Some(!state.nothing_listens))).await
+    async fn listens(&self, machine: &str, _: u16) -> Answer<Option<bool>> {
+        self.ask(|state| {
+            if let Some(worker) = state.cut_off_when_asked.take() {
+                state.seem_dead(&worker);
+            }
+            if !state.reaches(machine) {
+                return Err(Failure::Later("the machine's worker does not answer".into()));
+            }
+            Ok(Some(!state.nothing_listens))
+        })
+        .await
     }
 }
