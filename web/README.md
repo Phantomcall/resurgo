@@ -20,15 +20,17 @@ You need Node 24.
 
 ```bash
 npm install
-ssh -L 7600:127.0.0.1:7600 ctl-0   # in another terminal: the status API only listens on ctl-0
+ssh -L 7600:127.0.0.1:7600 SERVER  # in another terminal: SERVER is the computer that runs Resurgo
 npm run dev                        # http://localhost:7610
 ```
 
-Without a cluster, use the sample status API instead of the tunnel:
+The recorded power cut needs nothing else: open http://localhost:7610/#/recording. It is a real one, from [Lifeline's tests](../results/manual-2026-12-26-lifeline/README.md).
+
+For the live pages without a cluster, use the sample status API instead of the tunnel:
 
 ```bash
 npm run api            # a power cut every 40 seconds, with the times of a real one
-npm run api -- stuck   # also: two, calm, empty, many
+npm run api -- stuck   # also: two, hand, calm, empty, many
 ```
 
 `npm run build` writes `dist/`. Any web server can host it. The Evidence page and the recorded power cut work with no cluster at all. For the live pages, that server must also pass `/v1` on to the status API.

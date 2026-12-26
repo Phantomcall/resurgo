@@ -2,13 +2,37 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import type { Live } from "../src/live/connection.ts";
-import type { Recovery, StepTime } from "../src/live/contract.ts";
+import { type Recovery, type StepTime, recoveries } from "../src/live/contract.ts";
 import { parseEvidence, worstFirst } from "../src/live/evidence.ts";
-import { clusterNow, showing, snapshotAge, timings } from "../src/live/view.ts";
+import { byHand, clusterNow, showing, snapshotAge, timings } from "../src/live/view.ts";
 
 const step = (name: StepTime["step"], at: number): StepTime => ({ step: name, at });
 const recovery = (change: Partial<Recovery>): Recovery => ({
-  id: "rec_1", machine: "shop", from: "worker-0", to: "worker-1", point: "pnt_1", result: "done", steps: [], ...change,
+  id: "rec_1", machine: "shop", from: "worker-0", to: "worker-1", point: "pnt_1", result: "done", reason: null, steps: [], ...change,
+});
+
+/** Copied from results/manual-2026-12-26-lifeline: what Lifeline really saved, with the fields this page doesn't use. */
+const saved = JSON.parse(readFileSync(new URL("./recoveries.json", import.meta.url), "utf8")) as Record<string, unknown>;
+
+test("reads every kind of recovery that Lifeline saves", () => {
+  const all = recoveries(Object.values(saved), "recoveries");
+  assert.deepEqual(all.map((r) => [r.machine, r.from, r.to, r.result, byHand(r)]), [
+    ["shop-0", "worker-0", "worker-1", "done", false],
+    ["shop-1", "worker-0", "worker-1", "done", false],
+    ["shop", "worker-0", null, "failed", false],
+    ["shop", "worker-0", "worker-1", "done", true],
+    ["shop", "worker-0", null, "failed", true],
+    ["nobody", null, null, "failed", true],
+  ]);
+  assert.match(all[2]!.reason!, /^cannot confirm that worker-0 is off/);
+});
+
+test("a restore by hand has no dead server, so that step isn't listed", () => {
+  const [hand] = recoveries([saved.by_hand], "recoveries");
+  const { steps, total } = timings(hand!, 0);
+  assert.deepEqual(steps.map((s) => s.step), ["fencing", "choosing", "retiring", "restoring", "rerouting", "done"]);
+  assert.equal(steps[0]!.after, 0);
+  assert.equal(total.toFixed(1), "18.3");
 });
 
 test("a step lasts until the next one begins", () => {

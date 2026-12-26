@@ -1,9 +1,10 @@
 /**
  * A stand-in for Jason's status API, for building the control room before the real one exists.
  *
- *   npm run api            a power cut at its real speed, with the times of 26 December (run 044641), every 40 seconds
- *   npm run api -- two     the same cut, but the server had two protected machines
+ *   npm run api            a power cut at its real speed, with Lifeline's times of 26 December (run cut-085751), every 40 seconds
+ *   npm run api -- two     the same cut with both machines of that run
  *   npm run api -- stuck   the power-off can't be confirmed, so nothing is restored
+ *   npm run api -- hand    nothing breaks: someone runs `resurgo restore`
  *   npm run api -- calm    nothing goes wrong
  *   npm run api -- empty   nothing is protected yet
  *   npm run api -- many    four servers and ten machines
@@ -46,21 +47,21 @@ export function fakeApi() {
   };
 }
 
-/** Seconds after the power cut. Each time is when a step began, as Lifeline will save it. */
-const CUT: [step: string, at: number][] = [
-  ["suspected", 8.79], // virtax says the worker is dead
-  ["fencing", 10.79], // two seconds later it still is. This one time is not in the log: it is 8.79 plus the wait.
-  ["choosing", 10.854], // power confirmed off
-  ["retiring", 10.856],
-  ["restoring", 10.888],
-  ["rerouting", 11.065],
-  ["done", 11.17], // first good answer
+const NAMES = ["suspected", "fencing", "choosing", "retiring", "restoring", "rerouting", "done"];
+/** Seconds after the power cut at which each step began, as Lifeline saved them. One row per machine. */
+const CUT = [
+  [7.7, 10.2, 10.26, 10.3, 10.32, 11.27, 13.33],
+  [7.7, 10.2, 10.35, 10.36, 10.39, 11.47, 13.38],
 ];
+/** Seconds after `resurgo restore`, from run byhand-091917. No server died, so there is no first step. */
+const HAND = [[NaN, 0, 17.25, 17.25, 17.27, 17.59, 18.34]];
+/** Lifeline really tries for 30 seconds. This is shorter, to have it on the screen sooner. */
+const GIVES_UP = 14;
 const CALM = 6;
 const AGAIN = 40;
-const SCENES = ["cut", "two", "stuck", "calm", "empty", "many"] as const;
+const SCENES = ["cut", "two", "stuck", "hand", "calm", "empty", "many"] as const;
 type Scene = (typeof SCENES)[number];
-type Recovery = { id: string; machine: string; from: string; to: string | null; point: string | null; result: string; steps: { step: string; at: string }[] };
+type Recovery = { id: string; machine: string; from: string; to: string | null; point: string | null; result: string; reason: string | null; steps: { step: string; at: string }[] };
 
 async function replay(scene: Scene) {
   const api = fakeApi();
@@ -77,25 +78,26 @@ async function replay(scene: Scene) {
     const now = Date.now();
     const round = Math.floor((now - began) / 1000 / AGAIN);
     const cut = began + (round * AGAIN + CALM) * 1000;
-    const breaks = scene === "cut" || scene === "two" || scene === "stuck";
+    const breaks = scene === "cut" || scene === "two" || scene === "stuck" || scene === "hand";
     const victims = scene === "two" ? ["mail", "shop"] : ["shop"];
 
-    // With two machines, the second one starts its own steps after the first has moved.
     const running = !breaks ? [] : victims.map((name, n): Recovery & { reached?: string } => {
-      const steps = CUT.filter(([step]) => scene !== "stuck" || step === "suspected" || step === "fencing")
-        .map(([step, at]) => ({ step, ms: cut + (at + (n && at > 10.86 ? 0.4 : 0)) * 1000 })).filter((s) => now >= s.ms);
-      const gaveUp = scene === "stuck" && now >= cut + 12_000, has = (step: string) => steps.some((s) => s.step === step);
+      const steps = (scene === "hand" ? HAND : CUT)[n]!.map((at, i) => ({ step: NAMES[i]!, ms: cut + at * 1000 }))
+        .filter((s, i) => now >= s.ms && (scene !== "stuck" || i < 2));
+      const gaveUp = scene === "stuck" && now >= cut + GIVES_UP * 1000, has = (step: string) => steps.some((s) => s.step === step);
       return {
         id: `rec_${String(round * victims.length + n + 1).padStart(4, "0")}`, machine: name, from: "worker-0", to: has("choosing") ? "worker-1" : null,
         point: has("choosing") ? `pnt_${every(cut - 7000, now, cut)}` : null, result: has("done") ? "done" : gaveUp ? "failed" : "running",
+        reason: gaveUp ? "cannot confirm that worker-0 is off, so nothing was restored: `scripts/power off worker-0` failed (exit status: 1): " : null,
         steps: steps.map((s) => ({ step: s.step, at: iso(s.ms) })),
       };
     }).filter((r) => r.steps.length > 0);
 
-    const dead = running.length > 0, off = running.some((r) => r.to !== null);
+    const dead = scene !== "hand" && running.length > 0, off = running.some((r) => r.to !== null);
+    const back = scene === "hand" ? 20_000 : 14_000;
     const protectedOnes = victims.map((name) => {
       const r = running.find((r) => r.machine === name), done = r?.result === "done", moved = done || r?.steps.at(-1)?.step === "rerouting";
-      const at = !breaks ? every(began - 3000, now) : done && now > cut + 13_000 ? every(cut + 13_000, now) : every(cut - 7000, now, cut);
+      const at = !breaks ? every(began - 3000, now) : done && now > cut + back ? every(cut + back, now) : every(cut - 7000, now, cut);
       return machine(name, moved ? "worker-1" : "worker-0", at, { state: r?.result === "failed" ? "failed" : r?.result === "running" ? "recovering" : "protected" });
     });
     const worker = (name: string) => ({ name, health: "alive", power: "on" });
@@ -118,7 +120,7 @@ async function replay(scene: Scene) {
       if (told.has(r.id + last)) continue;
       told.add(r.id + last);
       const news = { at: iso(now), machine: r.machine, worker: r.from, recovery: r.id };
-      if (r.result === "failed") api.send({ ...news, kind: "alert", detail: `${r.from} could not be confirmed off, so ${r.machine} was not restored` });
+      if (r.result === "failed") api.send({ ...news, kind: "alert", detail: r.reason });
       else api.send({ ...news, kind: "recovery_step", detail: last });
       console.log(`${((now - cut) / 1000).toFixed(2).padStart(6)} s  ${r.machine}: ${last}`);
     }

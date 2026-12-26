@@ -1,5 +1,5 @@
 /**
- * The status API, exactly as section 8 of the PRD describes it.
+ * The status API, as section 8 of the PRD describes it, plus the `reason` that Lifeline saves with each recovery.
  * Every answer is checked here, so a change on the server shows up as one clear message
  * and not as a wrong number on the screen.
  */
@@ -26,10 +26,13 @@ export type StepTime = { step: Step; at: number };
 export type Recovery = {
   id: string;
   machine: string;
-  from: string;
+  /** Null when someone asked to restore a machine that Lifeline doesn't know. */
+  from: string | null;
   to: string | null;
   point: string | null;
   result: "running" | "done" | "failed";
+  /** Why it failed, in Lifeline's words. */
+  reason: string | null;
   steps: StepTime[];
 };
 export type Event = {
@@ -89,10 +92,11 @@ export const recoveries: Read<Recovery[]> = list(
   shape<Recovery>({
     id: text,
     machine: text,
-    from: text,
+    from: maybe(text),
     to: maybe(text),
     point: maybe(text),
     result: (v, w) => maybe(oneOf(["running", "done", "failed"]))(v, w) ?? "running",
+    reason: maybe(text),
     steps: list(shape<StepTime>({ step: oneOf(STEPS), at: time })),
   }),
 );

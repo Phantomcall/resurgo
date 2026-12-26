@@ -11,7 +11,7 @@ const machine = (name: string, change: Partial<Machine> = {}): Machine => ({
 const worker = (name: string, change: Partial<Worker> = {}): Worker => ({ name, health: "alive", power: "on", ...change });
 const dead: Partial<Worker> = { health: "dead", power: "unknown" };
 const recovery = (steps: [Step, number][], change: Partial<Recovery> = {}): Recovery => ({
-  id: "rec_1", machine: "shop", from: "worker-0", to: "worker-1", point: "p", result: "running", steps: steps.map(([step, ago]) => ({ step, at: NOW - ago })), ...change,
+  id: "rec_1", machine: "shop", from: "worker-0", to: "worker-1", point: "p", result: "running", reason: null, steps: steps.map(([step, ago]) => ({ step, at: NOW - ago })), ...change,
 });
 const live = (machines: Machine[], workers: Worker[], recoveries: Recovery[] = [], change: Partial<Live> = {}): Live => ({
   link: "live", status: { machines, workers }, recoveries, alerts: [], heardAt: NOW, clockAhead: 0, problem: null, ...change,
@@ -61,10 +61,29 @@ test("several machines are told as one story", () => {
 
 test("a failed power-off says why nothing was started, and what to do", () => {
   const s = say(live([machine("shop", { state: "failed" })], [worker("worker-0", dead), worker("worker-1")],
-    [recovery([["suspected", 9000], ["fencing", 7000]], { result: "failed", to: null })]));
+    [recovery([["suspected", 9000], ["fencing", 7000]], { result: "failed", to: null, point: null, reason: "cannot confirm that worker-0 is off, so nothing was restored: `x` failed (exit status: 1): " })]));
   assert.equal(s.head, "shop was not restored.");
   assert.match(s.detail, /could not be confirmed off/);
+  assert.equal(s.next, "Fix the power control of worker-0, then run this where Resurgo runs:");
   assert.equal(s.command, "resurgo restore shop");
+  assert.match(s.reason!, /failed \(exit status: 1\)\.$/);
+});
+
+test("without any snapshot there is nothing to restore, so no command is offered", () => {
+  const s = say(live([machine("shop", { state: "failed", last_ready_at: null })], [worker("worker-0", dead), worker("worker-1")],
+    [recovery([["suspected", 9000], ["fencing", 7000], ["choosing", 6900]], { result: "failed", to: null, point: null })]));
+  assert.match(s.next!, /^Start worker-0 again\. shop then starts without its memory/);
+  assert.equal(s.command, undefined);
+});
+
+test("a restore by hand never says that a server died", () => {
+  const during = say(live([machine("shop", { state: "recovering" })], two, [recovery([["fencing", 3000]], { to: null, point: null })]));
+  assert.equal(during.head, "Restoring shop by hand.");
+  assert.match(during.detail, /has to stop first/);
+  const after = say(live([machine("shop", { worker: "worker-1" })], two, [recovery([["fencing", 19_300], ["choosing", 2000], ["done", 1000]], { result: "done" })]));
+  assert.equal(after.head, "shop is back, with its memory.");
+  assert.match(after.detail, /^It was restored by hand on worker-1, in 18\.3 seconds\./);
+  assert.ok(![during, after].some((s) => /dead|gave up/.test(s.head + s.detail)));
 });
 
 test("every step where a recovery can stop has its own explanation", () => {

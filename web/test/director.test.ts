@@ -22,7 +22,7 @@ test("the recorded power cut: goes dark, crosses the pool, lights up with the sa
     last = director.update({ live: film.live(t), now: film.now(t), ages: true, down: false }, 1 / 60);
     const { frame } = last;
     const shop = frame.pool.find((b) => b[0] === frame.blocks[0]![0] && b[3]);
-    if (t < 7.9) assert.equal(frame.towers[0]!.power, 1);
+    if (t < 8.9) assert.equal(frame.towers[0]!.power, 1);
     if (frame.ghosts.length) {
       ghost++;
       if (before < 0) before = frame.ghosts[0]!.block[1];
@@ -33,10 +33,13 @@ test("the recorded power cut: goes dark, crosses the pool, lights up with the sa
   assert.ok(crossedDark, "it never crosses while its old server may be running");
   const { frame, labels } = last!;
   assert.deepEqual(lit(frame.blocks).filter((p) => p.startsWith("1:")).sort(), ["1:0", "1:1", "1:2"]);
+  assert.equal(film.unseen(1), null);
+  assert.equal(film.unseen(5), "worker-0", "the power is gone, and virtax still calls it running");
+  assert.equal(film.unseen(9.1), null);
   const shop = frame.blocks[SLOTS]!;
   assert.ok(shop[1] > before && shop[1] < before + 12, "its memory goes on from the snapshot");
-  assert.equal(labels.find((l) => l.name === "shop")!.text, "Protected");
-  assert.equal(labels.find((l) => l.name === "scratch")!.text, "Down, no snapshot");
+  assert.equal(labels.find((l) => l.name === "shop-0")!.text, "Protected");
+  assert.equal(labels.find((l) => l.name === "eye-0")!.text, "Down, no snapshot");
   assert.equal(frame.still, 0, "the rain falls again");
 });
 
@@ -53,7 +56,7 @@ test("protected machines sit at different heights, so each finds its place free 
 
 test("a server that isn't confirmed off keeps an ember, and its machine never crosses", () => {
   const steps = [{ step: "suspected" as const, at: 1000 }, { step: "fencing" as const, at: 3000 }];
-  const failed: Recovery = { id: "r", machine: "a", from: "w0", to: null, point: null, result: "failed", steps };
+  const failed: Recovery = { id: "r", machine: "a", from: "w0", to: null, point: null, result: "failed", reason: null, steps };
   const director = new Director();
   let last;
   for (let i = 0; i < 300; i++) {
@@ -89,21 +92,21 @@ test("less motion means the same picture, at once", () => {
   director.update({ live: film.live(0), now: film.now(0), ages: true, down: false }, 0.016, true);
   const { frame, labels } = director.update({ live: film.live(film.length), now: film.now(film.length), ages: true, down: false }, 0.016, true);
   assert.equal(frame.ghosts.length, 0);
-  assert.equal(labels.find((l) => l.name === "shop")!.tower, 1);
+  assert.equal(labels.find((l) => l.name === "shop-0")!.tower, 1);
 });
 
 test("a replay shows every step long enough to read, in order, with the real clock", () => {
-  const film = script([recorded]);
+  const film = script(recorded);
   const gaps = film.marks.slice(1).map((m, i) => m - film.marks[i]!);
   assert.ok(gaps.every((g) => g === 0 || g >= 1.09), gaps.join());
   assert.ok(gaps.every((g) => g <= 2.7));
-  recorded.steps.forEach((s, i) => assert.ok(Math.abs(film.now(film.marks[i]!) - s.at) < 1));
+  recorded[0]!.steps.forEach((s, i) => assert.ok(Math.abs(film.now(film.marks[i]!) - s.at) < 1));
   assert.equal(film.live(0).recoveries.length, 0);
-  assert.equal(film.live(film.length).recoveries[0]!.result, "done");
+  assert.deepEqual(film.live(film.length).recoveries.map((r) => r.result), ["done", "done"]);
 });
 
 test("a replay of a failure stops where it stopped", () => {
-  const failed: Recovery = { ...recorded, to: null, result: "failed", steps: recorded.steps.slice(0, 2) };
+  const failed: Recovery = { ...recorded[0]!, to: null, result: "failed", steps: recorded[0]!.steps.slice(0, 2) };
   const film = script([failed], { workers: ["worker-1"] });
   const end = film.live(film.length);
   assert.equal(end.status!.machines[0]!.state, "failed");
@@ -111,8 +114,23 @@ test("a replay of a failure stops where it stopped", () => {
 });
 
 test("machines that lost the same server are replayed together", () => {
-  const later = { ...recorded, id: "later", steps: recorded.steps.map((s) => ({ ...s, at: s.at + 3_600_000 })) };
-  const twin = { ...recorded, id: "twin", machine: "mail" };
-  assert.deepEqual(together([later, twin, recorded], "044641").map((r) => r.id), ["044641", "twin"]);
-  assert.deepEqual(together([recorded], "missing"), []);
+  const [first, second] = recorded as [Recovery, Recovery];
+  const later = { ...first, id: "later", steps: first.steps.map((s) => ({ ...s, at: s.at + 3_600_000 })) };
+  const asked = { ...first, id: "asked", steps: first.steps.slice(1) };
+  assert.deepEqual(together([later, second, asked, first], "rec_0001").map((r) => r.id), ["rec_0001", "rec_0002"]);
+  assert.deepEqual(together([later, second, asked, first], "asked").map((r) => r.id), ["asked"]);
+  assert.deepEqual(together(recorded, "missing"), []);
+});
+
+test("a replayed restore by hand keeps both servers running", () => {
+  const asked: Recovery = { ...recorded[0]!, steps: recorded[0]!.steps.slice(1) };
+  const film = script([asked]), director = new Director();
+  let last, crossed = false;
+  for (let t = 0; t < film.length; t += 1 / 30) {
+    last = director.update({ live: film.live(t), now: film.now(t), ages: false, down: false }, 1 / 30);
+    crossed ||= last.frame.ghosts.length > 0;
+    assert.ok(film.live(t).status!.workers.every((w) => w.health === "alive"));
+  }
+  assert.ok(crossed);
+  assert.equal(last!.labels.find((l) => l.name === "shop-0")!.tower, 1);
 });

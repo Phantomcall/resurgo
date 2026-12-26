@@ -2,17 +2,20 @@ import { useSyncExternalStore } from "react";
 import { Steps } from "../parts/Steps.tsx";
 import type { Playback } from "../playback.ts";
 import { to } from "../route.ts";
-import { tell } from "../words.ts";
+import { list, tell } from "../words.ts";
 import { Said } from "./Overview.tsx";
 
 export function Replay({ playback, recorded }: { playback: Playback; recorded: boolean }) {
   useSyncExternalStore(playback.subscribe, playback.snapshot);
   const { script, t } = playback, live = script.live(t), now = script.now(t);
-  const story = tell(live, now, now), ended = !playback.playing && t >= script.length;
+  const cut = script.unseen(t), names = list(live.status!.machines.filter((m) => m.state !== "unprotected").map((m) => m.name));
+  // What to do about a failure belongs on the live page: here it is history.
+  const { head, detail, reason } = cut ? { head: `${cut} has lost its power.`, detail: `virtax hasn’t noticed, so it still calls the server running. The newest snapshots of ${names} are already in the pool.`, reason: undefined } : tell(live, now, now);
+  const ended = !playback.playing && t >= script.length;
   return (
     <>
       <div className="says">
-        <Said story={{ head: story.head, detail: story.detail }} />
+        <Said story={{ head, detail, reason }} />
         {/* Kept in place from the start, so the page doesn't move when the first step arrives. */}
         <Steps recovery={live.recoveries.find((r) => r.id === script.recovery.id) ?? { ...script.recovery, steps: [], result: "running", to: null }} now={now} />
       </div>
@@ -25,7 +28,7 @@ export function Replay({ playback, recorded }: { playback: Playback; recorded: b
         </div>
         <p>
           {recorded
-            ? "A real power cut from 26 December, slowed down. Our test script did the recovery. The step times come from its log, except the power-off: that is the script’s fixed 2 s wait. Only shop was in the test: the other machines are here for company."
+            ? "A real power cut from 26 December, slowed down. Resurgo noticed it and moved both machines by itself. The step times are its own records. The two eye machines were only there to watch."
             : "Slowed down so you can follow it. The step times are real."}
           {" "}<a href={to("recoveries")}>All recoveries</a>
         </p>

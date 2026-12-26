@@ -1,7 +1,7 @@
 /** The words on the screen, worked out from the API's answers. No layout and no colour here. */
 import type { Live } from "./live/connection.ts";
 import type { Machine, Recovery, Step, Worker } from "./live/contract.ts";
-import { showing, snapshotAge, timings } from "./live/view.ts";
+import { byHand, showing, snapshotAge, timings } from "./live/view.ts";
 
 /** Snapshots come every 5 seconds and take under one to be ready. Later than this, something is wrong. */
 export const LATE = 8;
@@ -24,9 +24,9 @@ export function age(s: number) {
 
 const endOf = (r: Recovery) => Math.max(...r.steps.map((s) => s.at));
 
-export const stepWords = (r: Pick<Recovery, "machine" | "from" | "to">): Record<Step, string> => ({
+export const stepWords = (r: Pick<Recovery, "machine" | "from" | "to">, hand = false): Record<Step, string> => ({
   suspected: `virtax says ${r.from} is dead`,
-  fencing: "Cut its power and check it is off",
+  fencing: hand ? "Stop the old copy and make sure" : "Cut its power and check it is off",
   choosing: "Pick the newest snapshot",
   retiring: "Copy its disk, remove the old record",
   restoring: `Start ${r.machine} on ${r.to ?? "a healthy server"}`,
@@ -67,7 +67,11 @@ export type Story = {
   head: string;
   /** Text between backticks is a command. */
   detail: string;
+  /** What to do about it, when that isn't part of the detail. */
+  next?: string;
   command?: string;
+  /** Lifeline's own words about what went wrong. */
+  reason?: string;
   /** The recovery whose steps belong under the headline. */
   show: Recovery | null;
   /** Otherwise the latest one, for a link. */
@@ -77,16 +81,25 @@ export type Story = {
 
 const stoppedAt = (r: Recovery): Step | null => timings(r, 0).steps.find((s) => s.state === "stopped")?.step ?? null;
 
-function whyNot(r: Recovery | undefined, machine: string): string {
-  const step = r && stoppedAt(r);
-  switch (step) {
+/** Virtax's own message can be empty, and then Lifeline's sentence ends in a colon. */
+export const reasonWords = (reason: string) => reason.replace(/[\s:.]+$/, "") + ".";
+
+/** What went wrong, and the same way out that `resurgo status` gives. */
+function whyNot(r: Recovery | undefined, machine: string): Pick<Story, "detail" | "next" | "command" | "reason"> {
+  const command = `resurgo restore ${machine}`, reason = r?.reason ? reasonWords(r.reason) : undefined;
+  switch (r && stoppedAt(r)) {
     case "suspected":
-    case "fencing": return `${r!.from} could not be confirmed off, so the old copy may still be running, and two copies could damage its data. Switch ${r!.from} off yourself, then run this on ctl-0:`;
-    case "choosing": return "There was no ready snapshot, or no healthy server had room. Free some room, then run this on ctl-0:";
-    case "retiring": return "Its old record could not be removed, so it might have started twice. Check virtax, then run this on ctl-0:";
-    case "restoring": return "None of its snapshots would start on a healthy server. To try again, run this on ctl-0:";
-    case "rerouting": return `It started${r!.to ? ` on ${r!.to}` : ""}, but it didn’t answer there. Check ${machine} itself, or start it again with this on ctl-0:`;
-    default: return "Resurgo stopped before it was back. To try again, run this on ctl-0:";
+    case "fencing": return {
+      detail: `${r!.from} could not be confirmed off, so the old copy may still be running. Two copies could damage its data.`,
+      next: `Fix the power control of ${r!.from}, then run this where Resurgo runs:`, command, reason,
+    };
+    case "choosing": return r!.point === null
+      ? { detail: "It had no snapshot that Resurgo may use.", next: `Start ${r!.from ?? "its server"} again. ${machine} then starts without its memory, and is protected again.`, reason }
+      : { detail: "No healthy server could take it.", next: "Free some room or bring a server back, then run this where Resurgo runs:", command, reason };
+    case "retiring": return { detail: "Its old record could not be removed, so it might have started twice.", next: "Check virtax, then run this where Resurgo runs:", command, reason };
+    case "restoring": return { detail: "It didn’t start from the snapshots that Resurgo tried.", next: "Fix the cause, then run this where Resurgo runs:", command, reason };
+    case "rerouting": return { detail: `It started${r!.to ? ` on ${r!.to}` : ""}, but it didn’t answer there.`, next: `Check ${machine} itself, or start it again with this where Resurgo runs:`, command, reason };
+    default: return { detail: "Resurgo stopped before it was back.", next: "To try again, run this where Resurgo runs:", command, reason };
   }
 }
 
@@ -102,14 +115,14 @@ export function tell(live: Live, now: number, thisComputer = Date.now()): Story 
     if (live.link !== "lost") return { ...base, tone: "calm", head: "Connecting to Resurgo.", detail: "" };
     return {
       ...base, tone: "alarm", offer: "recording", head: "Can’t reach Resurgo.",
-      detail: "Its status API only listens inside ctl-0. Open a tunnel with this command, and the page connects by itself:",
-      command: "ssh -L 7600:127.0.0.1:7600 ctl-0",
+      detail: "Its status API only answers on the computer that runs it. Open a tunnel with this command, with that computer’s name for SERVER, and the page connects by itself:",
+      command: "ssh -L 7600:127.0.0.1:7600 SERVER",
     };
   }
   if (live.link === "lost") {
     return {
       ...base, tone: "alarm", head: "Lost contact with Resurgo.",
-      detail: `This is how things stood ${age((thisComputer - (live.heardAt ?? thisComputer)) / 1000)} ago. Resurgo may still be protecting your machines. To check, run this on ctl-0:`,
+      detail: `This is how things stood ${age((thisComputer - (live.heardAt ?? thisComputer)) / 1000)} ago. Resurgo may still be protecting your machines. To check, run this where Resurgo runs:`,
       command: "resurgo status",
     };
   }
@@ -118,11 +131,12 @@ export function tell(live: Live, now: number, thisComputer = Date.now()): Story 
   const worker = (name: string) => workers.find((w) => w.name === name);
   const dead = workers.filter((w) => w.health === "dead");
   const covered = machines.filter((m) => m.state !== "unprotected");
-  const running = showing(past).filter((r) => r.result === "running");
+  const moving = showing(past).filter((r) => r.result === "running");
+  const running = moving.filter((r) => !byHand(r));
 
   if (running.length) {
     const names = [...new Set(running.map((r) => r.machine))];
-    const from = [...new Set(running.map((r) => r.from))];
+    const from = [...new Set(running.flatMap((r) => r.from ?? []))];
     const who = list(from), are = from.length > 1 ? "are" : "is";
     const reached = (step: Step) => running.some((r) => r.steps.some((s) => s.step === step));
     const show = running[0]!;
@@ -145,13 +159,22 @@ export function tell(live: Live, now: number, thisComputer = Date.now()): Story 
     };
   }
 
+  if (moving.length) {
+    const show = moving[0]!, sure = show.steps.some((s) => s.step === "choosing");
+    return {
+      ...base, tone: "alarm", show, head: `Restoring ${list([...new Set(moving.map((r) => r.machine))])} by hand.`,
+      detail: sure ? `The old copy is off for certain, so the snapshot can start on ${show.to ?? "a healthy server"}.`
+        : "Someone asked for this with `resurgo restore`. The old copy has to stop first, because two copies running at once could damage its data. Making sure can take 17 seconds.",
+    };
+  }
+
   const failed = machines.filter((m) => m.state === "failed");
   if (failed.length) {
     const names = failed.map((m) => m.name);
     const why = past.filter((r) => r.result === "failed" && r.machine === names[0]).sort((a, b) => endOf(b) - endOf(a))[0];
     return {
       ...base, tone: "alarm", show: why ?? null, head: `${list(names)} ${names.length > 1 ? "were" : "was"} not restored.`,
-      detail: whyNot(why, names[0]!), command: `resurgo restore ${names[0]}`,
+      ...whyNot(why, names[0]!),
     };
   }
 
@@ -168,7 +191,8 @@ export function tell(live: Live, now: number, thisComputer = Date.now()): Story 
   }
 
   if (last?.result === "done" && now - endOf(last) < (dead.length ? JUST_BACK : RECENT)) {
-    const near = past.filter((r) => r.result === "done" && r.from === last.from && Math.abs(endOf(r) - endOf(last)) < JUST_BACK);
+    const hand = byHand(last);
+    const near = hand ? [last] : past.filter((r) => r.result === "done" && !byHand(r) && r.from === last.from && Math.abs(endOf(r) - endOf(last)) < JUST_BACK);
     const names = [...new Set(near.map((r) => r.machine))].sort();
     const total = Math.max(...near.map((r) => timings(r, now).total));
     const strict = machines.find((m) => m.name === last.machine)?.strict;
@@ -176,7 +200,8 @@ export function tell(live: Live, now: number, thisComputer = Date.now()): Story 
     return {
       ...base, tone: "back", show: last, offer: "replay",
       head: many ? `${list(names)} are back, with their memory.` : `${names[0]} is back, with its memory.`,
-      detail: `${many ? "They" : "It"} answered on ${list([...new Set(near.flatMap((r) => r.to ?? []))])} ${seconds(total)} after virtax gave up on ${last.from}. `
+      detail: (hand ? `It was restored by hand on ${last.to}, in ${seconds(total)}. `
+        : `${many ? "They" : "It"} answered on ${list([...new Set(near.flatMap((r) => r.to ?? []))])} ${seconds(total)} after virtax gave up on ${last.from}. `)
         + (strict && !many ? "Replies that no snapshot covered were dropped, so clients send those writes again." : `Anything ${many ? "they" : "it"} did after ${many ? "their" : "its"} last snapshot is gone.`),
     };
   }

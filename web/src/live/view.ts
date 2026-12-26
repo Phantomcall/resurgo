@@ -12,6 +12,9 @@ export function snapshotAge(machine: Machine, clusterTime: number): number | nul
   return machine.last_ready_at === null ? null : Math.max(0, clusterTime - machine.last_ready_at) / 1000;
 }
 
+/** Someone ran `resurgo restore`. No server had to die for it, so it starts at the second step. */
+export const byHand = (r: Pick<Recovery, "steps">) => r.steps.length > 0 && !r.steps.some((s) => s.step === "suspected");
+
 export type StepView = {
   step: Step;
   state: "finished" | "current" | "stopped" | "waiting";
@@ -30,7 +33,8 @@ export function timings(recovery: Recovery, clusterTime: number): RecoveryView {
   const last = Math.max(...times);
   const running = recovery.result === "running";
   const end = running ? Math.max(last, clusterTime) : last;
-  const steps = STEPS.map((step, n): StepView => {
+  const steps = STEPS.flatMap((step, n): StepView | [] => {
+    if (step === "suspected" && byHand(recovery)) return [];
     const began = at.get(step);
     if (began === undefined) return { step, state: "waiting", after: null, took: null };
     const after = (began - start) / 1000;

@@ -1,11 +1,11 @@
 import type { Recovery } from "../live/contract.ts";
-import { timings } from "../live/view.ts";
+import { byHand, timings } from "../live/view.ts";
 import { stepWords } from "../words.ts";
 import { Mark } from "./Mark.tsx";
 
-/** The seven steps, each with the time it began, counted from when virtax called the server dead. */
+/** The steps, each with the time it began, counted from the first one. */
 export function Steps({ recovery, now }: { recovery: Recovery; now: number }) {
-  const words = stepWords(recovery);
+  const words = stepWords(recovery, byHand(recovery));
   return (
     <ol className="steps" aria-label={`Steps of bringing ${recovery.machine} back`}>
       {timings(recovery, now).steps.map((s) => (

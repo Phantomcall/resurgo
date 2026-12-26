@@ -128,7 +128,7 @@ export class Director {
         blocks[b.tower * SLOTS + b.slot] = [b.seed, b.mem, b.lit, kind];
         if (wet) pool[b.tower * SLOTS + b.slot] = copy;
       }
-      starting ||= m.state === "recovering" && workers[at[0]]?.health === "alive";
+      starting ||= m.state === "recovering" && live.recoveries.some((r) => r.machine === m.name && r.result === "running" && r.to === workers[at[0]]?.name && r.to !== r.from);
       const words = known ? machineWords(m, workers[at[0]], starting) : { mark: "wait" as const, text: "Not known" };
       labels.push({ id: `m:${m.name}:${at[0]}`, tower: at[0], slot: at[1], kind: "machine", name: m.name, ...words });
       const old = wet ? (ages && known ? snapshotWords(m, now, workers[at[0]], live.recoveries) : { mark: "none" as const, text: "Snapshot" }) : null;
@@ -178,7 +178,7 @@ export class Director {
   }
   /**
    * Gives new machines their floors. Protected ones go low, where their reflection can be seen, and take
-   * a height no other tower uses, so there is a gap waiting for them on the far side.
+   * a height no other tower uses, so there is a gap waiting for them on the far side. The others go on top.
    */
   private place(machines: Machine[], workers: Worker[]) {
     const index = (m: Machine) => workers.findIndex((w) => w.name === m.worker);
@@ -191,7 +191,7 @@ export class Director {
       const tower = index(m), mine = this.taken(tower);
       const across = new Set(workers.flatMap((_, t) => (t === tower ? [] : [...this.taken(t)])));
       const free = Array.from({ length: SLOTS }, (_, n) => n).filter((s) => !mine.has(s));
-      const slot = (m.state === "unprotected" ? undefined : free.find((s) => !across.has(s) && s < this.slots)) ?? free[0];
+      const slot = (m.state === "unprotected" ? free.filter((s) => s < this.slots).at(-1) : free.find((s) => !across.has(s) && s < this.slots)) ?? free[0];
       if (slot === undefined) continue;
       this.slots = Math.max(this.slots, slot + 1);
       this.bodies.set(m.name, { seed: seedOf(m.name), tower, slot, mem: 100, offset: 0, snapAt: null, snapMem: 100, lit: 0, path: null });
