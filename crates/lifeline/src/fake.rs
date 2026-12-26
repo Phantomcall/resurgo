@@ -37,6 +37,10 @@ pub struct State {
     pub cut_off_when_asked: Option<String>,
     /// Until when the control server gives no answers.
     silent_until: Option<Instant>,
+    /// Since when a worker that was away is back.
+    back_since: BTreeMap<String, Instant>,
+    /// Workers whose power Lifeline has cut.
+    was_cut: BTreeSet<String>,
     /// When virtax will notice that a worker is off.
     dies_at: BTreeMap<String, Instant>,
     /// How many captures were asked for.
@@ -120,6 +124,7 @@ impl State {
 
     /// The network is back, and virtax sees again what runs there.
     pub fn come_back(&mut self, worker: &str) {
+        self.back_since.insert(worker.into(), Instant::now());
         self.workers.get_mut(worker).unwrap().alive = true;
         for machine in self.machines.values_mut().filter(|machine| self.executing.contains_key(&machine.id)) {
             machine.phase = Phase::Running;
@@ -130,6 +135,7 @@ impl State {
     pub fn power_on(&mut self, worker: &str) {
         self.powered_off.remove(worker);
         self.dies_at.remove(worker);
+        self.back_since.insert(worker.into(), Instant::now());
         self.workers.get_mut(worker).unwrap().alive = true;
         let has = |machine: &&Machine| machine.worker.as_deref() == Some(worker) && machine.phase == Phase::Running;
         self.executing.extend(self.machines.values().filter(has).map(|machine| (machine.id.clone(), worker.into())));
@@ -137,6 +143,12 @@ impl State {
 
     /// The worker's process is gone. Virtax notices 15 seconds later.
     pub fn power_off(&mut self, worker: &str) {
+        // One that came back this very moment cannot be known. One that boots after its power was cut may be cut again.
+        let just_back = self.back_since.get(worker).is_some_and(|since| since.elapsed() < Duration::from_millis(100));
+        if self.workers[worker].alive && !just_back && !self.was_cut.contains(worker) {
+            self.breaches.push(format!("the power of {worker} was cut, and it was healthy"));
+        }
+        self.was_cut.insert(worker.into());
         self.powered_off.insert(worker.into());
         self.executing.retain(|_, on| on != worker);
         if self.workers[worker].alive {

@@ -82,6 +82,12 @@ pub struct Recovery {
     pub new_machine: Option<String>,
     /// It failed in a way that a new recovery, or protection, may follow without a person.
     pub may_retry: bool,
+    /// The old copy was made sure not to run, and its record was removed.
+    #[serde(default)]
+    pub retired: bool,
+    /// The request was turned down before anything was done, so it says nothing about the machine.
+    #[serde(default)]
+    pub refused: bool,
 }
 
 impl Recovery {
@@ -91,6 +97,14 @@ impl Recovery {
 
     pub fn is_running(&self) -> bool {
         self.result == Outcome::Running
+    }
+
+    /// The id of the last copy of the machine that this recovery knows of, and the worker it was on.
+    pub fn newest_copy(&self) -> (&str, Option<&str>) {
+        match &self.new_machine {
+            Some(id) => (id, self.to.as_deref()),
+            None => (&self.old.id, self.from.as_deref()),
+        }
     }
 
     /// A person has to act before this machine is protected again.
@@ -123,7 +137,8 @@ pub struct Released {
 
 pub struct Journal {
     dir: PathBuf,
-    next: Mutex<u32>,
+    /// The last id given out.
+    last: Mutex<u64>,
     /// By machine, as in `released.json`.
     released: Mutex<BTreeMap<String, Released>>,
     released_file: PathBuf,
@@ -154,17 +169,19 @@ impl Journal {
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => BTreeMap::new(),
             Err(error) => return Err(error).with_context(|| format!("cannot read {}", released_file.display())),
         };
-        let journal = Self { dir, next: Mutex::new(1), released: Mutex::new(released), released_file };
+        let journal = Self { dir, last: Mutex::new(0), released: Mutex::new(released), released_file };
         let last = journal.load()?.iter().filter_map(|one| one.id.strip_prefix("rec_")?.parse().ok()).max();
-        *journal.next.lock().unwrap() = last.unwrap_or(0) + 1;
+        *journal.last.lock().unwrap() = last.unwrap_or(0);
         Ok(journal)
     }
 
+    /// Machines and disks carry the id for longer than a state directory may last, so it comes from the clock (in ms):
+    /// a new directory then repeats none. Later ids are always higher.
     pub fn new_id(&self) -> String {
-        let mut next = self.next.lock().unwrap();
-        let id = format!("rec_{:04}", *next);
-        *next += 1;
-        id
+        let clock = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).unwrap_or_default().as_millis() as u64;
+        let mut last = self.last.lock().unwrap();
+        *last = clock.max(*last + 1);
+        format!("rec_{:04}", *last)
     }
 
     /// Returns once the recovery would survive a power cut.

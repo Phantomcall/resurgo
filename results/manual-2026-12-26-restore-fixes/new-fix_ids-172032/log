@@ -1,0 +1,6 @@
+[17:21:07.792] POWER CUT on worker-0
+[17:22:29.598] POWER CUT on worker-0, with a new state folder
+[17:22:47.871] recoveries: [('rec_1798305679945', 'shop-0', 'done'), ('rec_1798305766489', 'shop-1', 'done')]
+[17:22:47.890] ok    both machines run [('shop-0', 'running', 'worker-1'), ('shop-1', 'running', 'worker-1')]
+[17:22:48.912] FAIL  each port leads to its own machine ['f6bde9a4', '4096fd77'] and now ['f6bde9a4', None]
+[17:23:08.104] fix_ids: 1 of 2 checks passed

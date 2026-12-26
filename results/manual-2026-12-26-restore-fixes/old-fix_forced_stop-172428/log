@@ -1,0 +1,8 @@
+[17:25:05.321] the network of worker-0 is cut, and it runs on
+[17:25:50.883] ok    fencing failed cannot confirm that worker-0 is off, so nothing was restored: `echo cannot; exit 1` failed (exit status: 1): 
+[17:25:50.897] stopped by force: [('running', 'worker-0')]
+[17:26:23.491] Lifeline is running, so it does the restore
+2026-12-26T17:25:51.105790875Z  fencing
+Error: not restored: cannot confirm that worker-0 is off, so nothing was restored: `echo cannot; exit 1` failed (exit status: 1):
+[17:26:23.526] FAIL  no second copy while the old one may run worker-0 is on, running in virtax: 1
+[17:26:23.548] fix_forced_stop: 1 of 2 checks passed

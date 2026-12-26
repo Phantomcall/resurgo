@@ -127,7 +127,7 @@ async fn restore(config: Config, machine: String, point: Option<String>) -> Resu
             if let Some(open) = all.iter().find(|one| one.is_running()) {
                 bail!("{} of {} is not finished. `resurgo run` carries on with it", open.id, open.machine);
             }
-            let last = all.iter().rfind(|one| one.machine == request.machine);
+            let last = all.iter().rfind(|one| one.machine == request.machine && !one.refused);
             let machines = context.cluster.machines().await.map_err(|why| anyhow::anyhow!("{why}"))?;
             let recovery = engine::requested(&context, &request, &machines, last);
             context.journal.save(&recovery)?;
@@ -184,7 +184,7 @@ async fn status(config: &Config) -> Result<()> {
     let cluster = connect().await?;
     let mut latest = BTreeMap::new();
     if config.state_dir.join("recoveries").exists() {
-        for one in Journal::open(&config.state_dir)?.load()? {
+        for one in Journal::open(&config.state_dir)?.load()?.into_iter().filter(|one| !one.refused) {
             latest.insert(one.machine.clone(), one);
         }
     }
