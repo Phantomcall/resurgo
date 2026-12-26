@@ -1,0 +1,16 @@
+[package]
+name = "resurgo-report"
+version = "0.1.0"
+description = "Turns the saved test runs into the README's results and the evidence view's data"
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+clap = { version = "4.6", features = ["derive"] }
+jiff = { version = "1.1", features = ["serde"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[dev-dependencies]
+tempfile = "3"
