@@ -1,0 +1,19 @@
+#!/bin/bash
+# power on|off|status <server>. "off" kills the server at once, like pulling its plug.
+set -euo pipefail
+W=$HOME/cluster; n=$2
+case $n in ctl-0) b=10 m=4G c=2;; worker-0) b=20 m=8G c=4;; worker-1) b=21 m=8G c=4;; *) echo "unknown server $n" >&2; exit 2;; esac
+alive(){ sudo test -f $W/$n.pid && sudo kill -0 "$(sudo cat $W/$n.pid)" 2>/dev/null; }
+case $1 in
+status) alive && echo on || echo off;;
+off) if alive; then p=$(sudo cat $W/$n.pid); sudo kill -9 $p; while sudo kill -0 $p 2>/dev/null; do sleep 0.01; done; fi; echo off;;
+on)
+  alive && { echo on; exit; }
+  t=tap$b; ip link show $t >/dev/null 2>&1 || { sudo ip tuntap add $t mode tap; sudo ip link set $t master br0 up; }
+  pool=(); [ $n = ctl-0 ] && pool=(-drive file=$W/pool.raw,format=raw,if=none,id=p,discard=unmap,cache=writeback -device virtio-blk-pci,drive=p)
+  sudo qemu-system-x86_64 -name $n -machine q35,accel=kvm -cpu host -smp $c -m $m -display none \
+    -drive file=$W/$n.qcow2,if=none,id=root,discard=unmap -device virtio-blk-pci,drive=root,bootindex=1 -drive file=$W/$n.seed,if=virtio,format=raw,readonly=on "${pool[@]}" \
+    -netdev tap,id=n,ifname=$t,script=no,downscript=no -device virtio-net-pci,netdev=n,mac=52:54:00:77:00:$b \
+    -device virtio-rng-pci -serial file:$W/$n.console -pidfile $W/$n.pid -daemonize
+  echo on;;
+esac

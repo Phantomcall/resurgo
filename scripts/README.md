@@ -1,0 +1,33 @@
+# Test cluster scripts
+
+A first version, written to prove that a virtax machine can be restored on another server. Isaac owns these (Q1 to Q3 in the PRD).
+
+They build three virtual servers on one Linux host and install virtax 0.1.21 on them: `ctl-0` (control, ingress, shared storage), `worker-0` and `worker-1`.
+
+## What the host needs
+
+- Ubuntu 24.04 on x86-64 with `/dev/kvm` and nested virtualization. Tested on a boxd machine with 8 CPUs and 32 GB.
+- About 22 GB of free memory and 15 GB of free disk
+- `sudo` without a password
+
+The scripts change the host: they install packages, add a network bridge and firewall rules, and add a line to `~/.ssh/config`. Use a machine you can throw away.
+
+## Run
+
+The scripts expect to be in `~/scripts` on the host. They keep everything else in `~/cluster`.
+
+```bash
+./1-servers.sh      # packages, Ubuntu image, network, disks (under a minute)
+./2-virtax.sh       # start the servers, set up storage, install virtax (about 5 minutes)
+./3-gate1.sh        # one test: snapshot, power cut, restore, report (about 90 seconds)
+./power off worker-0    # kill a server at once, like pulling its plug. Also: on, status
+```
+
+`run.sh` deletes the `shop-…` machines left by earlier tests, then runs `3-gate1.sh` and writes its output to `~/cluster/3.log`.
+
+## Good to know
+
+- `3-gate1.sh` is a test script, not Lifeline. It protects one machine, and it doesn't handle a failure in the middle of a recovery.
+- `dead_after` is 15 seconds on purpose. Workers report every 10 seconds, so a lower value marks healthy workers as dead.
+- Starting the cluster again after the host was stopped has not been tested. Try `1-servers.sh`, then `2-virtax.sh`.
+- `~/cluster/virtax/.virtax-state` holds the cluster's keys. Never commit it.

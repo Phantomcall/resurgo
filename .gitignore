@@ -1,0 +1,6 @@
+.virtax-state/
+cluster.toml
+results/**/*.tgz
+target/
+node_modules/
+.env

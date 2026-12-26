@@ -1,0 +1,21 @@
+[04:40:57.953] making the machine on worker-0
+[04:41:03.947] watching http://10.77.0.100:36679
+[04:41:06.490] snapshot 1 ready after .521089709s
+[04:41:08.690] snapshot 2 ready after .195418561s
+[04:41:10.851] snapshot 3 ready after .154172089s
+[04:41:12.856] last answer before: 1798260072.759035849 {"counter": 66, "boot": "80d1374c"}
+[04:41:13.079] POWER CUT on worker-0
+[04:41:13.107] virtax says dead after .245216812s
+[04:41:15.166] power off confirmed
+[04:41:15.185] disk copied
+Stopping machine mch_c0918c5a156358d1693e
+[04:41:15.201] old record removed: 
+[04:41:15.583] restored on worker-1 as mch_50ca5990c2bb51bc777a
+[04:41:15.596] port moved
+[04:41:16.632] ANSWERS AGAIN after 2.768325985s: 1798260075.627881020 {"counter": 52, "boot": "80d1374c"}
+[04:41:18.635] turning worker-0 back on
+[04:41:33.975] worker-0 is alive
+ID                        NAME         KIND  PHASE    CPUS  MEMORY   WORKER
+mch_3e1b369a7304caa02ba2  shop-043920  oci   stopped  1     512 MiB
+mch_50ca5990c2bb51bc777a  shop-044057  oci   running  1     512 MiB  worker-1
+[04:41:43.988] now: 1798260103.939055520 {"counter": 326, "boot": "80d1374c"}

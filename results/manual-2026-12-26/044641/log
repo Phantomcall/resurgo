@@ -1,0 +1,21 @@
+[04:47:03.679] false alarms in 20+ quiet seconds: 0 of 100 checks
+[04:47:03.682] making the machine on worker-0
+[04:47:09.463] watching http://10.77.0.100:34388
+[04:47:11.389] snapshot 1 ready after .407369581s
+[04:47:13.621] snapshot 2 ready after .225212128s
+[04:47:15.833] snapshot 3 ready after .204094613s
+[04:47:17.837] last answer before: 1798260437.641775537 {"counter": 69, "boot": "0e2f205b"}
+[04:47:18.012] POWER CUT on worker-0
+[04:47:26.630] virtax says dead after 8.788965655s
+[04:47:28.695] power off confirmed
+[04:47:28.711] disk copied
+Stopping machine mch_b883777e3c35954df2f9
+[04:47:28.729] old record removed: 
+[04:47:28.906] restored on worker-1 as mch_2cd3e2a9e1bb6837a98e
+[04:47:28.917] port moved
+[04:47:29.741] ANSWERS AGAIN after 11.170798261s: 1798260449.010185778 {"counter": 55, "boot": "0e2f205b"}
+[04:47:31.746] turning worker-0 back on
+[04:47:48.217] worker-0 is alive
+ID                        NAME         KIND  PHASE    CPUS  MEMORY   WORKER
+mch_2cd3e2a9e1bb6837a98e  shop-044641  oci   running  1     512 MiB  worker-1
+[04:47:58.230] now: 1798260478.007995130 {"counter": 338, "boot": "0e2f205b"}
