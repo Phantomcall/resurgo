@@ -1,0 +1,86 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { liveNow, useLive } from "./live/useLive.ts";
+import { clusterNow } from "./live/view.ts";
+import { Evidence } from "./pages/Evidence.tsx";
+import { Overview } from "./pages/Overview.tsx";
+import { Recoveries } from "./pages/Recoveries.tsx";
+import { Replay } from "./pages/Replay.tsx";
+import { Mark } from "./parts/Mark.tsx";
+import { Stage } from "./parts/Stage.tsx";
+import { Playback } from "./playback.ts";
+import { recording, script, together } from "./replay.ts";
+import { to, useRoute } from "./route.ts";
+import type { View } from "./scene/director.ts";
+import { age } from "./words.ts";
+
+const PLACES = [["overview", "Overview"], ["recoveries", "Recoveries"], ["evidence", "Evidence"]] as const;
+const LESS = "(prefers-reduced-motion: reduce)";
+
+function useStill() {
+  const [still, set] = useState(() => (localStorage.getItem("still") ?? String(matchMedia(LESS).matches)) === "true");
+  return [still, () => { localStorage.setItem("still", String(!still)); set(!still); }] as const;
+}
+
+export function App() {
+  const route = useRoute(), live = useLive();
+  const [still, toggleStill] = useStill();
+  const [flat, setFlat] = useState(false);
+
+  // A replay keeps the recovery it started with, even if contact with the cluster is lost meanwhile.
+  const wanted = route.page === "recording" ? "recording" : route.page === "recoveries" ? route.id : null;
+  const kept = useRef<{ id: string; playback: Playback } | null>(null);
+  const group = wanted && wanted !== "recording" ? together(live.recoveries, wanted) : [];
+  const over = group.length > 0 && group.every((r) => r.result !== "running");
+  const playback = useMemo(() => {
+    if (!wanted) return (kept.current = null);
+    if (kept.current?.id === wanted) return kept.current.playback;
+    const film = wanted === "recording" ? recording() : over ? script(group, { workers: live.status?.workers.map((w) => w.name) }) : null;
+    if (!film) return null;
+    kept.current = { id: wanted, playback: new Playback(film) };
+    const start = Number(new URLSearchParams(location.search).get("t"));
+    if (import.meta.env.DEV && start) { kept.current.playback.seek(start); kept.current.playback.playing = false; }
+    return kept.current.playback;
+  }, [wanted, over]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const down = !playback && (route.page === "recoveries" || route.page === "evidence");
+  const read = useCallback((): View => {
+    if (playback) return { live: playback.script.live(playback.t), now: playback.script.now(playback.t), ages: playback.script.ages, down };
+    const news = liveNow();
+    return { live: news, now: clusterNow(news, Date.now()), ages: true, down };
+  }, [playback, down]);
+
+  const place = route.page === "recording" ? "recoveries" : route.page;
+  useEffect(() => {
+    document.title = `${playback ? "Replay" : PLACES.find(([p]) => p === place)![1]}, Resurgo`;
+    scrollTo(0, 0);
+  }, [place, wanted]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  return (
+    <div className="room" data-flat={flat || undefined} data-page={down ? "book" : "scene"}>
+      <Stage subject={playback ? `replay ${wanted}` : "live"} read={read} tick={useCallback((dt: number) => playback?.tick(dt), [playback])} still={still} onFail={setFlat} />
+      <header>
+        <a className="name" href={to("overview")} aria-label="Resurgo, overview">Resurgo</a>
+        <nav aria-label="Main">
+          {PLACES.map(([page, name]) => <a key={page} href={to(page)} aria-current={place === page ? "page" : undefined}>{name}</a>)}
+        </nav>
+        <div className="tools">
+          {playback ? <span><Mark kind="wait" />{wanted === "recording" ? "Recording" : "Replay"}</span>
+            : route.page !== "evidence" && <Link live={live} />}
+          <button type="button" className="plain" aria-pressed={still} onClick={toggleStill}><Mark kind={still ? "good" : "none"} />Less motion</button>
+        </div>
+      </header>
+      <main>
+        {playback ? <Replay key={wanted} playback={playback} recorded={wanted === "recording"} />
+          : route.page === "evidence" ? <Evidence id={route.id} />
+          : route.page === "recoveries" ? <Recoveries live={live} missing={wanted && live.link === "live" && !group.length ? wanted : null} />
+          : <Overview live={live} />}
+      </main>
+    </div>
+  );
+}
+
+function Link({ live }: { live: ReturnType<typeof useLive> }) {
+  if (live.link === "live") return <span><Mark kind="good" />Live</span>;
+  if (live.link === "connecting") return <span><Mark kind="wait" />Connecting</span>;
+  return <span data-mark="bad" title={live.problem ?? undefined}><Mark kind="bad" />{live.heardAt === null ? "No contact" : `No contact for ${age((Date.now() - live.heardAt) / 1000)}`}</span>;
+}

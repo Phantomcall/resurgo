@@ -1,0 +1,189 @@
+import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
+import { STEPS } from "../live/contract.ts";
+import { type Evidence as Saved, type Outcome, type Run, loadEvidence, worstFirst } from "../live/evidence.ts";
+import { Mark } from "../parts/Mark.tsx";
+import { to } from "../route.ts";
+import { list, stepWords } from "../words.ts";
+
+/** Word for word from the PRD. */
+const PROMISES = [
+  { name: "Bounded loss", text: "Every write confirmed before the restored snapshot began is still there." },
+  { name: "No holes", text: "If a client’s write survived, all its earlier confirmed writes did too." },
+  { name: "One copy", text: "The old and new copies never both accept writes." },
+  { name: "Automatic return", text: "The service answers again without human help, within the time we publish." },
+  { name: "Strict mode", text: "No confirmed write is ever lost when a worker dies." },
+];
+const GROUPS = [
+  { name: "Power cut", many: "power cuts", is: (r: Run) => r.fault === "power" && !r.strict },
+  { name: "Network cut", many: "network cuts", is: (r: Run) => r.fault === "network" && !r.strict },
+  { name: "Paused virtax", many: "pauses of virtax", is: (r: Run) => r.fault === "pause" && !r.strict },
+  { name: "Strict mode", many: "faults in strict mode", is: (r: Run) => r.strict },
+];
+const GLYPHS = [..."アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモラリルレロワ"];
+const words: Record<Outcome, string> = { pass: "Passed", fail: "Failed", not_run: "Not checked" };
+const kind = (o: Outcome) => (o === "pass" ? "good" : o === "fail" ? "bad" : "none");
+const day = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
+const long = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
+const secs = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
+const capital = (s: string) => s[0]!.toUpperCase() + s.slice(1);
+const what = (r: Run) => GROUPS.find((g) => g.is(r))!.name.toLowerCase() + (r.strict ? `, ${r.fault === "pause" ? "paused virtax" : `${r.fault} cut`}` : "");
+
+type Loaded = { saved: Saved | null; problem: string | null; madeUp: boolean };
+function useEvidence(): Loaded {
+  const [loaded, set] = useState<Loaded>({ saved: null, problem: null, madeUp: false });
+  useEffect(() => {
+    let over = false;
+    const show = (l: Loaded) => { if (!over) set(l); };
+    // Only while developing: `?sample` fills the page with made-up runs, and says so.
+    if (import.meta.env.DEV && new URLSearchParams(location.search).has("sample")) {
+      void import("../../dev/evidence.ts").then((m) => show({ saved: m.madeUp(), problem: null, madeUp: true }));
+    } else {
+      loadEvidence().then((saved) => show({ saved, problem: null, madeUp: false }), (e: Error) => show({ saved: null, problem: e.message, madeUp: false }));
+    }
+    return () => { over = true; };
+  }, []);
+  return loaded;
+}
+
+export function Evidence({ id }: { id: string | null }) {
+  const { saved, problem, madeUp } = useEvidence();
+  const [onlyFailed, setOnlyFailed] = useState(false);
+  const runs = useMemo(() => worstFirst(saved?.runs ?? []), [saved]);
+  if (problem) return <div className="book"><h1>No saved runs here.</h1><p className="detail">{problem}</p></div>;
+  if (!saved) return <div className="book" aria-busy="true" />;
+
+  const counted = runs.filter((r) => r.counted), early = runs.filter((r) => !r.counted), failed = counted.filter((r) => r.result === "fail");
+  const made = GROUPS.map((g) => ({ ...g, runs: counted.filter(g.is) })).filter((g) => g.runs.length);
+  const chosen = runs.find((r) => r.run === id) ?? runs[0];
+  const start = long.format(saved.counted_from);
+  return (
+    <div className="book">
+      {madeUp && <p className="madeup"><Mark kind="wait" />These runs are made up, to work on the design. They are not results.</p>}
+      <h1>
+        {!counted.length ? "No counted runs yet."
+          : failed.length ? `${failed.length} of ${counted.length} runs failed.`
+          : counted.length > 1 ? `${counted.length} runs. Every promise held.` : "One run. Every promise held."}
+      </h1>
+      <p className="detail">
+        {counted.length
+          ? `Quorum broke a server on purpose, then checked what survived: ${list(made.map((g) => `${g.runs.length} ${g.many}`), 9)}.`
+          : `Quorum breaks a server on purpose, then checks five promises. Runs count from ${start}, when the code stops changing.`}
+        {early.length > 0 && ` ${early.length} earlier ${early.length > 1 ? "runs are" : "run is"} shown, but not counted.`}
+      </p>
+      {runs.length > 0
+        ? <Wall groups={[...made, ...(early.length ? [{ name: "Not counted", runs: early }] : [])]} counted={counted} chosen={chosen?.run ?? ""} />
+        : <dl className="promises">{PROMISES.map((p) => <div key={p.name}><dt>{p.name}</dt><dd>{p.text}</dd></div>)}</dl>}
+      {chosen && <Detail run={chosen} />}
+      {runs.length > 0 && (
+        <section>
+          <div className="bar">
+            <h2>Every saved run</h2>
+            <label><input type="checkbox" checked={onlyFailed} onChange={(e) => setOnlyFailed(e.target.checked)} />Only failed runs</label>
+          </div>
+          <table className="rows">
+            <thead><tr><th>Run</th><th>Result</th><th>What was broken</th><th>Answered again</th><th>Data lost</th><th>When</th></tr></thead>
+            <tbody>
+              {runs.filter((r) => !onlyFailed || r.result === "fail").map((r) => (
+                <tr key={r.run} data-result={r.result} aria-current={r === chosen || undefined}>
+                  <th scope="row"><a href={to("evidence", r.run)}>{r.run}</a></th>
+                  <td data-mark={kind(r.result)}><Mark kind={kind(r.result)} />{words[r.result]}{r.counted ? "" : ", not counted"}</td>
+                  <td>{capital(what(r))}</td>
+                  <td>{r.first_good_answer_ms === null ? "Never" : `After ${secs(r.first_good_answer_ms)}`}</td>
+                  <td>{r.data_lost_ms === null ? "Not known" : secs(r.data_lost_ms)}</td>
+                  <td>{day.format(r.fault_at)}</td>
+                </tr>
+              ))}
+              {onlyFailed && !runs.some((r) => r.result === "fail") && <tr><td colSpan={6}>No run failed.</td></tr>}
+            </tbody>
+          </table>
+        </section>
+      )}
+    </div>
+  );
+}
+
+/** Every run is a column of windows, one window per promise. A dark or red window is easy to spot from across the room. */
+function Wall({ groups, counted, chosen }: { groups: { name: string; runs: Run[] }[]; counted: Run[]; chosen: string }) {
+  const wall = useRef<HTMLDivElement>(null);
+  const order = groups.flatMap((g) => g.runs);
+  const move = (e: KeyboardEvent) => {
+    const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+    if (!step) return;
+    e.preventDefault();
+    const next = order[(order.findIndex((r) => r.run === chosen) + step + order.length) % order.length]!;
+    history.replaceState(null, "", to("evidence", next.run));
+    dispatchEvent(new HashChangeEvent("hashchange"));
+    requestAnimationFrame(() => wall.current?.querySelector<HTMLElement>("[aria-current]")?.focus());
+  };
+  return (
+    <div className="wall">
+      <ul className="names">
+        {PROMISES.map((p, n) => {
+          const checked = counted.filter((r) => r.promises[n] !== "not_run"), held = checked.filter((r) => r.promises[n] === "pass").length;
+          return (
+            <li key={p.name} data-mark={held < checked.length ? "bad" : undefined}>
+              <b>{p.name}</b><span>{checked.length ? `held in ${held} of ${checked.length}` : "not checked yet"}</span>
+              <p>{p.text}</p>
+            </li>
+          );
+        })}
+      </ul>
+      <div className="groups" ref={wall} role="group" aria-label="Runs. Use the left and right arrow keys to move between them." onKeyDown={move}>
+        {groups.map((g) => (
+          <div key={g.name} style={{ flexGrow: g.runs.length }}>
+            <div className="columns">
+              {g.runs.map((r, c) => (
+                <a key={r.run} href={to("evidence", r.run)} tabIndex={r.run === chosen ? 0 : -1} aria-current={r.run === chosen || undefined} title={`${r.run}: ${words[r.result].toLowerCase()}`}
+                  aria-label={`${r.run}, ${what(r)}, ${words[r.result].toLowerCase()}`}>
+                  {r.promises.map((o, n) => <i key={n} data-outcome={o}>{o === "pass" ? GLYPHS[(r.seed * 7 + c * 3 + n * 11) % GLYPHS.length] : o === "fail" ? <Mark kind="bad" /> : null}</i>)}
+                </a>
+              ))}
+            </div>
+            <p>{g.name}</p>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function Detail({ run }: { run: Run }) {
+  const broken = run.promises.flatMap((o, n) => (o === "fail" ? [PROMISES[n]!] : []));
+  return (
+    <section className="run" aria-live="polite">
+      <h2>{run.run}: {broken.length ? `broke ${broken.length > 1 ? `${broken.length} promises` : "a promise"}` : run.result === "pass" ? "every promise held" : words[run.result].toLowerCase()}</h2>
+      {broken.map((p) => <p key={p.name} className="broken"><Mark kind="bad" /><b>{p.name}.</b> {p.text}</p>)}
+      <dl>
+        <div><dt>What was broken</dt><dd>{capital(what(run))}</dd></div>
+        <div><dt>Answered again</dt><dd>{run.first_good_answer_ms === null ? "Never" : `After ${secs(run.first_good_answer_ms)}`}</dd></div>
+        <div><dt>Recent data lost</dt><dd>{run.data_lost_ms === null ? "Not known" : secs(run.data_lost_ms)}</dd></div>
+        <div><dt>Writes confirmed</dt><dd>{run.writes_confirmed.toLocaleString("en-GB")}</dd></div>
+        <div><dt>Seed and commit</dt><dd>{run.seed}, <code>{run.commit.slice(0, 7)}</code></dd></div>
+        <div><dt>Saved in</dt><dd><code>results/{run.run}/</code></dd></div>
+      </dl>
+      <Timeline run={run} />
+    </section>
+  );
+}
+
+/** From the fault to the first good answer, to scale. Short steps sit close together, so their words go in a list. */
+function Timeline({ run }: { run: Run }) {
+  if (!run.timeline) return <p className="quiet">No recovery was saved for this run, so there is no timeline.</p>;
+  const { machine, from, to: there, steps } = run.timeline, text = stepWords({ machine, from, to: there });
+  const known = STEPS.flatMap((s) => steps.filter((x) => x.step === s));
+  const end = Math.max(run.first_good_answer_ms ?? 0, ...known.map((s) => s.after_ms), 1), at = (ms: number) => `${(ms / end) * 100}%`;
+  const part = (n: number) => { const s = known[n]!.step; return s === "suspected" ? "doubt" : s === "fencing" ? "power" : "move"; };
+  return (
+    <div className="line">
+      <div className="scale" aria-hidden="true">
+        <i data-part="unseen" style={{ left: 0, width: at(known[0]?.after_ms ?? end) }} />
+        {known.map((s, n) => s.step !== "done" && <i key={s.step} data-part={part(n)} style={{ left: at(s.after_ms), width: `calc(${at((known[n + 1]?.after_ms ?? end) - s.after_ms)} + 1px)` }} />)}
+      </div>
+      <ol className="steps">
+        <li><span>0.00 s</span><span>{{ power: `${from} loses power`, network: `${from} loses its network`, pause: `virtax is paused on ${from}` }[run.fault]}</span></li>
+        {known.map((s) => <li key={s.step}><span>{(s.after_ms / 1000).toFixed(2)} s</span><span>{text[s.step]}</span></li>)}
+        {run.first_good_answer_ms === null && <li data-state="stopped"><span /><span>{machine} never answered again<em><Mark kind="bad" />Stopped here</em></span></li>}
+      </ol>
+    </div>
+  );
+}

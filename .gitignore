@@ -4,3 +4,4 @@ results/**/*.tgz
 target/
 node_modules/
 .env
+dist/
