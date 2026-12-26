@@ -5,7 +5,10 @@ use std::time::Duration;
 use anyhow::{Context, Result};
 use clap::Parser;
 use resurgo_load::{Plan, run};
+use tokio::signal::unix::{SignalKind, signal};
 use tokio::sync::watch;
+
+const STOPPING: &str = "Stopping: each client finishes its call. Press Ctrl-C or send SIGTERM again to quit at once.";
 
 /// Writes numbered records to the demo service and logs every call, one JSON line each.
 #[derive(Parser)]
@@ -20,14 +23,14 @@ struct Args {
     /// How many clients write at the same time.
     #[arg(long, default_value_t = 8)]
     clients: usize,
-    /// Clients are called <prefix>1, <prefix>2 and so on. Give each load process its own.
+    /// Clients are called <run>-<prefix>1, <run>-<prefix>2 and so on. Give each load process of a run its own.
     #[arg(long, default_value = "c")]
     prefix: String,
     /// How long one call may take before it counts as unknown. Use 60s or more in strict mode, where replies wait for
     /// a snapshot and, during a recovery, for the new copy.
     #[arg(long, default_value = "10s", value_parser = humantime::parse_duration)]
     timeout: Duration,
-    /// Stop after this long. Without it, stop with Ctrl-C.
+    /// Stop after this long. Without it, stop with Ctrl-C or SIGTERM.
     #[arg(long, value_parser = humantime::parse_duration)]
     duration: Option<Duration>,
     /// How many bytes each written value has.
@@ -52,6 +55,8 @@ async fn main() -> Result<()> {
         .open(&args.out)
         .with_context(|| format!("cannot open {}", args.out.display()))?;
 
+    // SIGTERM, as a plain `kill` sends it, counts as a Ctrl-C. Set up before the first call, so none can be missed.
+    let mut terminate = signal(SignalKind::terminate()).context("cannot listen for SIGTERM")?;
     let (stopping, stop) = watch::channel(false);
     let duration = args.duration;
     tokio::spawn(async move {
@@ -63,13 +68,16 @@ async fn main() -> Result<()> {
         };
         tokio::select! {
             () = elapsed => {}
-            _ = tokio::signal::ctrl_c() => eprintln!("Stopping: each client finishes its call. Press Ctrl-C again to quit at once."),
+            _ = tokio::signal::ctrl_c() => eprintln!("{STOPPING}"),
+            _ = terminate.recv() => eprintln!("{STOPPING}"),
         }
         let _ = stopping.send(true);
-        if tokio::signal::ctrl_c().await.is_ok() {
-            eprintln!("Quit before every call ended. The history misses the calls that were still open.");
-            std::process::exit(130);
+        tokio::select! {
+            _ = tokio::signal::ctrl_c() => {}
+            _ = terminate.recv() => {}
         }
+        eprintln!("Quit before every call ended. The history misses the calls that were still open.");
+        std::process::exit(130);
     });
 
     eprintln!("Run {run_id}: {} clients writing to {target}. History in {}.", args.clients, args.out.display());

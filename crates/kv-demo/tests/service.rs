@@ -34,6 +34,18 @@ async fn write(service: &Arc<Service>, client: &str, seq: u64, value: &str) -> u
     serde_json::from_slice::<Written>(&body).unwrap().index
 }
 
+/// Starts the service again on `dir`, once the stopped one's writer thread has let go of the folder.
+async fn restart(dir: &std::path::Path) -> Arc<Service> {
+    for _ in 0..100 {
+        match Service::start(dir) {
+            Ok(service) => return service,
+            Err(error) if error.to_string().contains("another copy") => tokio::time::sleep(TICK / 10).await,
+            Err(error) => panic!("{error:#}"),
+        }
+    }
+    panic!("the stopped service still holds {}", dir.display());
+}
+
 #[tokio::test]
 async fn the_same_request_twice_is_stored_once() {
     let dir = tempfile::tempdir().unwrap();
@@ -75,7 +87,7 @@ async fn writes_and_repeats_survive_a_restart_but_the_counter_does_not() {
     assert!(before.counter >= 2, "the counter goes up by itself: {}", before.counter);
     drop(first);
 
-    let second = Service::start(dir.path()).unwrap();
+    let second = restart(dir.path()).await;
     let after: MemoryAnswer = get(&second, "/memory").await;
     assert!(after.counter < before.counter, "a restart sets the counter back");
     assert!(after.started_at > before.started_at);
@@ -95,7 +107,7 @@ async fn a_write_cut_off_by_a_crash_is_dropped() {
     bytes.extend_from_slice(br#"{"index":1,"client":"c1","se"#);
     fs::write(&file, bytes).unwrap();
 
-    let second = Service::start(dir.path()).unwrap();
+    let second = restart(dir.path()).await;
     assert_eq!(fs::read(&file).unwrap().len(), good, "the cut-off line is removed");
     assert_eq!(write(&second, "c1", 2, "b").await, 1);
     let log: Vec<Entry> = get(&second, "/log").await;
@@ -115,6 +127,31 @@ async fn damage_in_the_middle_stops_the_service() {
     fs::write(&file, twice).unwrap();
     let error = format!("{:#}", Service::start(dir.path()).err().unwrap());
     assert!(error.contains("repeats client c1 and seq 1"), "{error}");
+}
+
+#[tokio::test]
+async fn a_damaged_last_line_with_its_newline_stops_the_service() {
+    // The newline went to disk with the rest of the line, so that write was confirmed. Dropping it would lose it.
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("writes.jsonl");
+    let good = r#"{"index":0,"client":"c1","seq":1,"value":"a"}"#;
+    let saved = format!("{good}\n{{\"index\":1,\"client\":\"c1\",\"se\n");
+    fs::write(&file, &saved).unwrap();
+    let error = format!("{:#}", Service::start(dir.path()).err().unwrap());
+    assert!(error.contains("line 2 is damaged"), "{error}");
+    assert_eq!(fs::read_to_string(&file).unwrap(), saved, "nothing is removed");
+}
+
+#[tokio::test]
+async fn a_second_copy_on_the_same_folder_is_refused() {
+    let dir = tempfile::tempdir().unwrap();
+    let first = Service::start(dir.path()).unwrap();
+    let error = format!("{:#}", Service::start(dir.path()).err().unwrap());
+    assert!(error.contains("another copy of the service is using"), "{error}");
+    write(&first, "c1", 1, "a").await;
+    drop(first);
+    let second = restart(dir.path()).await;
+    assert_eq!(write(&second, "c1", 1, "a").await, 0, "the folder is free again once the first copy stopped");
 }
 
 #[tokio::test]

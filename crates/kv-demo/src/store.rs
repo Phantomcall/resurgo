@@ -5,7 +5,7 @@
 //! after the sync are the writes visible in the log and their callers answered.
 
 use std::collections::HashMap;
-use std::fs::{self, File, OpenOptions};
+use std::fs::{self, File, OpenOptions, TryLockError};
 use std::io::{Read, Write};
 use std::path::Path;
 use std::sync::{Arc, RwLock};
@@ -19,6 +19,7 @@ const BATCH: usize = 1024;
 /// Writes waiting for the writer thread. Callers wait when it is full.
 const QUEUE: usize = 4096;
 const FILE: &str = "writes.jsonl";
+const LOCK: &str = "lock";
 
 /// One write, as it is saved and as `GET /log` shows it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -50,12 +51,29 @@ struct Pending {
 pub struct Store {
     memory: Arc<RwLock<Memory>>,
     queue: mpsc::Sender<Pending>,
+    /// Held while the store is open and its writer runs, so that a second copy of the service cannot use the folder.
+    _lock: Arc<File>,
 }
 
 impl Store {
-    /// Reads what is saved in `dir`, and starts the thread that writes there.
+    /// Reads what is saved in `dir`, and starts the thread that writes there. Refuses a folder that another copy of
+    /// the service is using.
     pub fn open(dir: &Path) -> Result<Self> {
         fs::create_dir_all(dir).with_context(|| format!("cannot make {}", dir.display()))?;
+        let lock_path = dir.join(LOCK);
+        let lock = File::create(&lock_path).with_context(|| format!("cannot open {}", lock_path.display()))?;
+        match lock.try_lock() {
+            Ok(()) => {}
+            Err(TryLockError::WouldBlock) => {
+                bail!(
+                    "another copy of the service is using {}. Stop it, or give this one another --data",
+                    dir.display()
+                )
+            }
+            Err(TryLockError::Error(error)) => {
+                return Err(error).with_context(|| format!("cannot lock {}", lock_path.display()));
+            }
+        }
         let path = dir.join(FILE);
         let mut file = OpenOptions::new()
             .read(true)
@@ -68,11 +86,16 @@ impl Store {
         let memory = Arc::new(RwLock::new(memory));
         let (queue, waiting) = mpsc::channel(QUEUE);
         let shared = memory.clone();
+        let lock = Arc::new(lock);
+        let held = lock.clone();
         std::thread::Builder::new()
             .name("kv-demo-writer".into())
-            .spawn(move || write_all(file, &shared, waiting))
+            .spawn(move || {
+                write_all(file, &shared, waiting);
+                drop(held);
+            })
             .context("cannot start the thread that writes to disk")?;
-        Ok(Self { memory, queue })
+        Ok(Self { memory, queue, _lock: lock })
     }
 
     /// Saves a write and answers its index once it is on disk. A repeat of a client's request number changes nothing
@@ -97,8 +120,9 @@ impl Store {
     }
 }
 
-/// Reads the saved writes. A last line that is cut off, as a crash during a write leaves it, is removed: nobody was
-/// told that write was saved. Anything else that is wrong stops the service, because a guess could lose a write.
+/// Reads the saved writes. A last line without its newline, as a crash during a write leaves it, is removed: nobody
+/// was told that write was saved. Anything else that is wrong stops the service, a damaged last line included,
+/// because a guess could lose a confirmed write.
 fn load(file: &mut File) -> Result<Memory> {
     let mut bytes = Vec::new();
     file.read_to_end(&mut bytes)?;
@@ -109,7 +133,7 @@ fn load(file: &mut File) -> Result<Memory> {
         let Some(end) = rest.iter().position(|byte| *byte == b'\n') else { break };
         let entry: Entry = match serde_json::from_slice(&rest[..end]) {
             Ok(entry) => entry,
-            Err(_) if good + end + 1 == bytes.len() => break,
+            // A whole line was written in one go and synced, so even the last one was confirmed. Never drop it.
             Err(error) => {
                 bail!("line {} is damaged ({error}). Move the file away to start empty", memory.entries.len() + 1)
             }

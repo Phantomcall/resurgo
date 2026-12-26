@@ -12,7 +12,8 @@ The machine that Resurgo protects in every test (B1 to B3 in the PRD). Jason own
 - **A repeat is stored once.** The same client and seq answers the first index again, even with another value.
 - **Each write is synced to disk before its answer.** Writes that arrive together share one sync.
 - **The counter lives only in memory** and goes up every 100 ms. A normal restart sets it back to 0 and gives a new `started_at`. A machine that Resurgo restores carries on from the snapshot's value with the same `started_at`.
-- The writes are in `writes.jsonl` in the data folder. If a crash cut the last line off, that line is removed at start: nobody was told it was saved. Damage anywhere else stops the service with a message, because guessing could lose a write.
+- The writes are in `writes.jsonl` in the data folder. If a crash cut the last line off before its newline, that line is removed at start: nobody was told it was saved. Any other damage stops the service with a message, a damaged last line with its newline included, because that write was confirmed.
+- Only one copy of the service can use a data folder. A second one is refused while the first runs.
 - If the disk fails, the service refuses every write after that with a 500, and `/health` answers 503. Restart it.
 
 ```bash

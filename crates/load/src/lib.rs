@@ -8,6 +8,8 @@
 //! - Each attempt is its own line. `ok` means confirmed. `failed` means the write certainly did not happen: the
 //!   connection was refused, or the service turned the request down. Everything else, a timeout included, is
 //!   `unknown`: the write may or may not have happened.
+//! - Clients are named after the run, such as `r-0012-c1`. The service ignores a repeat of a client's seq, so a second
+//!   run with the same names would have its writes taken for repeats: confirmed, but never stored.
 //! - `start_ns` and `end_ns` are nanoseconds since 1970 on this computer's clock, so that they line up with the faults
 //!   Quorum logs on the same host.
 
@@ -64,7 +66,7 @@ pub struct Plan {
     pub target: String,
     pub run: String,
     pub clients: usize,
-    /// Clients are called `<prefix>1`, `<prefix>2` and so on.
+    /// Clients are called `<run>-<prefix>1`, `<run>-<prefix>2` and so on.
     pub prefix: String,
     /// How long one call may take before it counts as unknown.
     pub timeout: Duration,
@@ -104,6 +106,7 @@ pub async fn run(plan: Plan, history: impl Write + Send + 'static, stop: watch::
     let uri: Uri = format!("{target}/write").parse().with_context(|| format!("{target} is not an address"))?;
     anyhow::ensure!(uri.scheme_str() == Some("http"), "the address has to start with http://");
     anyhow::ensure!(plan.clients > 0, "at least one client is needed");
+    anyhow::ensure!(!plan.run.is_empty(), "the run needs an id: it goes in every client's name");
 
     let (lines, written) = mpsc::unbounded_channel();
     let writer = std::thread::spawn(move || keep(history, written));
@@ -111,7 +114,7 @@ pub async fn run(plan: Plan, history: impl Write + Send + 'static, stop: watch::
     let plan = Arc::new(plan);
     let mut clients = Vec::new();
     for number in 1..=plan.clients {
-        let name = format!("{}{number}", plan.prefix);
+        let name = client_name(&plan.run, &plan.prefix, number);
         clients.push(tokio::spawn(client(name, plan.clone(), uri.clone(), http.clone(), lines.clone(), stop.clone())));
     }
     drop(lines);
@@ -122,6 +125,11 @@ pub async fn run(plan: Plan, history: impl Write + Send + 'static, stop: watch::
     let kept = tokio::task::spawn_blocking(move || writer.join()).await?;
     kept.map_err(|_| anyhow::anyhow!("the history writer crashed"))?.context("cannot write the history")?;
     Ok(totals)
+}
+
+/// A client's name has the run's id in it, so that no two runs share a client and seq.
+pub fn client_name(run: &str, prefix: &str, number: usize) -> String {
+    format!("{run}-{prefix}{number}")
 }
 
 /// Writes the history, and flushes whenever no line is waiting.
