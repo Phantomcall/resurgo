@@ -74,6 +74,10 @@ pub struct Recovery {
     pub only_point: Option<String>,
     /// The machine as it was, for its name, labels and nets.
     pub old: Machine,
+    /// Every id the machine has had: points of these are its own. None when that is not known, after `state_dir` was
+    /// replaced.
+    #[serde(default)]
+    pub ids: Option<Vec<String>>,
     /// The public ports that led to it.
     pub ports: Vec<Port>,
     /// Points that did not start.
@@ -88,6 +92,9 @@ pub struct Recovery {
     /// The request was turned down before anything was done, so it says nothing about the machine.
     #[serde(default)]
     pub refused: bool,
+    /// The recovery before it failed and left points that a person may still want.
+    #[serde(default)]
+    pub after_failure: bool,
 }
 
 impl Recovery {

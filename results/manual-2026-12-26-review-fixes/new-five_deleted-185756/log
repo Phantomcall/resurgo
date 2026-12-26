@@ -1,0 +1,14 @@
+[18:58:16.662] shop mch_062c32c5c2e2654f2744 is deleted, boot 87c09ecb
+[18:58:25.942] a new shop mch_534894221c15a00dc7d1, boot b924d121
+[18:58:25.950] 2026-12-26T18:58:25.948521Z  WARN resurgo::recover: not restored: shop has no ready point of its own. 3 are of a deleted machine with that name. To use one anyway, run `resurgo restore shop --point pnt_...` recovery="rec_1798311505946" machine="shop"
+Error: not restored: shop has no ready point of its own. 3 are of a deleted machine with that name. To use one anyway, run `resurgo restore shop --point pnt_...`
+[18:58:25.955] ok    the new machine does not get the deleted one's memory boot b924d121
+[18:58:59.453] shop runs on worker-1 from pnt_0fb38e4f6b745dc51fe0
+2026-12-26T18:58:58.255738Z  INFO resurgo::recover: choosing recovery="rec_1798311505959" machine="shop"
+2026-12-26T18:58:58.258624Z  INFO resurgo::recover: retiring recovery="rec_1798311505959" machine="shop"
+2026-12-26T18:58:58.285861Z  INFO resurgo::recover: restoring recovery="rec_1798311505959" machine="shop"
+2026-12-26T18:58:58.709429Z  INFO resurgo::recover: rerouting recovery="rec_1798311505959" machine="shop"
+2026-12-26T18:58:59.449681Z  INFO resurgo::recover: done recovery="rec_1798311505959" machine="shop"
+2026-12-26T18:58:59.450735Z  INFO resurgo::recover: recovered recovery="rec_1798311505959" machine="shop" worker="worker-1" seconds=33.489745429
+[18:58:59.564] ok    it does when a person names the point boot 87c09ecb
+[18:58:59.569] five_deleted: 2 of 2 checks passed

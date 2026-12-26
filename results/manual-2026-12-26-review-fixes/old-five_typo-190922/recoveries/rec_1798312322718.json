@@ -1,0 +1,59 @@
+{
+  "id": "rec_1798312322718",
+  "machine": "shop",
+  "from": "worker-1",
+  "to": null,
+  "point": null,
+  "result": "failed",
+  "reason": "shop has no ready point pnt_typo",
+  "steps": [
+    {
+      "step": "fencing",
+      "at": "2026-12-26T19:12:02.718638956Z"
+    }
+  ],
+  "request": "1798312322417112526",
+  "only_point": "pnt_typo",
+  "old": {
+    "id": "mch_dfae762ef34ba154721b",
+    "name": "shop",
+    "labels": {
+      "resurgo/protect": "true",
+      "resurgo/recovery": "rec_1798312248572"
+    },
+    "tags": [
+      "lab"
+    ],
+    "worker": "worker-1",
+    "phase": "Running",
+    "nets": [
+      {
+        "name": "eth0",
+        "names": [
+          "shop"
+        ]
+      }
+    ],
+    "memory": 536870912,
+    "called_off": null
+  },
+  "ports": [
+    {
+      "id": "prt_1132c1462171a47e799d",
+      "net": "eth0",
+      "port": 8080,
+      "tcp": true
+    },
+    {
+      "id": "prt_f297009ee8428e62efee",
+      "net": "eth0",
+      "port": 8081,
+      "tcp": true
+    }
+  ],
+  "tried": [],
+  "new_machine": null,
+  "may_retry": true,
+  "retired": false,
+  "refused": false
+}

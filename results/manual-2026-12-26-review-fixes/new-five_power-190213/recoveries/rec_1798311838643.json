@@ -1,0 +1,60 @@
+{
+  "id": "rec_1798311838643",
+  "machine": "shop-3",
+  "from": "worker-0",
+  "to": null,
+  "point": null,
+  "result": "failed",
+  "reason": "cannot confirm that worker-0 is off, so nothing was restored: `echo cannot; exit 1` failed (exit status: 1): ",
+  "steps": [
+    {
+      "step": "suspected",
+      "at": "2026-12-26T19:03:56.638450535Z"
+    },
+    {
+      "step": "fencing",
+      "at": "2026-12-26T19:03:58.644368525Z"
+    }
+  ],
+  "request": null,
+  "only_point": null,
+  "old": {
+    "id": "mch_c8f3268fdfc222255215",
+    "name": "shop-3",
+    "labels": {
+      "resurgo/protect": "true"
+    },
+    "tags": [
+      "lab"
+    ],
+    "worker": "worker-0",
+    "phase": "Running",
+    "nets": [
+      {
+        "name": "eth0",
+        "names": [
+          "shop-3"
+        ]
+      }
+    ],
+    "memory": 536870912,
+    "called_off": null
+  },
+  "ids": [
+    "mch_c8f3268fdfc222255215"
+  ],
+  "ports": [
+    {
+      "id": "prt_81ce6e0c724c73afa410",
+      "net": "eth0",
+      "port": 8080,
+      "tcp": true
+    }
+  ],
+  "tried": [],
+  "new_machine": null,
+  "may_retry": false,
+  "retired": false,
+  "refused": false,
+  "after_failure": false
+}

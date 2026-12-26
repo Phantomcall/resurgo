@@ -1,0 +1,56 @@
+{
+  "id": "rec_1798311505946",
+  "machine": "shop",
+  "from": "worker-0",
+  "to": null,
+  "point": null,
+  "result": "failed",
+  "reason": "shop has no ready point of its own. 3 are of a deleted machine with that name. To use one anyway, run `resurgo restore shop --point pnt_...`",
+  "steps": [
+    {
+      "step": "fencing",
+      "at": "2026-12-26T18:58:25.946519822Z"
+    }
+  ],
+  "request": "1798311505945075761",
+  "only_point": null,
+  "old": {
+    "id": "mch_534894221c15a00dc7d1",
+    "name": "shop",
+    "labels": {
+      "resurgo/protect": "true"
+    },
+    "tags": [
+      "lab"
+    ],
+    "worker": "worker-0",
+    "phase": "Running",
+    "nets": [
+      {
+        "name": "eth0",
+        "names": [
+          "shop"
+        ]
+      }
+    ],
+    "memory": 536870912,
+    "called_off": null
+  },
+  "ids": [
+    "mch_534894221c15a00dc7d1"
+  ],
+  "ports": [
+    {
+      "id": "prt_1a9e09b002690e99a3ee",
+      "net": "eth0",
+      "port": 8080,
+      "tcp": true
+    }
+  ],
+  "tried": [],
+  "new_machine": null,
+  "may_retry": true,
+  "retired": false,
+  "refused": true,
+  "after_failure": false
+}
