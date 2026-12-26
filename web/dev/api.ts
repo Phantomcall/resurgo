@@ -4,7 +4,8 @@
  *   npm run api            a power cut at its real speed, with Lifeline's times of 26 December (run cut-085751), every 40 seconds
  *   npm run api -- two     the same cut with both machines of that run
  *   npm run api -- stuck   the power-off can't be confirmed, so nothing is restored
- *   npm run api -- hand    nothing breaks: someone runs `resurgo restore`
+ *   npm run api -- back    the server is alive again before its power is cut, so nothing is moved
+ *   npm run api -- hand    nothing breaks: someone runs `resurgo restore`, the first time with a typo
  *   npm run api -- calm    nothing goes wrong
  *   npm run api -- empty   nothing is protected yet
  *   npm run api -- many    four servers and ten machines
@@ -57,11 +58,13 @@ const CUT = [
 const HAND = [[NaN, 0, 17.25, 17.25, 17.27, 17.59, 18.34]];
 /** Lifeline really tries for 30 seconds. This is shorter, to have it on the screen sooner. */
 const GIVES_UP = 14;
+/** In the scene "back": seconds after the power cut at which the server is alive again. */
+const RETURNS = 12.5;
 const CALM = 6;
 const AGAIN = 40;
-const SCENES = ["cut", "two", "stuck", "hand", "calm", "empty", "many"] as const;
+const SCENES = ["cut", "two", "stuck", "back", "hand", "calm", "empty", "many"] as const;
 type Scene = (typeof SCENES)[number];
-type Recovery = { id: string; machine: string; from: string; to: string | null; point: string | null; result: string; reason: string | null; steps: { step: string; at: string }[] };
+type Recovery = { id: string; machine: string; from: string; to: string | null; point: string | null; result: string; reason: string | null; may_retry: boolean; refused: boolean; steps: { step: string; at: string }[] };
 
 async function replay(scene: Scene) {
   const api = fakeApi();
@@ -78,27 +81,37 @@ async function replay(scene: Scene) {
     const now = Date.now();
     const round = Math.floor((now - began) / 1000 / AGAIN);
     const cut = began + (round * AGAIN + CALM) * 1000;
-    const breaks = scene === "cut" || scene === "two" || scene === "stuck" || scene === "hand";
+    const breaks = scene === "cut" || scene === "two" || scene === "stuck" || scene === "back" || scene === "hand";
     const victims = scene === "two" ? ["mail", "shop"] : ["shop"];
 
     const running = !breaks ? [] : victims.map((name, n): Recovery & { reached?: string } => {
       const steps = (scene === "hand" ? HAND : CUT)[n]!.map((at, i) => ({ step: NAMES[i]!, ms: cut + at * 1000 }))
-        .filter((s, i) => now >= s.ms && (scene !== "stuck" || i < 2));
-      const gaveUp = scene === "stuck" && now >= cut + GIVES_UP * 1000, has = (step: string) => steps.some((s) => s.step === step);
+        .filter((s, i) => now >= s.ms && ((scene !== "stuck" && scene !== "back") || i < 2));
+      const alive = scene === "back" && now >= cut + RETURNS * 1000;
+      const gaveUp = alive || (scene === "stuck" && now >= cut + GIVES_UP * 1000), has = (step: string) => steps.some((s) => s.step === step);
       return {
-        id: `rec_${String(round * victims.length + n + 1).padStart(4, "0")}`, machine: name, from: "worker-0", to: has("choosing") ? "worker-1" : null,
+        id: `rec_${cut + n}`, machine: name, from: "worker-0", to: has("choosing") ? "worker-1" : null,
         point: has("choosing") ? `pnt_${every(cut - 7000, now, cut)}` : null, result: has("done") ? "done" : gaveUp ? "failed" : "running",
-        reason: gaveUp ? "cannot confirm that worker-0 is off, so nothing was restored: `scripts/power off worker-0` failed (exit status: 1): " : null,
+        may_retry: alive, refused: false,
+        reason: alive ? "worker-0 is alive again, so its power was not cut and nothing was restored" : gaveUp ? "cannot confirm that worker-0 is off, so nothing was restored: `scripts/power off worker-0` failed (exit status: 1): " : null,
         steps: steps.map((s) => ({ step: s.step, at: iso(s.ms) })),
       };
     }).filter((r) => r.steps.length > 0);
 
-    const dead = scene !== "hand" && running.length > 0, off = running.some((r) => r.to !== null);
+    // Lifeline looks for a point before it does anything, so a mistyped one is refused at once.
+    const typo: Recovery = {
+      id: `rec_${cut - 3000}`, machine: "shop", from: "worker-0", to: null, point: null, result: "failed", reason: "shop has no ready point pnt_typo",
+      may_retry: true, refused: true, steps: [{ step: "fencing", at: iso(cut - 3000) }],
+    };
+    if (scene === "hand" && now >= cut - 3000 && !past.some((p) => p.id === typo.id)) past.push(typo);
+
+    const returned = scene === "back" && running.some((r) => r.result === "failed");
+    const dead = scene !== "hand" && running.length > 0 && !returned, off = running.some((r) => r.to !== null);
     const back = scene === "hand" ? 20_000 : 14_000;
     const protectedOnes = victims.map((name) => {
       const r = running.find((r) => r.machine === name), done = r?.result === "done", moved = done || r?.steps.at(-1)?.step === "rerouting";
-      const at = !breaks ? every(began - 3000, now) : done && now > cut + back ? every(cut + back, now) : every(cut - 7000, now, cut);
-      return machine(name, moved ? "worker-1" : "worker-0", at, { state: r?.result === "failed" ? "failed" : r?.result === "running" ? "recovering" : "protected" });
+      const at = !breaks ? every(began - 3000, now) : returned && now > cut + 14_000 ? every(cut + 14_000, now) : done && now > cut + back ? every(cut + back, now) : every(cut - 7000, now, cut);
+      return machine(name, moved ? "worker-1" : "worker-0", at, { state: r?.result === "failed" ? (returned ? "protected" : "failed") : r?.result === "running" ? "recovering" : "protected" });
     });
     const worker = (name: string) => ({ name, health: "alive", power: "on" });
     api.status({

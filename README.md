@@ -32,7 +32,7 @@ Resurgo is being built for the virtax holiday hackathon. This is what exists tod
 | Part | State |
 |---|---|
 | Test cluster scripts | Working |
-| Lifeline | Working on the test cluster, with real power cuts. See [its tests](results/manual-2026-12-26-lifeline/README.md). |
+| Lifeline | Working on the test cluster, with real power cuts. See [its first tests](results/manual-2026-12-26-lifeline/README.md), and [the bugs we found after them, acted out before and after the fix](results/manual-2026-12-26-restore-fixes/README.md). |
 | Strict mode | Lifeline's half works, tested with a stand-in for the proxy. The proxy isn't built yet. |
 | Report generator | Working |
 | Control room | Working on recorded and sample data. The status API that it reads live isn't built yet. |
@@ -146,7 +146,7 @@ If a saved run is incomplete or contradicts itself, the report names the file an
 - Each machine has its own snapshots. There is no single moment shared by several machines.
 - Resurgo doesn't survive the loss of the control server or the shared storage.
 - Don't add a disk to a machine while it is protected. A snapshot taken right after can fail to start ([virtax issue #2058](https://github.com/boxd-sh/virtax/issues/2058)).
-- virtax's `dead_after` has to be 15 seconds, as our scripts set it. Workers report every 10 seconds, and at 5 we saw healthy ones marked dead. Above 15, a restore by hand can start a second copy, because Lifeline counts on 15.
+- virtax's `dead_after` has to be at least 15 seconds, as our scripts set it. Workers report every 10 seconds, and at 5 we saw healthy ones marked dead. If yours is above 30, set the same `dead_after` in `resurgo.toml`. Otherwise a restore by hand can start a second copy.
 
 ## Repository
 

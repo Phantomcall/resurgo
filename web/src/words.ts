@@ -1,7 +1,7 @@
 /** The words on the screen, worked out from the API's answers. No layout and no colour here. */
 import type { Live } from "./live/connection.ts";
 import type { Machine, Recovery, Step, Worker } from "./live/contract.ts";
-import { byHand, showing, snapshotAge, timings } from "./live/view.ts";
+import { byHand, ending, showing, snapshotAge, timings } from "./live/view.ts";
 
 /** Snapshots come every 5 seconds and take under one to be ready. Later than this, something is wrong. */
 export const LATE = 8;
@@ -104,7 +104,8 @@ function whyNot(r: Recovery | undefined, machine: string): Pick<Story, "detail" 
 }
 
 export function tell(live: Live, now: number, thisComputer = Date.now()): Story {
-  const past = live.recoveries.filter((r) => r.steps.length > 0);
+  // A refused request changed nothing, so `resurgo status` leaves it out as well.
+  const past = live.recoveries.filter((r) => r.steps.length > 0 && ending(r) !== "refused");
   const last = showing(past.filter((r) => r.result !== "running"))[0] ?? null;
   const base = { show: null, last, offer: null } as const;
 
@@ -229,6 +230,13 @@ export function tell(live: Live, now: number, thisComputer = Date.now()): Story 
   const alive = workers.filter((w) => w.health === "alive");
   if (dead.length && alive.length === 1) {
     return { ...base, tone: "calm", head: "Running on one server.", detail: `${list(dead.map((w) => w.name))} ${dead.length > 1 ? "are" : "is"} still down. Until another server is up, nothing can take over if ${alive[0]!.name} dies.` };
+  }
+  if (last && ending(last) === "called off" && now - endOf(last) < RECENT) {
+    const stayed = [...new Set(past.filter((r) => ending(r) === "called off" && r.from === last.from && Math.abs(endOf(r) - endOf(last)) < JUST_BACK).map((r) => r.machine))].sort();
+    return {
+      ...base, tone: "calm", head: `${last.from} came back by itself.`,
+      detail: `It was alive again before Resurgo cut its power, so ${list(stayed)} stayed there and nothing was moved.`,
+    };
   }
   const bare = machines.filter((m) => m.state === "unprotected").map((m) => m.name);
   const kept = covered.filter((m) => m.last_ready_at !== null).map((m) => m.name);

@@ -5,7 +5,7 @@
  */
 import type { Live } from "./live/connection.ts";
 import { type Machine, type Recovery, STEPS, type Worker } from "./live/contract.ts";
-import { byHand } from "./live/view.ts";
+import { byHand, ending } from "./live/view.ts";
 
 export type Script = {
   /** Seconds on this page. */
@@ -72,7 +72,7 @@ export function script(group: Recovery[], options: { workers?: string[]; others?
         return { ...r, steps, to: has("choosing") ? r.to : null, result: over ? (r.result === "failed" ? "failed" : "done") : "running" };
       });
       const workers = names.map((name): Worker => {
-        const mine = recoveries.filter((r) => r.from === name && r.steps.length > 0 && !byHand(r));
+        const mine = recoveries.filter((r) => r.from === name && r.steps.length > 0 && !byHand(r) && ending(r) !== "called off");
         if (!mine.length) return { name, health: "alive", power: "on" };
         return { name, health: "dead", power: mine.some((r) => r.steps.some((s) => s.step === "choosing")) ? "off" : "unknown" };
       });
@@ -80,7 +80,7 @@ export function script(group: Recovery[], options: { workers?: string[]; others?
         const moved = r.steps.some((s) => s.step === "rerouting" || s.step === "done") && r.to !== null;
         return {
           name: r.machine, worker: moved ? r.to! : (r.from ?? ""), last_ready_point: r.point,
-          state: r.steps.length === 0 || r.result === "done" ? "protected" : r.result === "failed" ? "failed" : "recovering",
+          state: r.steps.length === 0 || r.result === "done" || ending(r) === "called off" ? "protected" : r.result === "failed" ? "failed" : "recovering",
           last_ready_at: options.snapshot?.(r, clock) ?? start - 2000, strict: false, warning: null,
         };
       });
@@ -95,7 +95,7 @@ export function script(group: Recovery[], options: { workers?: string[]; others?
 /** The recoveries that belong to the same dead server, so they play together. */
 export const together = (all: Recovery[], id: string): Recovery[] => {
   const chosen = all.find((r) => r.id === id);
-  if (!chosen?.steps.length) return [];
+  if (!chosen?.steps.length || ending(chosen) === "refused") return []; // nothing happened, so there is nothing to show
   if (byHand(chosen)) return [chosen];
   const began = (r: Recovery) => Math.min(...r.steps.map((s) => s.at));
   return [chosen, ...all.filter((r) => r !== chosen && r.steps.length > 0 && !byHand(r) && r.from === chosen.from && Math.abs(began(r) - began(chosen)) < 60_000)];
@@ -111,7 +111,7 @@ export const together = (all: Recovery[], id: string): Recovery[] => {
  */
 const CUT = Date.parse("2026-12-26T08:59:06.422Z");
 const moved = (id: string, machine: string, point: string, times: [suspected: string, fencing: string, choosing: string, retiring: string, restoring: string, rerouting: string, done: string]): Recovery => ({
-  id, machine, from: "worker-0", to: "worker-1", point, result: "done", reason: null,
+  id, machine, from: "worker-0", to: "worker-1", point, result: "done", reason: null, may_retry: false, refused: false,
   steps: times.map((at, n) => ({ step: STEPS[n]!, at: Date.parse(`2026-12-26T08:59:${at}Z`) })),
 });
 export const recorded: Recovery[] = [

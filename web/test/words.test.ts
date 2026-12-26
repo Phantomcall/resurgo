@@ -11,7 +11,7 @@ const machine = (name: string, change: Partial<Machine> = {}): Machine => ({
 const worker = (name: string, change: Partial<Worker> = {}): Worker => ({ name, health: "alive", power: "on", ...change });
 const dead: Partial<Worker> = { health: "dead", power: "unknown" };
 const recovery = (steps: [Step, number][], change: Partial<Recovery> = {}): Recovery => ({
-  id: "rec_1", machine: "shop", from: "worker-0", to: "worker-1", point: "p", result: "running", reason: null, steps: steps.map(([step, ago]) => ({ step, at: NOW - ago })), ...change,
+  id: "rec_1", machine: "shop", from: "worker-0", to: "worker-1", point: "p", result: "running", reason: null, may_retry: false, refused: false, steps: steps.map(([step, ago]) => ({ step, at: NOW - ago })), ...change,
 });
 const live = (machines: Machine[], workers: Worker[], recoveries: Recovery[] = [], change: Partial<Live> = {}): Live => ({
   link: "live", status: { machines, workers }, recoveries, alerts: [], heardAt: NOW, clockAhead: 0, problem: null, ...change,
@@ -84,6 +84,23 @@ test("a restore by hand never says that a server died", () => {
   assert.equal(after.head, "shop is back, with its memory.");
   assert.match(after.detail, /^It was restored by hand on worker-1, in 18\.3 seconds\./);
   assert.ok(![during, after].some((s) => /dead|gave up/.test(s.head + s.detail)));
+});
+
+test("a refused request changes nothing on the screen", () => {
+  const failure = recovery([["suspected", 9000], ["fencing", 7000]], { result: "failed", to: null, point: null, reason: "cannot confirm that worker-0 is off" });
+  const typo = recovery([["fencing", 1000]], { id: "rec_2", result: "failed", to: null, point: null, reason: "shop has no ready point pnt_typo", may_retry: true, refused: true });
+  const stuck = live([machine("shop", { state: "failed" })], [worker("worker-0", dead), worker("worker-1")], [failure]);
+  assert.deepEqual(say({ ...stuck, recoveries: [typo, failure] }), say(stuck));
+  assert.deepEqual(say(live([machine("shop")], two, [typo])), say(live([machine("shop")], two)));
+});
+
+test("a server that came back in time is good news, not a failed recovery", () => {
+  const off = (name: string, id: string) => recovery([["suspected", 12_000], ["fencing", 10_000]],
+    { id, machine: name, result: "failed", to: null, point: null, may_retry: true, reason: "worker-0 is alive again, so its power was not cut and nothing was restored" });
+  const s = say(live([machine("shop"), machine("mail")], two, [off("shop", "rec_1"), off("mail", "rec_2")]));
+  assert.deepEqual([s.tone, s.head], ["calm", "worker-0 came back by itself."]);
+  assert.equal(s.detail, "It was alive again before Resurgo cut its power, so mail and shop stayed there and nothing was moved.");
+  assert.equal(say(live([machine("shop", { last_ready_at: NOW - 9000 })], two, [off("shop", "rec_1")])).head, "shop’s next snapshot is late.");
 });
 
 test("every step where a recovery can stop has its own explanation", () => {

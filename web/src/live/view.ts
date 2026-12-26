@@ -15,6 +15,17 @@ export function snapshotAge(machine: Machine, clusterTime: number): number | nul
 /** Someone ran `resurgo restore`. No server had to die for it, so it starts at the second step. */
 export const byHand = (r: Pick<Recovery, "steps">) => r.steps.length > 0 && !r.steps.some((s) => s.step === "suspected");
 
+export type Ending = "running" | "back" | "refused" | "called off" | "failed";
+/** How a recovery ended. Only `failed` left a machine that should have been moved and wasn't. */
+export function ending(r: Recovery): Ending {
+  if (r.result !== "failed") return r.result === "done" ? "back" : "running";
+  if (r.refused) return "refused";
+  // Lifeline has no field for this one. If its words change, this is shown as a failure, never the other way round.
+  return r.may_retry && /is alive again, so its power was not cut/.test(r.reason ?? "") ? "called off" : "failed";
+}
+/** The machine stays down until a person does something. */
+export const needsPerson = (r: Recovery) => ending(r) === "failed" && !r.may_retry;
+
 export type StepView = {
   step: Step;
   state: "finished" | "current" | "stopped" | "waiting";

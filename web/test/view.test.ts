@@ -4,14 +4,14 @@ import { test } from "node:test";
 import type { Live } from "../src/live/connection.ts";
 import { type Recovery, type StepTime, recoveries } from "../src/live/contract.ts";
 import { parseEvidence, worstFirst } from "../src/live/evidence.ts";
-import { byHand, clusterNow, showing, snapshotAge, timings } from "../src/live/view.ts";
+import { byHand, clusterNow, ending, needsPerson, showing, snapshotAge, timings } from "../src/live/view.ts";
 
 const step = (name: StepTime["step"], at: number): StepTime => ({ step: name, at });
 const recovery = (change: Partial<Recovery>): Recovery => ({
-  id: "rec_1", machine: "shop", from: "worker-0", to: "worker-1", point: "pnt_1", result: "done", reason: null, steps: [], ...change,
+  id: "rec_1", machine: "shop", from: "worker-0", to: "worker-1", point: "pnt_1", result: "done", reason: null, may_retry: false, refused: false, steps: [], ...change,
 });
 
-/** Copied from results/manual-2026-12-26-lifeline: what Lifeline really saved, with the fields this page doesn't use. */
+/** Copied from results/manual-2026-12-26-lifeline, and the last two from manual-2026-12-26-restore-fixes: what Lifeline really saved, with the fields this page doesn't use. */
 const saved = JSON.parse(readFileSync(new URL("./recoveries.json", import.meta.url), "utf8")) as Record<string, unknown>;
 
 test("reads every kind of recovery that Lifeline saves", () => {
@@ -23,8 +23,21 @@ test("reads every kind of recovery that Lifeline saves", () => {
     ["shop", "worker-0", "worker-1", "done", true],
     ["shop", "worker-0", null, "failed", true],
     ["nobody", null, null, "failed", true],
+    ["nobody", null, null, "failed", true],
+    ["shop", "worker-0", null, "failed", false],
   ]);
   assert.match(all[2]!.reason!, /^cannot confirm that worker-0 is off/);
+});
+
+test("only a recovery that left a machine down is a failure", () => {
+  const { cut, power_broken, refused, alive_again } = saved;
+  const all = recoveries([cut, power_broken, refused, alive_again], "recoveries");
+  assert.deepEqual(all.map(ending), ["back", "failed", "refused", "called off"]);
+  assert.deepEqual(all.map(needsPerson), [false, true, false, false]);
+  // In other words, or from an API without these fields, it is shown as a failure rather than hidden.
+  assert.equal(ending({ ...all[3]!, reason: "the worker returned" }), "failed");
+  const [bare] = recoveries([{ ...(alive_again as object), may_retry: undefined, refused: undefined }], "recoveries");
+  assert.deepEqual([ending(bare!), needsPerson(bare!)], ["failed", true]);
 });
 
 test("a restore by hand has no dead server, so that step isn't listed", () => {

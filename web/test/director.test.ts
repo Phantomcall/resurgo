@@ -56,7 +56,7 @@ test("protected machines sit at different heights, so each finds its place free 
 
 test("a server that isn't confirmed off keeps an ember, and its machine never crosses", () => {
   const steps = [{ step: "suspected" as const, at: 1000 }, { step: "fencing" as const, at: 3000 }];
-  const failed: Recovery = { id: "r", machine: "a", from: "w0", to: null, point: null, result: "failed", reason: null, steps };
+  const failed: Recovery = { id: "r", machine: "a", from: "w0", to: null, point: null, result: "failed", reason: null, may_retry: false, refused: false, steps };
   const director = new Director();
   let last;
   for (let i = 0; i < 300; i++) {
@@ -111,6 +111,15 @@ test("a replay of a failure stops where it stopped", () => {
   const end = film.live(film.length);
   assert.equal(end.status!.machines[0]!.state, "failed");
   assert.deepEqual(end.status!.workers.map((w) => [w.name, w.health, w.power]), [["worker-0", "dead", "unknown"], ["worker-1", "alive", "on"]]);
+});
+
+test("a replay of a server that came back ends with everything where it was", () => {
+  const off: Recovery = { ...recorded[0]!, to: null, result: "failed", may_retry: true, reason: "worker-0 is alive again, so its power was not cut and nothing was restored", steps: recorded[0]!.steps.slice(0, 2) };
+  const film = script(together([off], off.id), { workers: ["worker-1"] });
+  assert.equal(film.live(film.marks[1]! + 0.1).status!.workers[0]!.health, "dead");
+  const end = film.live(film.length).status!;
+  assert.deepEqual([end.machines[0]!.state, end.machines[0]!.worker, end.workers[0]!.health, end.workers[0]!.power], ["protected", "worker-0", "alive", "on"]);
+  assert.deepEqual(together([{ ...off, refused: true }], off.id), []);
 });
 
 test("machines that lost the same server are replayed together", () => {
