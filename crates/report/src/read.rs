@@ -1,0 +1,262 @@
+//! Reads the saved runs, and refuses any that are broken or contradict themselves.
+
+use std::{collections::BTreeMap, fs, io::ErrorKind, path::Path};
+
+use jiff::Timestamp;
+use serde::{Deserialize, Serialize, de::DeserializeOwned};
+
+use crate::Problem;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Fault {
+    Power,
+    Network,
+    Pause,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Outcome {
+    Pass,
+    Fail,
+    NotRun,
+}
+
+/// `results/<run>/summary.json`, as agreed in section 8 of the PRD. Written by Quorum.
+#[derive(Debug, Clone, Deserialize)]
+struct Summary {
+    run: String,
+    fault: Fault,
+    strict: bool,
+    seed: u64,
+    commit: String,
+    fault_at: Timestamp,
+    /// `null` when the service never answered again.
+    #[serde(deserialize_with = "nullable")]
+    first_good_answer_ms: Option<u64>,
+    /// `null` when it could not be measured.
+    #[serde(deserialize_with = "nullable")]
+    data_lost_ms: Option<u64>,
+    writes_confirmed: u64,
+    promises: BTreeMap<String, Outcome>,
+    /// `null` when Lifeline never started a recovery.
+    #[serde(deserialize_with = "nullable")]
+    recovery: Option<String>,
+    result: Outcome,
+}
+
+/// `results/<run>/recovery.json`: one entry of `GET /v1/recoveries`, saved with the run.
+#[derive(Debug, Deserialize)]
+struct Recovery {
+    id: String,
+    machine: String,
+    from: String,
+    to: Option<String>,
+    steps: Vec<RecoveryStep>,
+}
+
+#[derive(Debug, Deserialize)]
+struct RecoveryStep {
+    step: String,
+    at: Timestamp,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Timeline {
+    pub machine: String,
+    pub from: String,
+    pub to: Option<String>,
+    pub steps: Vec<Step>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Step {
+    pub step: String,
+    /// Milliseconds after the fault.
+    pub after_ms: i64,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct Run {
+    pub run: String,
+    /// Made after the code freeze, so it is part of the published results.
+    pub counted: bool,
+    pub fault: Fault,
+    pub strict: bool,
+    pub seed: u64,
+    pub commit: String,
+    pub fault_at: Timestamp,
+    pub first_good_answer_ms: Option<u64>,
+    pub data_lost_ms: Option<u64>,
+    pub writes_confirmed: u64,
+    /// Promises 1 to 5, in order.
+    pub promises: [Outcome; 5],
+    pub result: Outcome,
+    pub recovery: Option<String>,
+    pub timeline: Option<Timeline>,
+}
+
+impl Run {
+    pub fn passed(&self) -> bool {
+        self.result == Outcome::Pass
+    }
+}
+
+pub struct Saved {
+    /// Oldest first.
+    pub runs: Vec<Run>,
+    /// `manual-…` folders: tests made by hand before Quorum existed.
+    pub manual: usize,
+}
+
+/// A plain `Option` would accept a missing field. The contract says every field is present.
+fn nullable<'de, D, T>(from: D) -> Result<Option<T>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: Deserialize<'de>,
+{
+    Option::deserialize(from)
+}
+
+pub fn runs(folder: &Path, counted_from: Timestamp) -> Result<Saved, Vec<Problem>> {
+    let cant_read = |e: std::io::Error| vec![Problem::new("results/", format!("Can't read it: {e}"))];
+    let mut saved = Saved { runs: Vec::new(), manual: 0 };
+    let mut problems = Vec::new();
+    for entry in fs::read_dir(folder).map_err(cant_read)? {
+        let entry = entry.map_err(cant_read)?;
+        if !entry.path().is_dir() {
+            continue;
+        }
+        let name = entry.file_name().to_string_lossy().into_owned();
+        if name.starts_with("manual-") {
+            saved.manual += 1;
+            continue;
+        }
+        match run(&entry.path(), &name, counted_from) {
+            Ok(run) => saved.runs.push(run),
+            Err(found) => problems.extend(found),
+        }
+    }
+    if !problems.is_empty() {
+        problems.sort_by(|a, b| a.place.cmp(&b.place));
+        return Err(problems);
+    }
+    saved.runs.sort_by(|a, b| (a.fault_at, &a.run).cmp(&(b.fault_at, &b.run)));
+    Ok(saved)
+}
+
+fn run(folder: &Path, name: &str, counted_from: Timestamp) -> Result<Run, Vec<Problem>> {
+    let place = format!("results/{name}/summary.json");
+    let summary: Summary = match json(&folder.join("summary.json")) {
+        Ok(Some(summary)) => summary,
+        Ok(None) => {
+            return Err(vec![Problem::new(
+                place,
+                "It is missing, so this run never finished. Find out why before you remove it: if Resurgo caused it, save it as a failed run.",
+            )]);
+        }
+        Err(what) => return Err(vec![Problem::new(place, what)]),
+    };
+
+    let mut wrong = contradictions(&summary, name);
+    let promises = promises(&summary.promises).unwrap_or_else(|what| {
+        wrong.push(what);
+        [Outcome::NotRun; 5]
+    });
+    let mut problems: Vec<_> = wrong.into_iter().map(|what| Problem::new(&place, what)).collect();
+
+    let timeline = match timeline(folder, &summary) {
+        Ok(timeline) => timeline,
+        Err(what) => {
+            problems.push(Problem::new(format!("results/{name}/recovery.json"), what));
+            None
+        }
+    };
+    if !problems.is_empty() {
+        return Err(problems);
+    }
+    Ok(Run {
+        counted: summary.fault_at >= counted_from,
+        run: summary.run,
+        fault: summary.fault,
+        strict: summary.strict,
+        seed: summary.seed,
+        commit: summary.commit,
+        fault_at: summary.fault_at,
+        first_good_answer_ms: summary.first_good_answer_ms,
+        data_lost_ms: summary.data_lost_ms,
+        writes_confirmed: summary.writes_confirmed,
+        promises,
+        result: summary.result,
+        recovery: summary.recovery,
+        timeline,
+    })
+}
+
+/// `Ok(None)` when there is no such file.
+fn json<T: DeserializeOwned>(path: &Path) -> Result<Option<T>, String> {
+    match fs::read_to_string(path) {
+        Ok(text) => serde_json::from_str(&text).map(Some).map_err(|e| format!("Not in the agreed format: {e}")),
+        Err(e) if e.kind() == ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(format!("Can't read it: {e}")),
+    }
+}
+
+fn promises(given: &BTreeMap<String, Outcome>) -> Result<[Outcome; 5], String> {
+    if !given.keys().map(String::as_str).eq(["1", "2", "3", "4", "5"]) {
+        let keys: Vec<_> = given.keys().map(String::as_str).collect();
+        return Err(format!("`promises` must have exactly 1 to 5, but it has: {}", keys.join(", ")));
+    }
+    let mut all = given.values().copied();
+    Ok(std::array::from_fn(|_| all.next().unwrap_or(Outcome::NotRun)))
+}
+
+/// A run that disagrees with itself must never become a number in the README.
+fn contradictions(s: &Summary, folder: &str) -> Vec<String> {
+    let mut wrong = Vec::new();
+    if s.run != folder {
+        wrong.push(format!("It says it is run `{}`, but its folder is `{folder}`.", s.run));
+    }
+    if s.commit.trim().is_empty() {
+        wrong.push("`commit` is empty, so nobody can tell which code was tested.".into());
+    }
+    if s.result == Outcome::NotRun {
+        wrong.push("`result` must be pass or fail.".into());
+    }
+    if s.result == Outcome::Pass {
+        for (number, outcome) in &s.promises {
+            let applies = number != "5" || s.strict;
+            if applies && *outcome != Outcome::Pass {
+                let state = if *outcome == Outcome::Fail { "failed" } else { "was not checked" };
+                wrong.push(format!("`result` is pass, but promise {number} {state}."));
+            }
+        }
+    }
+    if !s.strict && s.promises.get("5").is_some_and(|p| *p != Outcome::NotRun) {
+        wrong.push("Promise 5 has a result, but this run was not in strict mode. It must be not_run.".into());
+    }
+    if s.promises.get("4") == Some(&Outcome::Pass) && s.first_good_answer_ms.is_none() {
+        wrong.push("Promise 4 passed, but `first_good_answer_ms` is null: the service never answered.".into());
+    }
+    wrong
+}
+
+fn timeline(folder: &Path, summary: &Summary) -> Result<Option<Timeline>, String> {
+    let Some(recovery) = json::<Recovery>(&folder.join("recovery.json"))? else {
+        return Ok(None);
+    };
+    if summary.recovery.as_ref() != Some(&recovery.id) {
+        let expected = summary.recovery.as_deref().unwrap_or("none");
+        return Err(format!("It is recovery `{}`, but summary.json names `{expected}`.", recovery.id));
+    }
+    let mut steps: Vec<Step> = Vec::new();
+    for RecoveryStep { step, at } in recovery.steps {
+        let after_ms = at.as_millisecond() - summary.fault_at.as_millisecond();
+        if after_ms < steps.last().map_or(0, |last| last.after_ms) {
+            return Err(format!("Step `{step}` is earlier than the fault or the step before it. Check the clocks."));
+        }
+        steps.push(Step { step, after_ms });
+    }
+    Ok(Some(Timeline { machine: recovery.machine, from: recovery.from, to: recovery.to, steps }))
+}
