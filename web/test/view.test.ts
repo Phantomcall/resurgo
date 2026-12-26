@@ -37,6 +37,10 @@ test("only a recovery that left a machine down is a failure", () => {
   // Newer records have a field for it, and then the words don't matter.
   const [newer] = recoveries([{ ...(alive_again as object), called_off: true, reason: "the worker returned" }], "recoveries");
   assert.deepEqual([ending(newer!), needsPerson(newer!)], ["called off", false]);
+  // The server is back, but Lifeline had already asked for its power to be cut: the machine was left there as well.
+  const asked = "worker-0 is alive again, but Lifeline had asked for its power to be cut. Nothing was restored. If the power was cut, shop started again without its memory";
+  const [cut_asked] = recoveries([{ ...(alive_again as object), called_off: false, cuts: { "worker-0": "2026-12-26T18:00:00Z" }, reason: asked }], "recoveries");
+  assert.deepEqual([ending(cut_asked!), needsPerson(cut_asked!), ending({ ...cut_asked!, may_retry: false })], ["called off", false, "failed"]);
   // Without the field and in other words, or from an API that leaves these fields out, it is shown as a failure rather than hidden.
   assert.equal(ending({ ...all[3]!, reason: "the worker returned" }), "failed");
   const [bare] = recoveries([{ ...(alive_again as object), may_retry: undefined, refused: undefined }], "recoveries");

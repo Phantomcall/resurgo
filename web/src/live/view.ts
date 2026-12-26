@@ -24,13 +24,15 @@ export function silentFor(w: Worker, live: Live): number | null {
 /** Someone ran `resurgo restore`. No server had to die for it, so it starts at the second step. */
 export const byHand = (r: Pick<Recovery, "steps">) => r.steps.length > 0 && !r.steps.some((s) => s.step === "suspected");
 
+const LEFT_THERE = / is alive again, (so its power was not cut|but Lifeline had asked for its power to be cut)/;
 export type Ending = "running" | "back" | "refused" | "called off" | "failed";
 /** How a recovery ended. Only `failed` left a machine that should have been moved and wasn't. */
 export function ending(r: Recovery): Ending {
   if (r.result !== "failed") return r.result === "done" ? "back" : "running";
   if (r.refused) return "refused";
-  // Records that Lifeline saved before it had this field only have these words.
-  return r.called_off || (r.may_retry && /is alive again, so its power was not cut/.test(r.reason ?? "")) ? "called off" : "failed";
+  // Lifeline doesn't set the field when it had already asked for a power cut, but it left the machine there all the
+  // same. Then only the words say so, as in records from before it had the field.
+  return r.called_off || (r.may_retry && LEFT_THERE.test(r.reason ?? "")) ? "called off" : "failed";
 }
 /** The machine stays down until a person does something. */
 export const needsPerson = (r: Recovery) => ending(r) === "failed" && !r.may_retry;

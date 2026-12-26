@@ -46,7 +46,7 @@ export type Recovery = {
   may_retry: boolean;
   /** A restore by hand that was turned down before anything was done. It says nothing about the machine. */
   refused: boolean;
-  /** The server was alive again before its power was cut, so the machine was left there. It may have restarted. */
+  /** The server was alive again before Lifeline asked for its power to be cut, so the machine was left there. It may have restarted. */
   called_off: boolean;
   steps: StepTime[];
 };
