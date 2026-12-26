@@ -1,0 +1,34 @@
+{
+  "id": "rec_1798308852517",
+  "machine": "nobody",
+  "from": null,
+  "to": null,
+  "point": null,
+  "result": "failed",
+  "reason": "no protected machine is called nobody. `resurgo status` lists them",
+  "steps": [
+    {
+      "step": "fencing",
+      "at": "2026-12-26T18:14:12.517210823Z"
+    }
+  ],
+  "request": "1798308852515767681",
+  "only_point": null,
+  "old": {
+    "id": "",
+    "name": "nobody",
+    "labels": {},
+    "tags": [],
+    "worker": null,
+    "phase": "Stopped",
+    "nets": [],
+    "memory": 0,
+    "called_off": null
+  },
+  "ports": [],
+  "tried": [],
+  "new_machine": null,
+  "may_retry": true,
+  "retired": false,
+  "refused": true
+}

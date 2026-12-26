@@ -76,9 +76,11 @@ impl<C: Cluster, P: Power> Engine<C, P> {
         for recovery in engine.context.journal.load()? {
             if recovery.is_running() {
                 tracing::warn!(recovery = recovery.id, step = recovery.step().name(), "carrying on after a restart");
-                engine.running.spawn(recover::run(engine.context.clone(), recovery.clone()));
+                engine.running.spawn(recover::carry_on(engine.context.clone(), recovery.clone()));
             }
-            engine.latest.insert(recovery.machine.clone(), recovery);
+            if !recovery.refused {
+                engine.latest.insert(recovery.machine.clone(), recovery);
+            }
         }
         Ok(engine)
     }
@@ -179,6 +181,17 @@ impl<C: Cluster, P: Power> Engine<C, P> {
     }
 
     async fn begin(&mut self, recovery: Recovery) {
+        if recovery.refused {
+            tracing::warn!(
+                machine = recovery.machine,
+                "not restored: {}",
+                recovery.reason.as_deref().unwrap_or_default()
+            );
+            if let Err(error) = self.context.journal.save(&recovery) {
+                tracing::error!("ALERT: {error:#}");
+            }
+            return;
+        }
         if let Some((.., task)) = self.snapshots.remove(&recovery.machine) {
             task.abort();
             let _ = task.await;
@@ -295,10 +308,13 @@ pub fn new_recovery<C, P>(
         tried: Vec::new(),
         new_machine: None,
         may_retry: false,
+        retired: false,
+        refused: false,
     }
 }
 
-/// The recovery that answers a request. The machine may be running, or be gone since a recovery that failed.
+/// The recovery that answers a request. The machine may be running, stopped, or gone. `last` is the newest recovery of
+/// it that was not refused.
 pub fn requested<C, P>(
     context: &Context<C, P>,
     request: &Request,
@@ -306,42 +322,75 @@ pub fn requested<C, P>(
     last: Option<&Recovery>,
 ) -> Recovery {
     let now = Timestamp::now();
-    let named: Vec<_> = machines.iter().filter(|one| one.is_protected() && one.name == request.machine).collect();
-    let (old, ports, reason) = match (named.as_slice(), last) {
-        // A port may still lead to the copy before this one.
-        ([one], Some(last)) if last.result == Outcome::Failed => ((*one).clone(), last.ports.clone(), None),
-        ([one], _) => ((*one).clone(), Vec::new(), None),
-        ([], Some(last)) => (last.old.clone(), last.ports.clone(), None),
-        (several, _) => {
-            let nothing = Machine {
-                id: String::new(),
-                name: request.machine.clone(),
-                labels: BTreeMap::new(),
-                tags: Vec::new(),
-                worker: None,
-                phase: Phase::Stopped,
-                nets: Vec::new(),
-                memory: 0,
-                called_off: None,
-            };
-            let reason = if several.is_empty() {
-                format!("no protected machine is called {}. `resurgo status` lists them", request.machine)
-            } else {
-                format!("{} protected machines are called {}", several.len(), request.machine)
-            };
-            (nothing, Vec::new(), Some(reason))
-        }
-    };
+    let found = to_replace(&request.machine, machines, last);
+    let refusal = found.as_ref().err().cloned();
+    let old = found.unwrap_or_else(|_| Machine {
+        id: String::new(),
+        name: request.machine.clone(),
+        labels: BTreeMap::new(),
+        tags: Vec::new(),
+        worker: None,
+        phase: Phase::Stopped,
+        nets: Vec::new(),
+        memory: 0,
+        called_off: None,
+    });
     let mut recovery = new_recovery(context, &old, now, last);
     recovery.machine = request.machine.clone();
     recovery.steps = vec![StepAt { step: Step::Fencing, at: now }];
     recovery.request = Some(request.id.clone());
     recovery.only_point = request.point.clone();
-    recovery.ports = ports;
-    if reason.is_some() {
+    if let Some(reason) = refusal {
         recovery.result = Outcome::Failed;
         recovery.may_retry = true;
-        recovery.reason = reason;
+        recovery.refused = true;
+        recovery.reason = Some(reason);
+        return recovery;
+    }
+    let there = machines.iter().any(|machine| machine.id == old.id);
+    if let Some(last) = last {
+        // A port may still lead to the copy before this one, and virtax forgets which ports led to one that is gone.
+        if last.result == Outcome::Failed || !there {
+            recovery.ports.clone_from(&last.ports);
+        }
+        // A stopped machine has no worker in virtax, but its last copy may run on where virtax cannot reach it.
+        let (id, worker) = last.newest_copy();
+        if id == old.id && recovery.from.is_none() {
+            recovery.from = worker.map(Into::into);
+        }
+        recovery.retired = !there && last.retired && last.new_machine.is_none();
     }
     recovery
+}
+
+/// The machine that a restore by hand has to stop and replace, or why it is refused. One that virtax no longer lists
+/// is answered as the last recovery knew it.
+fn to_replace(name: &str, machines: &[Machine], last: Option<&Recovery>) -> Result<Machine, String> {
+    let protected: Vec<_> = machines.iter().filter(|one| one.is_protected() && one.name == name).collect();
+    match (protected.as_slice(), last) {
+        ([one], _) => return Ok((*one).clone()),
+        ([], None) => return Err(format!("no protected machine is called {name}. `resurgo status` lists them")),
+        ([], Some(_)) => {}
+        (several, _) => return Err(format!("{} protected machines are called {name}", several.len())),
+    }
+    // Someone may have taken the label off the last copy, or renamed it. It still has to stop before a new one starts.
+    let last = last.expect("it was just checked");
+    let (id, worker) = last.newest_copy();
+    if let Some(copy) = machines.iter().find(|machine| machine.id == id) {
+        if copy.name == name {
+            return Ok(copy.clone());
+        }
+        return Err(format!(
+            "the last copy of {name}, {id}, is now called {:?}. Name it {name} again first",
+            copy.name
+        ));
+    }
+    if let Some(other) = machines.iter().find(|machine| machine.name == name) {
+        return Err(format!(
+            "{} is called {name} but is not protected, so a restore would make a second one. Remove or rename it, or \
+             protect it with the label {PROTECT}=true",
+            other.id
+        ));
+    }
+    Ok(Machine { id: id.to_owned(), worker: worker.map(Into::into), ..last.old.clone() })
 }

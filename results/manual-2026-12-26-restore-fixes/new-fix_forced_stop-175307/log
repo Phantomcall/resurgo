@@ -1,0 +1,21 @@
+[17:53:42.941] the network of worker-0 is cut, and it runs on
+[17:54:26.002] ok    fencing failed cannot confirm that worker-0 is off, so nothing was restored: `echo cannot; exit 1` failed (exit status: 1): 
+[17:54:27.016] stopped by force: [('running', 'worker-0')]
+[17:54:27.029] and removed: []
+[17:54:59.642] Lifeline is running, so it does the restore
+2026-12-26T17:54:27.216050942Z  fencing
+Error: not restored: cannot confirm that worker-0 is off, so nothing was restored: `echo cannot; exit 1` failed (exit status: 1):
+[17:54:59.679] ok    no second copy while the old one may run worker-0 is on, running in virtax: 0
+[17:55:32.889] Lifeline is running, so it does the restore
+2026-12-26T17:55:01.688280561Z  fencing
+2026-12-26T17:55:31.912194764Z  choosing
+2026-12-26T17:55:31.914759026Z  retiring
+2026-12-26T17:55:31.937700862Z  restoring
+2026-12-26T17:55:32.151969079Z  rerouting
+2026-12-26T17:55:32.825695342Z  done
+shop runs on worker-1 from pnt_d711a644b4a6ee001181
+[17:55:32.904] ok    with power control fixed, worker-0 is powered off first 0
+[17:55:32.913] ok    one copy runs [('mch_6c93c1810c78b58752fa', 'running', 'worker-1')]
+[17:55:32.918] ok    the port leads to it, with its memory {'counter': 247, 'boot': '8cd84cbe', 'disk': 246}
+[17:56:05.514] ok    still one copy after worker-0 is back [('mch_6c93c1810c78b58752fa', 'running', 'worker-1')]
+[17:56:05.521] fix_forced_stop: 6 of 6 checks passed

@@ -1,0 +1,72 @@
+{
+  "id": "rec_1798308747384",
+  "machine": "shop",
+  "from": "worker-0",
+  "to": "worker-1",
+  "point": "pnt_adc245db3c3dec7e568d",
+  "result": "done",
+  "reason": null,
+  "steps": [
+    {
+      "step": "fencing",
+      "at": "2026-12-26T18:12:27.384990939Z"
+    },
+    {
+      "step": "choosing",
+      "at": "2026-12-26T18:12:39.470729655Z"
+    },
+    {
+      "step": "retiring",
+      "at": "2026-12-26T18:12:39.473896598Z"
+    },
+    {
+      "step": "restoring",
+      "at": "2026-12-26T18:12:39.505796004Z"
+    },
+    {
+      "step": "rerouting",
+      "at": "2026-12-26T18:12:39.930573005Z"
+    },
+    {
+      "step": "done",
+      "at": "2026-12-26T18:12:40.863506095Z"
+    }
+  ],
+  "request": "1798308747382319717",
+  "only_point": null,
+  "old": {
+    "id": "mch_cdcef5278f78cc01bf8e",
+    "name": "shop",
+    "labels": {
+      "resurgo/protect": "true"
+    },
+    "tags": [
+      "lab"
+    ],
+    "worker": "worker-0",
+    "phase": "Running",
+    "nets": [
+      {
+        "name": "eth0",
+        "names": [
+          "shop"
+        ]
+      }
+    ],
+    "memory": 536870912,
+    "called_off": null
+  },
+  "ports": [
+    {
+      "id": "prt_e038c08342fcdef7df31",
+      "net": "eth0",
+      "port": 8080,
+      "tcp": true
+    }
+  ],
+  "tried": [],
+  "new_machine": "mch_5eea0ad31bccfe6c71fa",
+  "may_retry": false,
+  "retired": true,
+  "refused": false
+}

@@ -1,0 +1,61 @@
+[18:03:01.304] POWER CUT on worker-0, Lifeline is to be killed at suspected
+[18:03:07.093] Lifeline killed 0.10 s into it, at no recovery yet
+[18:03:25.861] ok    killed at suspected: rec_1798308203098 is done ['suspected', 'fencing', 'choosing', 'retiring', 'restoring', 'rerouting', 'done']
+[18:03:25.862] shop: answers again 23.0 s after the cut. Counter 256 before, 252 after
+[18:03:25.862] ok    shop: same boot id and the counter goes on boot c3c09ab8 and c3c09ab8
+[18:03:25.862] ok    shop: the second disk is from the same moment as the memory memory 252, disk 248
+[18:03:25.869] ok    shop: one copy, running on worker-1 [('mch_76174040e61b98c121ac', 'running', 'worker-1')]
+[18:03:26.717] ok    shop: its internal name leads to the new copy {'counter': 276, 'boot': 'c3c09ab8', 'disk': 276}
+[18:03:59.240] ok    shop: still one copy after worker-0 is back [('mch_76174040e61b98c121ac', 'running', 'worker-1')]
+[18:04:00.093] ok    shop: still counting ({'counter': 594, 'boot': 'c3c09ab8', 'disk': 593}, {'counter': 601, 'boot': 'c3c09ab8', 'disk': 600})
+[18:04:02.806] POWER CUT on worker-1, Lifeline is to be killed at fencing
+[18:04:11.623] Lifeline killed 0.02 s into it, at fencing
+[18:04:15.378] ok    killed at fencing: rec_1798308251597 is done ['suspected', 'fencing', 'choosing', 'retiring', 'restoring', 'rerouting', 'done']
+[18:04:15.378] shop: answers again 11.2 s after the cut. Counter 627 before, 604 after
+[18:04:15.378] ok    shop: same boot id and the counter goes on boot c3c09ab8 and c3c09ab8
+[18:04:15.378] ok    shop: the second disk is from the same moment as the memory memory 604, disk 601
+[18:04:15.388] ok    shop: one copy, running on worker-0 [('mch_3d005b9a0dbc47d38a60', 'running', 'worker-0')]
+[18:04:16.171] ok    shop: its internal name leads to the new copy {'counter': 626, 'boot': 'c3c09ab8', 'disk': 626}
+[18:04:49.244] ok    shop: still one copy after worker-1 is back [('mch_3d005b9a0dbc47d38a60', 'running', 'worker-0')]
+[18:04:50.202] ok    shop: still counting ({'counter': 952, 'boot': 'c3c09ab8', 'disk': 950}, {'counter': 957, 'boot': 'c3c09ab8', 'disk': 957})
+[18:04:52.706] POWER CUT on worker-0, Lifeline is to be killed at choosing
+[18:05:01.673] Lifeline killed 0.00 s into it, at choosing
+[18:05:05.428] ok    killed at choosing: rec_1798308301628 is done ['suspected', 'fencing', 'choosing', 'retiring', 'restoring', 'rerouting', 'done']
+[18:05:05.428] shop: answers again 11.4 s after the cut. Counter 981 before, 953 after
+[18:05:05.428] ok    shop: same boot id and the counter goes on boot c3c09ab8 and c3c09ab8
+[18:05:05.428] ok    shop: the second disk is from the same moment as the memory memory 953, disk 950
+[18:05:05.439] ok    shop: one copy, running on worker-1 [('mch_229844de2c1bfb39450a', 'running', 'worker-1')]
+[18:05:06.331] ok    shop: its internal name leads to the new copy {'counter': 975, 'boot': 'c3c09ab8', 'disk': 974}
+[18:05:40.496] ok    shop: still one copy after worker-0 is back [('mch_229844de2c1bfb39450a', 'running', 'worker-1')]
+[18:05:41.005] ok    shop: still counting ({'counter': 1307, 'boot': 'c3c09ab8', 'disk': 1305}, {'counter': 1312, 'boot': 'c3c09ab8', 'disk': 1311})
+[18:05:42.388] POWER CUT on worker-1, Lifeline is to be killed at retiring
+[18:05:51.741] Lifeline killed 0.02 s into it, at retiring
+[18:05:55.497] ok    killed at retiring: rec_1798308351678 is done ['suspected', 'fencing', 'choosing', 'retiring', 'restoring', 'rerouting', 'done']
+[18:05:55.498] shop: answers again 11.9 s after the cut. Counter 1325 before, 1301 after
+[18:05:55.498] ok    shop: same boot id and the counter goes on boot c3c09ab8 and c3c09ab8
+[18:05:55.498] ok    shop: the second disk is from the same moment as the memory memory 1301, disk 1297
+[18:05:55.512] ok    shop: one copy, running on worker-0 [('mch_0bf0b8072e75f18111a8', 'running', 'worker-0')]
+[18:05:56.272] ok    shop: its internal name leads to the new copy {'counter': 1321, 'boot': 'c3c09ab8', 'disk': 1320}
+[18:06:29.444] ok    shop: still one copy after worker-1 is back [('mch_0bf0b8072e75f18111a8', 'running', 'worker-0')]
+[18:06:30.377] ok    shop: still counting ({'counter': 1647, 'boot': 'c3c09ab8', 'disk': 1645}, {'counter': 1652, 'boot': 'c3c09ab8', 'disk': 1652})
+[18:06:31.272] POWER CUT on worker-0, Lifeline is to be killed at restoring
+[18:06:42.005] Lifeline killed 0.69 s into it, at rerouting
+[18:06:45.009] ok    killed at restoring: rec_1798308401246 is done ['suspected', 'fencing', 'choosing', 'retiring', 'restoring', 'rerouting', 'done']
+[18:06:45.010] shop: answers again 11.5 s after the cut. Counter 1660 before, 1650 after
+[18:06:45.010] ok    shop: same boot id and the counter goes on boot c3c09ab8 and c3c09ab8
+[18:06:45.010] ok    shop: the second disk is from the same moment as the memory memory 1650, disk 1646
+[18:06:45.019] ok    shop: one copy, running on worker-1 [('mch_c2845b6b5d06a528c563', 'running', 'worker-1')]
+[18:06:45.869] ok    shop: its internal name leads to the new copy {'counter': 1680, 'boot': 'c3c09ab8', 'disk': 1678}
+[18:07:18.499] ok    shop: still one copy after worker-0 is back [('mch_c2845b6b5d06a528c563', 'running', 'worker-1')]
+[18:07:19.162] ok    shop: still counting ({'counter': 1996, 'boot': 'c3c09ab8', 'disk': 1995}, {'counter': 2001, 'boot': 'c3c09ab8', 'disk': 1998})
+[18:07:23.133] POWER CUT on worker-1, Lifeline is to be killed at rerouting
+[18:07:33.035] Lifeline killed 0.54 s into it, at rerouting
+[18:07:36.039] ok    killed at rerouting: rec_1798308452013 is done ['suspected', 'fencing', 'choosing', 'retiring', 'restoring', 'rerouting', 'done']
+[18:07:36.039] shop: answers again 10.3 s after the cut. Counter 2040 before, 2002 after
+[18:07:36.040] ok    shop: same boot id and the counter goes on boot c3c09ab8 and c3c09ab8
+[18:07:36.040] ok    shop: the second disk is from the same moment as the memory memory 2002, disk 1999
+[18:07:36.048] ok    shop: one copy, running on worker-0 [('mch_21d938971b1f087bd678', 'running', 'worker-0')]
+[18:07:36.896] ok    shop: its internal name leads to the new copy {'counter': 2035, 'boot': 'c3c09ab8', 'disk': 2034}
+[18:08:09.554] ok    shop: still one copy after worker-1 is back [('mch_21d938971b1f087bd678', 'running', 'worker-0')]
+[18:08:10.198] ok    shop: still counting ({'counter': 2351, 'boot': 'c3c09ab8', 'disk': 2351}, {'counter': 2356, 'boot': 'c3c09ab8', 'disk': 2353})
+[18:08:10.218] kill: 42 of 42 checks passed

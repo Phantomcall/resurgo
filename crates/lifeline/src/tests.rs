@@ -237,7 +237,14 @@ async fn survive(scene: Scene, plan: Plan) -> Option<Step> {
     }
 
     let context = format!("{scene:?}, {plan:?}");
-    whole(&fake, &context);
+    let runs_on = whole(&fake, &context);
+    if plan.trouble == Trouble::Return && runs_on == "w0" {
+        // It was back before its power was cut, so it was left alone.
+        let all = recoveries(dir.path());
+        assert_eq!((all.len(), all[0].result, all[0].step()), (1, Outcome::Failed, Step::Fencing), "{context}");
+        assert!(all[0].may_retry && fake.state().machines.contains_key(&old), "{context}");
+        return None;
+    }
     let point = if matches!(scene, Scene::BrokenPoint) { &points[1] } else { &points[2] };
     let all = recoveries(dir.path());
     assert_eq!((all.len(), all[0].result, all[0].point.as_ref()), (1, Outcome::Done, Some(point)), "{context}");
@@ -253,7 +260,7 @@ async fn a_copy_that_was_made_twice_is_removed() {
     let (fake, _, points, dir) = Scene::Plain.set();
     let copy = |id: &str, phase| {
         let mut machine = fake.state().named("shop")[0].clone();
-        machine.labels.insert(RECOVERY.into(), "rec_0001".into());
+        machine.labels.insert(RECOVERY.into(), recoveries(dir.path())[0].id.clone());
         Machine { id: id.into(), worker: Some("w1".into()), phase, ..machine }
     };
     let (first, second) = (copy("made_1", Phase::Running), copy("made_2", Phase::Stopped));
@@ -543,7 +550,7 @@ async fn the_new_copy_is_protected_and_survives_the_next_failure() {
     assert_eq!(whole(&fake, "second"), "w0");
     running.abort();
     let all = recoveries(dir.path());
-    assert_eq!(all.iter().map(|one| one.id.as_str()).collect::<Vec<_>>(), ["rec_0001", "rec_0002"]);
+    assert_eq!(all.len(), 2);
     assert_ne!(all[0].point, all[1].point, "the second used a point of the new copy");
 }
 
@@ -772,4 +779,333 @@ async fn strict_mode_covers_one_machine_only() {
     fake.state().machines.get_mut(&id).unwrap().labels.clear();
     strictly(&fake, dir.path(), next, Duration::from_secs(10)).await;
     assert!(!fake.state().confirmed.is_empty());
+}
+
+/// The label was taken off a restored machine, and someone then restores it by name.
+#[tokio::test(start_paused = true)]
+async fn probe_restore_after_label_removed() {
+    let (fake, ..) = cluster();
+    let dir = state_dir();
+    fake.state().cut_power("w0");
+    lifeline(&fake, dir.path(), 60).await;
+    assert_eq!(whole(&fake, "after the recovery"), "w1");
+    fake.state().power_on("w0");
+    let id = fake.state().named("shop")[0].id.clone();
+    fake.state().machines.get_mut(&id).unwrap().labels.remove(PROTECT);
+    ask(dir.path(), "r1", "shop", None);
+    lifeline(&fake, dir.path(), 60).await;
+    let state = fake.state();
+    assert!(
+        state.breaches.is_empty() && state.executing.len() == 1,
+        "{} copies run, {:?}",
+        state.executing.len(),
+        state.breaches.first()
+    );
+}
+
+/// Fencing failed, someone force-stops the record, then restores by hand.
+#[tokio::test(start_paused = true)]
+async fn probe_restore_after_forced_stop() {
+    let (fake, old, _) = cluster();
+    let dir = state_dir();
+    fake.state().power_is_broken = true;
+    fake.state().seem_dead("w0");
+    lifeline(&fake, dir.path(), 120).await;
+    assert_eq!(recoveries(dir.path())[0].result, Outcome::Failed);
+    fake.force_stop(&old).await.unwrap();
+    ask(dir.path(), "r1", "shop", None);
+    lifeline(&fake, dir.path(), 90).await;
+    let state = fake.state();
+    assert!(
+        state.breaches.is_empty() && state.executing.len() == 1,
+        "{} copies run, {:?}",
+        state.executing.len(),
+        state.breaches.first()
+    );
+}
+
+/// The state directory is new, and another machine still carries the label of the old rec_0001.
+#[tokio::test(start_paused = true)]
+async fn probe_recovery_ids_repeat() {
+    let (fake, ..) = cluster();
+    let dir = state_dir();
+    let billing = fake.state().add_machine("billing", "w1");
+    fake.state().machines.get_mut(&billing).unwrap().labels.insert(RECOVERY.into(), "rec_0001".into());
+    fake.state().cut_power("w0");
+    lifeline(&fake, dir.path(), 60).await;
+    let result = recoveries(dir.path())[0].result;
+    let state = fake.state();
+    assert!(
+        state.named("shop").iter().any(|m| state.executing.contains_key(&m.id))
+            && state.executing.contains_key(&billing),
+        "recovery says {result:?}, shop records: {}, shop's port leads to {}, billing is {billing}",
+        state.named("shop").len(),
+        state.routes["port-shop"]
+    );
+}
+
+/// Lifeline died while fencing. The worker is long back and healthy when Lifeline starts again.
+#[tokio::test(start_paused = true)]
+async fn probe_restart_cuts_a_healthy_worker() {
+    let (fake, old, _) = cluster();
+    let dir = state_dir();
+    let context = setting(&fake, dir.path());
+    let machine = fake.state().machines[&old].clone();
+    let mut recovery = new_recovery(&context, &machine, Timestamp::now(), None);
+    recovery.steps.push(StepAt { step: Step::Fencing, at: Timestamp::now() });
+    context.journal.save(&recovery).unwrap();
+    drop(context);
+    assert!(fake.state().workers["w0"].alive);
+    lifeline(&fake, dir.path(), 60).await;
+    assert!(!fake.state().powered_off.contains("w0"), "the healthy worker w0 was powered off");
+}
+
+/// Fencing failed, and a person stops the record by force, or even removes it. The old copy runs on, cut off.
+async fn stopped_only_on_paper(removed: bool) -> (Fake, TempDir) {
+    let (fake, old, _) = cluster();
+    let dir = state_dir();
+    fake.state().power_is_broken = true;
+    fake.state().seem_dead("w0");
+    lifeline(&fake, dir.path(), 120).await;
+    fake.force_stop(&old).await.unwrap();
+    if removed {
+        fake.state().machines.remove(&old);
+    }
+    (fake, dir)
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_restore_by_hand_waits_for_the_power_of_a_machine_stopped_on_paper() {
+    for removed in [false, true] {
+        let (fake, dir) = stopped_only_on_paper(removed).await;
+        // A typo in between must not make Lifeline forget where the old copy is.
+        ask(dir.path(), "r1", "shop", Some("pnt_typo"));
+        lifeline(&fake, dir.path(), 60).await;
+        ask(dir.path(), "r2", "shop", None);
+        lifeline(&fake, dir.path(), 120).await;
+        let all = recoveries(dir.path());
+        assert!(all[2].reason.as_ref().unwrap().contains("cannot confirm that w0 is off"), "{:?}", all[2].reason);
+        assert_eq!(fake.state().executing.len(), 1, "removed: {removed}");
+
+        fake.state().power_is_broken = false;
+        fake.state().breaches.clear();
+        ask(dir.path(), "r3", "shop", None);
+        lifeline(&fake, dir.path(), 90).await;
+        assert_eq!(recoveries(dir.path())[3].result, Outcome::Done);
+        let state = fake.state();
+        assert!(state.powered_off.contains("w0"));
+        assert_eq!(state.executing.values().collect::<Vec<_>>(), ["w1"], "removed: {removed}");
+        assert_eq!(state.routes["port-shop"], state.named("shop")[0].id, "removed: {removed}");
+    }
+}
+
+/// Lifeline is killed, or virtax is away, during such a restore: at every fourth call while it only waits to be sure of
+/// the workers, and at every single one after that.
+#[test]
+fn trouble_during_a_restore_by_hand_leaves_one_copy() {
+    let ready = || async {
+        let (fake, dir) = stopped_only_on_paper(false).await;
+        fake.state().power_is_broken = false;
+        ask(dir.path(), "r1", "shop", None);
+        fake.plan(None);
+        (fake, dir)
+    };
+    let (fenced, calls) = simulated(async {
+        let (fake, dir) = ready().await;
+        let mut fenced = 0;
+        let watch = async {
+            while recoveries(dir.path()).get(1).is_none_or(Recovery::is_running) {
+                if recoveries(dir.path()).get(1).is_none_or(|one| one.step() == Step::Fencing) {
+                    fenced = fake.calls();
+                }
+                sleep(Duration::from_millis(20)).await;
+            }
+        };
+        tokio::select! {
+            () = watch => {}
+            () = lifeline(&fake, dir.path(), 200) => panic!("it takes too long"),
+        }
+        (fenced, fake.calls())
+    });
+    let moments: Vec<_> = (0..fenced.saturating_sub(12)).step_by(4).chain(fenced.saturating_sub(12)..calls).collect();
+    let mut cases = Vec::new();
+    for trouble in [Trouble::Kill, Trouble::Outage] {
+        for after_effect in [false, true] {
+            cases.extend(moments.iter().map(|&at| Plan { trouble, at, after_effect }));
+        }
+    }
+    let killed_in = each(&cases, |&plan| {
+        simulated(async {
+            let (fake, dir) = ready().await;
+            fake.plan(Some(plan));
+            lifeline(&fake, dir.path(), 150).await;
+            let step = recoveries(dir.path()).get(1).map(Recovery::step);
+            fake.plan(None);
+            lifeline(&fake, dir.path(), 60).await;
+            assert_eq!(whole(&fake, &format!("{plan:?}")), "w1");
+            step.filter(|_| plan.trouble == Trouble::Kill)
+        })
+    });
+    println!("{} cases, {fenced} of {calls} calls while fencing", cases.len());
+    let killed_in: BTreeSet<_> = killed_in.into_iter().flatten().collect();
+    for step in [Step::Fencing, Step::Choosing, Step::Retiring, Step::Restoring, Step::Rerouting] {
+        assert!(killed_in.contains(&step), "never killed in {}", step.name());
+    }
+}
+
+/// The restored copy was stopped by force while its worker was cut off, and the last recovery was a success.
+#[tokio::test(start_paused = true)]
+async fn a_restored_copy_that_is_stopped_on_paper_is_not_doubled() {
+    for removed in [false, true] {
+        let (fake, ..) = cluster();
+        let dir = state_dir();
+        fake.state().cut_power("w0");
+        lifeline(&fake, dir.path(), 60).await;
+        fake.state().power_on("w0");
+        fake.state().seem_dead("w1");
+        let id = fake.state().named("shop")[0].id.clone();
+        fake.force_stop(&id).await.unwrap();
+        if removed {
+            fake.state().machines.remove(&id);
+        }
+        ask(dir.path(), "r1", "shop", None);
+        lifeline(&fake, dir.path(), 90).await;
+        let state = fake.state();
+        assert!(state.powered_off.contains("w1"), "removed: {removed}");
+        assert_eq!(state.executing.values().collect::<Vec<_>>(), ["w0"], "removed: {removed}");
+        assert_eq!(state.routes["port-shop"], state.named("shop")[0].id, "removed: {removed}");
+    }
+}
+
+/// Lifeline never recovered this machine, so it does not know where it last ran.
+#[tokio::test(start_paused = true)]
+async fn a_stopped_machine_is_only_restored_when_it_can_run_nowhere() {
+    let (fake, old, _) = cluster();
+    let dir = state_dir();
+    fake.state().seem_dead("w0");
+    fake.force_stop(&old).await.unwrap();
+    ask(dir.path(), "r1", "shop", None);
+    lifeline(&fake, dir.path(), 60).await;
+    let why = recoveries(dir.path())[0].reason.clone().unwrap();
+    assert!(why.contains("may still run on w0"), "{why}");
+    assert!(fake.state().powered_off.is_empty(), "w0 may have nothing to do with it");
+    assert_eq!(fake.state().executing.len(), 1);
+
+    // With the network back, virtax stops it there.
+    fake.state().come_back("w0");
+    fake.state().executing.clear();
+    fake.state().machines.get_mut(&old).unwrap().phase = Phase::Stopped;
+    ask(dir.path(), "r2", "shop", None);
+    lifeline(&fake, dir.path(), 60).await;
+    whole(&fake, "after the restore");
+}
+
+/// Another machine that is not protected has the name, or the last copy was renamed. Neither may be touched.
+#[tokio::test(start_paused = true)]
+async fn a_restore_by_hand_is_refused_when_the_name_is_not_clear() {
+    for renamed in [false, true] {
+        let (fake, ..) = cluster();
+        let dir = state_dir();
+        fake.state().cut_power("w0");
+        lifeline(&fake, dir.path(), 60).await;
+        fake.state().power_on("w0");
+        let id = fake.state().named("shop")[0].id.clone();
+        let id = if renamed {
+            fake.state().machines.get_mut(&id).unwrap().name = "old-shop".into();
+            id
+        } else {
+            let mut state = fake.state();
+            state.machines.remove(&id);
+            state.executing.clear();
+            let other = state.add_machine("shop", "w0");
+            state.machines.get_mut(&other).unwrap().labels.clear();
+            other
+        };
+        // Asking again changes nothing: a refusal is not mistaken for the last recovery.
+        for request in ["r1", "r2"] {
+            ask(dir.path(), request, "shop", None);
+            lifeline(&fake, dir.path(), 40).await;
+        }
+        let all = recoveries(dir.path());
+        assert_eq!(all.len(), 3);
+        let expected = if renamed { "is now called \"old-shop\"" } else { "is not protected" };
+        for refused in &all[1..] {
+            assert!(refused.refused && refused.reason.as_ref().unwrap().contains(expected), "{:?}", refused.reason);
+        }
+        assert_eq!(fake.state().executing.keys().collect::<Vec<_>>(), [&id], "renamed: {renamed}");
+    }
+}
+
+/// The name decides too, should two recoveries ever share an id.
+#[tokio::test(start_paused = true)]
+async fn a_recovery_takes_no_machine_with_another_name_for_its_own() {
+    let (fake, _, _, dir) = Scene::Plain.set();
+    let billing = fake.state().add_machine("billing", "w1");
+    let id = recoveries(dir.path())[0].id.clone();
+    fake.state().machines.get_mut(&billing).unwrap().labels.insert(RECOVERY.into(), id);
+    lifeline(&fake, dir.path(), 60).await;
+    let state = fake.state();
+    assert!(state.executing.contains_key(&billing) && state.executing.contains_key(&state.named("shop")[0].id));
+    assert_ne!(state.routes["port-shop"], billing);
+}
+
+#[test]
+fn recovery_ids_only_go_up() {
+    let (one, two) = (state_dir(), state_dir());
+    let journal = Journal::open(one.path()).unwrap();
+    let ids: BTreeSet<_> = (0..1000).map(|_| journal.new_id()).collect();
+    assert_eq!(ids.len(), 1000);
+    // A new directory carries on from the clock, not from 1.
+    let clock = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).unwrap().as_millis();
+    let first: u128 = Journal::open(two.path()).unwrap().new_id()["rec_".len()..].parse().unwrap();
+    assert!(first + 60_000 > clock, "{first} is not the time");
+    // As if the clock had been set back since this one was saved.
+    let (fake, old, _) = cluster();
+    let machine = fake.state().machines[&old].clone();
+    let mut future = simulated(async { new_recovery(&setting(&fake, two.path()), &machine, Timestamp::now(), None) });
+    future.id = "rec_9000000000000".into();
+    journal.save(&future).unwrap();
+    assert_eq!(Journal::open(one.path()).unwrap().new_id(), "rec_9000000000001");
+}
+
+/// The power control fails at first. By the time it works, the worker is back and healthy.
+#[tokio::test(start_paused = true)]
+async fn a_worker_that_is_back_before_its_power_is_cut_keeps_it() {
+    let (fake, old, _) = cluster();
+    let dir = state_dir();
+    let running = tokio::spawn(Engine::start(setting(&fake, dir.path())).unwrap().run());
+    sleep(Duration::from_secs(20)).await;
+    fake.state().power_is_broken = true;
+    fake.state().seem_dead("w0");
+    sleep(Duration::from_secs(10)).await;
+    assert_eq!(recoveries(dir.path())[0].step(), Step::Fencing);
+    fake.state().come_back("w0");
+    fake.state().power_is_broken = false;
+    let before = fake.state().captures;
+    sleep(Duration::from_secs(20)).await;
+    let all = recoveries(dir.path());
+    assert_eq!((all.len(), all[0].result), (1, Outcome::Failed));
+    assert!(all[0].reason.as_ref().unwrap().contains("w0 is alive again"), "{:?}", all[0].reason);
+    assert!(fake.state().powered_off.is_empty() && fake.state().captures > before, "it is protected again");
+    assert_eq!(fake.state().named("shop")[0].id, old);
+
+    // The next failure is recovered as usual.
+    fake.state().cut_power("w0");
+    sleep(Duration::from_secs(30)).await;
+    running.abort();
+    assert_eq!(whole(&fake, ""), "w1");
+}
+
+/// Lifeline starts again together with the control server, which has not heard from the healthy worker yet.
+#[tokio::test(start_paused = true)]
+async fn a_worker_that_has_not_reported_yet_keeps_its_power_after_a_restart() {
+    // The recovery that is carried on was decided on before.
+    let (fake, old, _, dir) = Scene::Plain.set();
+    let running = tokio::spawn(Engine::start(setting(&fake, dir.path())).unwrap().run());
+    sleep(Duration::from_secs(8)).await;
+    fake.state().come_back("w0");
+    sleep(Duration::from_secs(30)).await;
+    running.abort();
+    assert!(fake.state().powered_off.is_empty());
+    assert_eq!((whole(&fake, "").as_str(), &fake.state().named("shop")[0].id), ("w0", &old));
 }

@@ -18,6 +18,10 @@ Settings are in `resurgo.toml`. Use `--config` for another file, and `RUST_LOG=d
 - After it starts, or after it lost sight of the control server, Lifeline waits 15 seconds before it believes that a worker is dead. The worker may just not have reported yet.
 - While virtax cannot be reached, a recovery waits and then carries on. While every worker looks dead, no power is cut.
 - After a recovery that failed, no new snapshots are taken, because they would push out the good ones. `status` says why it failed and what to do.
+- `restore` also replaces a restored copy whose label was taken off. It refuses when that copy was renamed, or when another machine has the name but not the label.
+- Virtax does not say where a stopped machine last ran. So before `restore` replaces one, every worker has to be alive for 17 seconds or be off. It cuts power only to the worker of the last recovery, and only if that one is dead. Any other dead worker has to be off already, or `restore` refuses.
+- A worker that is alive again before its power was cut keeps it, also when Lifeline was restarted in between. The recovery then ends as failed, and protection goes on.
+- Recovery ids come from the clock (`rec_` and milliseconds), so a new `state_dir` repeats none.
 - `restore` on a running machine stops that copy first, then watches its worker for 17 seconds. A worker whose network was just cut still looks alive for up to 15 seconds.
 - Public ports and internal names move to the new copy. Hosts and SSH gateways do not.
 - The old machine's disks are kept after a recovery. Remove them by hand.
