@@ -143,6 +143,10 @@ impl State {
         self.executing.extend(self.machines.values().filter(has).map(|machine| (machine.id.clone(), worker.into())));
     }
 
+    pub fn lifeline_cut(&self, worker: &str) -> bool {
+        self.was_cut.contains(worker)
+    }
+
     /// The worker's process is gone. Virtax notices 15 seconds later.
     pub fn power_off(&mut self, worker: &str) {
         // One that came back this very moment cannot be known. One that boots after its power was cut may be cut again.
