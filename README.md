@@ -45,7 +45,7 @@ Quorum checks each promise on every run that it applies to.
 | Promise | Exact meaning |
 |---|---|
 | 1. Bounded loss | Every write confirmed before the restored snapshot began is still there. |
-| 2. No holes | If a client's write survived, all its earlier confirmed writes did too. |
+| 2. No holes | If a write confirmed by the old copy survived, all of that client's earlier ones did too. |
 | 3. One copy | The old and new copies never both accept writes. |
 | 4. Automatic return | The service answers again without human help, within the time we publish. |
 | 5. Strict mode | No confirmed write is ever lost when a worker dies. |
@@ -62,7 +62,7 @@ Every number in this section comes from a saved run in [`results/`](results/). F
 
 ## How a recovery works
 
-1. **Suspected.** Virtax reports the worker as dead. Lifeline checks again two seconds later.
+1. **Suspected.** Virtax reports the worker as dead. Lifeline checks again two seconds later. If the worker is alive again before its power is cut, nothing is moved.
 2. **Fencing.** Lifeline powers the worker off and confirms that it is off. If it can't confirm, it stops here and raises an alert.
 3. **Choosing.** For each protected machine, it picks the newest snapshot that is ready.
 4. **Retiring.** It copies the snapshot's disks and removes the old machine's record, so the old copy can't start again when the worker returns.
