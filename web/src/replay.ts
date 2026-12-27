@@ -13,7 +13,7 @@ export type Script = {
   live: (t: number) => Live;
   /** The cluster's time at `t`, in milliseconds. */
   now: (t: number) => number;
-  /** False when we don't know how old the snapshots were. */
+  /** False when we don't know when every snapshot was taken, so none gets an age. */
   ages: boolean;
   recovery: Recovery;
   /** The server that has lost its power at `t` while virtax doesn't know it yet. */
@@ -26,7 +26,7 @@ type Point = [page: number, real: number];
 const LEAD = 2.5, TAIL = 8, SHORTEST = 1.1, LONGEST = 2.4;
 const FOR_CROSSING = 2.6;
 
-export function script(group: Recovery[], options: { workers?: string[]; others?: (now: number) => Machine[]; snapshot?: (r: Recovery, now: number) => number; lead?: Point[]; cut?: number } = {}): Script {
+export function script(group: Recovery[], options: { workers?: string[]; others?: (now: number) => Machine[]; snapshot?: (r: Recovery, now: number) => number; readyAt?: Live["readyAt"]; lead?: Point[]; cut?: number } = {}): Script {
   const recovery = group[0]!;
   // The chosen machine sets the pace. The steps of the others fall in between, at their own times.
   const events = [...recovery.steps].sort((a, b) => a.at - b.at);
@@ -81,7 +81,7 @@ export function script(group: Recovery[], options: { workers?: string[]; others?
         return {
           name: r.machine, worker: moved ? r.to : r.from, last_ready_point: r.point,
           state: r.steps.length === 0 || r.result === "done" || ending(r) === "called off" ? "protected" : r.result === "failed" ? "failed" : "recovering",
-          last_ready_at: options.snapshot?.(r, clock) ?? start - 2000, strict: false, warning: null,
+          last_ready_at: options.snapshot?.(r, clock) ?? options.readyAt?.get(r.point ?? "") ?? start - 2000, strict: false, warning: null,
         };
       });
       return {

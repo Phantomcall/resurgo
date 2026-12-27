@@ -15,6 +15,13 @@ test("a replay shows every step long enough to read, in order, with the real clo
   assert.deepEqual(film.live(film.length).recoveries.map((r) => r.result), ["done", "done"]);
 });
 
+test("a replay shows the snapshot that was restored, if this page saw it", () => {
+  const [r] = recorded as [Recovery], at = r.steps[0]!.at - 40_000;
+  const film = script([r], { readyAt: new Map([[r.point!, at]]) });
+  for (const t of [0, film.length / 2, film.length]) assert.equal(facts({ live: film.live(t), now: film.now(t), ages: film.ages, down: false, unseen: null }).saved, at);
+  assert.equal(film.ages, false, "the snapshots after it are still not known");
+});
+
 test("a replay of a failure stops where it stopped", () => {
   const failed: Recovery = { ...recorded[0]!, to: null, result: "failed", steps: recorded[0]!.steps.slice(0, 2) };
   const film = script([failed], { workers: ["worker-1"] });

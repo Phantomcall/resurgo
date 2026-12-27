@@ -36,7 +36,7 @@ export function App() {
   const playback = useMemo(() => {
     if (!wanted) return (kept.current = null);
     if (kept.current?.id === wanted) return kept.current.playback;
-    const film = wanted === "recording" ? recording() : over ? script(group, { workers: live.status?.workers.map((w) => w.name) }) : null;
+    const film = wanted === "recording" ? recording() : over ? script(group, { workers: live.status?.workers.map((w) => w.name), readyAt: live.readyAt }) : null;
     if (!film) return null;
     kept.current = { id: wanted, playback: new Playback(film) };
     const start = Number(new URLSearchParams(location.search).get("t"));
