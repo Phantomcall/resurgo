@@ -24,10 +24,19 @@ cargo run --release -p resurgo-kv-demo -- --listen 127.0.0.1:8080 --data /tmp/kv
 
 ## As a virtax machine
 
-The `Dockerfile` builds a small Alpine image. After each change on `main`, a workflow publishes it as `ghcr.io/phantomcall/resurgo-kv-demo`. Use `latest`, or a commit's full id as the tag to get that exact version. Start it the way `scripts/3-gate1.sh` starts its machine (not tested yet):
+The [`Dockerfile`](Dockerfile) builds a small Alpine image, and GitHub publishes it from `main` as `ghcr.io/phantomcall/resurgo-kv-demo`. On the host of the test cluster, after the `export` line in the [main README](../../README.md#protect-a-machine):
 
 ```bash
+RANGE=$(vx range list --json | jq -r '.ranges[]|select(.use=="ports").name' | head -1)
+NET=$(vx network create --name shop --json | jq -r .id)
 BOOT=$(vx disk from-image ghcr.io/phantomcall/resurgo-kv-demo:latest --name shop-boot --json | jq -r .id); vx disk wait $BOOT
-M=$(vx machine create $BOOT --name shop --cpus 1 --memory 512M --net eth0=$NET --wait --json -- /usr/local/bin/kv-demo | jq -r .id)
-vx port allocate $RANGE tcp --to $M:eth0:8080 --name shop
+M=$(vx machine create $BOOT --name shop --cpus 1 --memory 512M --net eth0=$NET --wait --json | jq -r .id)
+vx port allocate $RANGE tcp --to $M:eth0:8080 --name shop    # prints the address
+vx machine update $M --label resurgo/protect=true            # Lifeline takes over from here
 ```
+
+For an exact version, use a commit's full id as the tag instead of `latest`.
+
+Don't put a command after `--`. The image already starts `kv-demo`, so virtax would pass it on as an argument, and the machine would stop with code 2.
+
+Tried on 27 December on virtax 0.1.23, with the image built from this Dockerfile on the host. After a power cut, the machine answered again after 11.3 s with both of its writes and the same `started_at`.
