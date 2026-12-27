@@ -10,6 +10,7 @@
       "commit": "3101450",
       "fault_at": "2026-12-31T11:00:00Z",
       "first_good_answer_ms": 11170,
+      "first_confirmed_write_ms": 11300,
       "data_lost_ms": 2000,
       "writes_confirmed": 4000,
       "promises": [
@@ -46,6 +47,7 @@
       "commit": "3101450",
       "fault_at": "2026-12-31T12:00:00Z",
       "first_good_answer_ms": null,
+      "first_confirmed_write_ms": null,
       "data_lost_ms": null,
       "writes_confirmed": 4000,
       "promises": [
@@ -68,6 +70,7 @@
       "commit": "3101450",
       "fault_at": "2026-12-31T13:00:00Z",
       "first_good_answer_ms": 11170,
+      "first_confirmed_write_ms": 11300,
       "data_lost_ms": 2000,
       "writes_confirmed": 4000,
       "promises": [

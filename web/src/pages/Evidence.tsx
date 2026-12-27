@@ -156,6 +156,7 @@ function Detail({ run }: { run: Run }) {
       <dl>
         <div><dt>What was broken</dt><dd>{capital(what(run))}</dd></div>
         <div><dt>Answered again</dt><dd>{run.first_good_answer_ms === null ? "Never" : `After ${secs(run.first_good_answer_ms)}`}</dd></div>
+        <div><dt>Confirmed a write again</dt><dd>{run.first_confirmed_write_ms === null ? "Never" : `After ${secs(run.first_confirmed_write_ms)}`}</dd></div>
         <div><dt>Recent data lost</dt><dd>{run.data_lost_ms === null ? "Not known" : secs(run.data_lost_ms)}</dd></div>
         <div><dt>Writes confirmed</dt><dd>{run.writes_confirmed.toLocaleString("en-GB")}</dd></div>
         <div><dt>Seed and commit</dt><dd>{run.seed}, <code>{run.commit.slice(0, 7)}</code></dd></div>
