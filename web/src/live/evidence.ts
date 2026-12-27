@@ -15,6 +15,8 @@ export type Run = {
   fault_at: number;
   /** Null when the service never answered again. */
   first_good_answer_ms: number | null;
+  /** Null when the new copy never confirmed a write. In strict mode that takes longer than the first answer. */
+  first_confirmed_write_ms: number | null;
   data_lost_ms: number | null;
   writes_confirmed: number;
   /** Promises 1 to 5, in order. */
@@ -37,6 +39,7 @@ const read = shape<Evidence>({
       commit: text,
       fault_at: time,
       first_good_answer_ms: maybe(number),
+      first_confirmed_write_ms: maybe(number),
       data_lost_ms: maybe(number),
       writes_confirmed: number,
       promises: list(oneOf(OUTCOMES)),

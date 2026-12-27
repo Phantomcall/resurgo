@@ -20,8 +20,8 @@ fn summary(id: &str) -> Value {
     json!({
         "run": id, "fault": "power", "strict": false, "seed": 7,
         "commit": "3101450aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-        "fault_at": "2026-12-31T10:00:00Z", "first_good_answer_ms": 11_170, "data_lost_ms": 2_000,
-        "writes_confirmed": 4_000,
+        "fault_at": "2026-12-31T10:00:00Z", "first_good_answer_ms": 11_170, "first_confirmed_write_ms": 11_300,
+        "data_lost_ms": 2_000, "writes_confirmed": 4_000,
         "promises": { "1": "pass", "2": "pass", "3": "pass", "4": "pass", "5": "not_run" },
         "recovery": "rec_1", "result": "pass"
     })
@@ -70,6 +70,7 @@ fn numbers_come_from_the_runs() {
     save(&repo, "r-0004", |s| {
         s["strict"] = json!(true);
         s["data_lost_ms"] = json!(0);
+        s["first_confirmed_write_ms"] = json!(15_100);
         s["promises"]["5"] = json!("pass");
     });
     let shown = report(&repo, false).unwrap();
@@ -83,6 +84,7 @@ fn numbers_come_from_the_runs() {
         "{readme}"
     );
     assert!(readme.contains("| Power cut, strict mode | 1 | 1 | 11.2 s |"), "{readme}");
+    assert!(readme.contains("was confirmed after 15.1 s (median) and [15.1 s](results/r-0004) (worst).\n"), "{readme}");
     assert!(readme.contains("| Network cut | 0 |"), "{readme}");
     assert!(readme.contains("| 5. Strict mode | 1 | 0 | 0 |"), "{readme}");
     assert!(readme.contains("Code tested: `3101450`."), "{readme}");
@@ -95,6 +97,7 @@ fn failures_are_shown_not_hidden() {
     save(&repo, "r-0001", |_| {});
     save(&repo, "r-0002", |s| {
         s["first_good_answer_ms"] = Value::Null;
+        s["first_confirmed_write_ms"] = Value::Null;
         s["data_lost_ms"] = Value::Null;
         s["recovery"] = Value::Null;
         s["promises"]["1"] = json!("fail");
@@ -109,6 +112,20 @@ fn failures_are_shown_not_hidden() {
         "{readme}"
     );
     assert!(readme.contains("- [`r-0002`](results/r-0002) (power cut): promises 1 and 4 were broken"), "{readme}");
+    assert!(!readme.contains("In strict mode"), "no strict run, so nothing to say about one: {readme}");
+
+    save(&repo, "r-0003", |s| {
+        s["strict"] = json!(true);
+        s["first_confirmed_write_ms"] = Value::Null;
+        s["promises"]["5"] = json!("fail");
+        s["result"] = json!("fail");
+    });
+    report(&repo, false).unwrap();
+    let readme = read(&repo, README);
+    assert!(
+        readme.contains("snapshot of the new copy covers it. None was in [`r-0003`](results/r-0003).\n"),
+        "{readme}"
+    );
 }
 
 #[test]
@@ -181,6 +198,7 @@ fn broken_runs_are_refused() {
     assert!(refused(|s| s["strict"] = json!(true)).contains("promise 5 was not checked"));
     assert!(refused(|s| s["promises"]["5"] = json!("pass")).contains("not in strict mode"));
     assert!(refused(|s| s["first_good_answer_ms"] = Value::Null).contains("never answered"));
+    assert!(refused(|s| s["first_confirmed_write_ms"] = Value::Null).contains("never confirmed a write"));
     assert!(refused(|s| s["promises"] = json!({ "1": "pass" })).contains("exactly 1 to 5"));
 }
 

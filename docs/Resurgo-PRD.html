@@ -190,14 +190,14 @@ resurgo report                      rebuild README tables and evidence data</pre
 GET /v1/recoveries
 [ { "id": "rec_0007", "machine": "shop", "from": "worker-0", "to": "worker-1",
     "point": "pnt_…", "result": "running | done | failed", "reason": null,
-    "may_retry": false, "refused": false, "called_off": false,
+    "may_retry": false, "refused": false, "called_off": false, "restarted": false,
     "steps": [ { "step": "suspected", "at": "…" }, { "step": "fencing", "at": "…" } ] } ]
 
 GET /v1/events      server-sent events, one per change
 { "at": "…", "kind": "snapshot_ready | worker_health | recovery_step | alert",
   "machine": "shop", "worker": "worker-0", "recovery": "rec_0007", "detail": "…" }</pre>
 <p>Machine states: <code>protected</code>, <code>unprotected</code>, <code>recovering</code>, <code>failed</code>. Step names match section 4 in lower case, and <code>at</code> is when a step starts.</p>
-<ul><li><code>last_heard_at</code>: when the worker last answered the API's own check, made every second. <code>null</code> until the first answer.</li><li><code>reason</code>: why the recovery failed, otherwise <code>null</code>.</li><li><code>may_retry</code>: it failed, but nobody has to act.</li><li><code>refused</code>: a restore by hand was turned down before anything was done.</li><li><code>called_off</code>: the worker was alive again before Lifeline asked for its power to be cut.</li><li><code>from</code>, <code>to</code> and <code>point</code> are <code>null</code> while they aren't known.</li></ul>
+<ul><li><code>last_heard_at</code>: when the worker last answered the API's own check, made every second. <code>null</code> until the first answer.</li><li><code>reason</code>: why the recovery failed, otherwise <code>null</code>.</li><li><code>may_retry</code>: it failed, but nobody has to act.</li><li><code>refused</code>: a restore by hand was turned down before anything was done.</li><li><code>called_off</code>: the worker was alive again before Lifeline asked for its power to be cut.</li><li><code>restarted</code>: nothing was tried. Lifeline saw that the machine had started again without its memory. <code>point</code> is its last good snapshot. <code>result</code> and the machine's state are <code>failed</code> until a person acts.</li><li><code>from</code>, <code>to</code> and <code>point</code> are <code>null</code> while they aren't known.</li></ul>
 <h3>Strict proxy (David to Jason)</h3>
 <pre>GET  /v1/waiting                 ->  200   answers once a reply is being held
 POST /v1/snapshot/412/starting   ->  204   Lifeline waits for this before the snapshot
@@ -216,10 +216,11 @@ GET  /health                                           ->  200</pre>
 <p>A call that times out is <code>unknown</code>, not failed: the write may or may not have happened. Faults and recovery steps go in the same run folder, timed by the same clock.</p>
 <h3>Run summary, <code>results/&lt;run&gt;/summary.json</code> (Isaac to Patrick)</h3>
 <pre>{ "run": "r-0012", "fault": "power", "strict": false, "seed": 7, "commit": "…",
-  "fault_at": "…", "first_good_answer_ms": 0, "data_lost_ms": 0, "writes_confirmed": 0,
+  "fault_at": "…", "first_good_answer_ms": 0, "first_confirmed_write_ms": 0,
+  "data_lost_ms": 0, "writes_confirmed": 0,
   "promises": { "1": "pass", "2": "pass", "3": "pass", "4": "fail", "5": "not_run" },
   "recovery": "rec_0007", "result": "fail" }</pre>
-<p><code>first_good_answer_ms</code> is measured as promise 4 says. It is <code>null</code> if the service never answered again, <code>data_lost_ms</code> if it couldn't be measured, and <code>recovery</code> if Lifeline never started one. Save that recovery's entry from <code>GET /v1/recoveries</code> as <code>recovery.json</code> in the same folder: the run's timeline is made from it.</p>
+<p><code>first_good_answer_ms</code> is measured as promise 4 says. It is <code>null</code> if the service never answered again. <code>first_confirmed_write_ms</code> is the time from the fault to the first write that the new copy confirmed, or <code>null</code> if it never did. In strict mode it is the later one, because that reply waits for a snapshot. <code>data_lost_ms</code> is <code>null</code> if it couldn't be measured, and <code>recovery</code> if Lifeline never started one. Save that recovery's entry from <code>GET /v1/recoveries</code> as <code>recovery.json</code> in the same folder: the run's timeline is made from it.</p>
 
 <h2>9. Technical design</h2>
 <h3>Languages</h3>
@@ -236,7 +237,7 @@ GET  /health                                           ->  200</pre>
 
 <p><b>Not needed:</b> Python, Go, C or eBPF. Virtax also has TypeScript and Python SDKs, but we call virtax only from Rust, so there is one set of virtax code to maintain.</p>
 <h3>Libraries and tools</h3>
-<ul><li><b>Rust:</b> <code>virtax</code> (the SDK), <code>tokio</code> (async), <code>axum</code> (web services), <code>hyper</code> (proxy), <code>reqwest</code> (load clients), <code>rusqlite</code> (SQLite), <code>serde</code>, <code>clap</code>, <code>tracing</code>. The SDK needs Rust 1.100. Check yours with <code>rustc --version</code>. Patrick has 1.97 and must update.</li><li><b>Control room:</b> React with Vite. Virtax's own console uses the same pair.</li><li><b>Test cluster:</b> QEMU/KVM on Linux, NVMe over TCP for shared storage, SSH.</li><li><b>Virtax:</b> 0.1.21, the release we tested. Don't change it before we submit.</li></ul>
+<ul><li><b>Rust:</b> <code>virtax</code> (the SDK), <code>tokio</code> (async), <code>axum</code> (web services), <code>hyper</code> (proxy), <code>reqwest</code> (load clients), <code>rusqlite</code> (SQLite), <code>serde</code>, <code>clap</code>, <code>tracing</code>. The SDK needs Rust 1.100. Check yours with <code>rustc --version</code>. Patrick has 1.97 and must update.</li><li><b>Control room:</b> React with Vite. Virtax's own console uses the same pair.</li><li><b>Test cluster:</b> QEMU/KVM on Linux, NVMe over TCP for shared storage, SSH.</li><li><b>Virtax:</b> 0.1.23, the release we tested. Don't change it before we submit.</li></ul>
 <h3>Virtax SDK calls</h3>
 <p>All of these exist in the 0.1.21 source. Our test used the matching <code>vx</code> commands, not the SDK itself.</p>
 <table><thead><tr><th style="width:30%">Need</th><th>Call</th></tr></thead><tbody>
