@@ -1,0 +1,114 @@
+/*
+ * How the page looks with the cube in the middle. It goes on top of styles.css and changes only what the cube needs:
+ * the fonts, room for the cube between the words and the list of servers, and calmer reading pages.
+ */
+@font-face { font-family: "Tektur"; font-weight: 400 900; font-display: swap; src: url("./fonts/tektur.woff2") format("woff2"); }
+@font-face { font-family: "Chakra Petch"; font-weight: 400; font-display: swap; src: url("./fonts/chakra-petch-400.woff2") format("woff2"); }
+@font-face { font-family: "Chakra Petch"; font-weight: 600 700; font-display: swap; src: url("./fonts/chakra-petch-600.woff2") format("woff2"); }
+html:root { --display: "Tektur", "Arial Narrow", sans-serif; --body: "Chakra Petch", "Segoe UI", sans-serif; }
+
+/* Tektur is wide, so these are smaller than the sizes in styles.css. */
+.room .name { font-size: 26px; font-weight: 500; letter-spacing: 0; }
+.room h1 { font-size: clamp(38px, 3.5vw, 64px); line-height: 1.04; letter-spacing: -.01em; }
+.room .book h1 { font-size: clamp(40px, 4vw, 66px); }
+.room h2 { font-size: 24px; font-weight: 500; }
+.room .tag b { font-size: 22px; line-height: 1.15; font-weight: 500; }
+.room .table caption b { font-size: 20px; font-weight: 500; }
+.room .promises dt { font-size: 22px; font-weight: 500; }
+.room .names b { font-size: 19px; font-weight: 500; }
+
+/* Light mode: everything around the cube is white, so the words are ink. */
+html:root[data-mode="light"] {
+  --bg: #fff; --surface: #f0f4f3; --raised: #e6edeb; --raised-hover: #d2dcd9; --line: #5c7a73; --edge: #bccbc7;
+  --text: #0a1211; --muted: #42544f; --good: #0a7452; --bad: #b0241a;
+  --doubt: #8fa8a1; --power: #d4574a; --move: #1f9e74; --unseen: #c9d6d2;
+  color-scheme: light;
+}
+[data-mode="light"] .room a:hover { color: #000; }
+[data-mode="light"] .room .button:hover { background: #2b3b37; color: var(--bg); }
+[data-mode="light"] .room .command button:hover { background: #bfceca; }
+[data-mode="light"] .rows { background: rgb(255 255 255 / .84); }
+[data-mode="light"] .run { background: rgb(240 244 243 / .92); }
+[data-mode="light"] .columns i { background: #daeee5; }
+[data-mode="light"] .columns i[data-outcome="fail"] { background: var(--bad); }
+[data-mode="light"] .columns i[data-outcome="not_run"] { background: var(--bg); }
+.less { display: none; }
+.room .tools button { font-size: inherit; }
+
+/* the cube */
+.room .stage { cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.room .stage[data-held] { cursor: grabbing; }
+.room .tags { pointer-events: none; }
+.room .tag[hidden] { display: none; }
+.room .stage canvas { transition: opacity .7s; }
+.room .stage canvas:not([data-frames]) { opacity: 0; } /* until the first picture is there */
+.room[data-page="book"] .stage { pointer-events: none; }
+.room[data-page="book"] .stage canvas { opacity: .4; }
+
+@media (min-width: 900px) {
+  .room .says { width: min(29vw, 500px); }
+  .room .player { width: min(30vw, 500px); }
+  .room .command { width: max-content; max-width: 60vw; }
+  .room .command code { font-size: 15px; }
+  /* The list of servers was only for screen readers and small screens. Now that the picture is one cube, everybody needs it. */
+  .room:not([data-flat]) .table { left: auto; right: 40px; top: clamp(104px, 15vh, 180px); width: min(27.8vw, 400px); height: auto; max-height: calc(100vh - 150px); overflow: hidden auto; clip-path: none; font-size: 15px; }
+  .room:not([data-flat]) .table table { margin-bottom: 18px; }
+  .room:not([data-flat]) .table caption > span { color: var(--muted); }
+  .room:not([data-flat]) .table caption > [data-mark="bad"] { color: var(--bad); }
+  .room:not([data-flat]) .table :is(tbody th, td) { padding: 7px 12px 7px 0; vertical-align: baseline; }
+  /* Room for the usual words on one line. Longer names and states take two, and nothing is cut off. */
+  .room:not([data-flat]) .table th:first-child { width: 24%; }
+  .room:not([data-flat]) .table :is(th, td):last-child { width: 35%; }
+  .room:not([data-flat]) .table td:last-child { padding-right: 0; color: var(--muted); }
+  .room:not([data-flat]) .table td:last-child:not(:first-child) { text-align: right; }
+}
+@media (min-width: 900px) and (max-width: 1399px) {
+  .room .says { width: 28vw; }
+  /* the age of the newest snapshot is beside the cube's copy as well */
+  .room:not([data-flat]) .table { width: 24vw; }
+  .room:not([data-flat]) .table th:first-child { width: 34%; }
+  .room:not([data-flat]) .table :is(th, td):last-child:not(:first-child) { display: none; }
+}
+@media (min-width: 900px) and (max-width: 1099px) { .room:not([data-flat]) .table { right: 24px; } }
+/* Low screens: the longest story still fits without scrolling. */
+@media (min-width: 900px) and (max-height: 860px) {
+  .room .says { top: 96px; }
+  .room h1 { font-size: clamp(34px, 3.2vw, 48px); }
+  .room .detail { margin-top: 12px; font-size: 17px; line-height: 1.4; }
+  .room .reason { margin-top: 12px; font-size: 16px; line-height: 1.4; }
+  .room .steps { margin-top: 16px; }
+  .room .steps li { line-height: 26px; }
+  .room .next { margin-top: 20px; }
+  .room:not([data-flat]) .table { top: 96px; max-height: calc(100vh - 120px); }
+}
+@media (min-width: 900px) and (max-height: 780px) {
+  .room .says { top: 78px; }
+  .room h1 { font-size: clamp(30px, 2.7vw, 38px); }
+  .room .detail { margin-top: 10px; font-size: 16px; line-height: 1.36; }
+  .room .reason { margin-top: 10px; font-size: 15px; line-height: 1.36; }
+  .room .command { margin-top: 10px; }
+  .room .steps { margin-top: 12px; font-size: 15px; }
+  .room .steps li { line-height: 22px; }
+  .room .next { margin-top: 14px; }
+  .room .player { bottom: 18px; gap: 4px 16px; }
+  .room .player p { font-size: 14px; line-height: 1.32; }
+  .room:not([data-flat]) .table { top: 78px; max-height: calc(100vh - 96px); }
+}
+/* A phone: the cube at the top, then the words. The picture scrolls away with the page, so no word ever lies on it. */
+@media (max-width: 899px) {
+  .room { --strip: max(50vh, 290px); } /* enough for the cube on a phone that lies on its side */
+  .room .stage, .room .stage canvas { height: var(--strip); }
+  .room[data-page="scene"] .stage, .room[data-page="scene"] .stage canvas { position: absolute; }
+  .room[data-page="scene"]:not([data-flat]) .says { margin-top: calc(var(--strip) - 100px); padding-top: 16px; }
+  .room h1, .room .book h1 { font-size: clamp(30px, 8vw, 42px); }
+  .less { display: inline; } /* styles.css leaves out the longer words here */
+  .room .table { padding: 24px 20px 28px; font-size: 16px; }
+  .room .table table { margin-bottom: 20px; }
+}
+@media (max-width: 480px) {
+  /* The name, the state and both buttons fit on one line, down to 360 pixels. */
+  .room header { column-gap: 12px; }
+  .room .name { font-size: 23px; }
+  .room .tools { gap: 12px; font-size: 14px; }
+  .room .tools .mark { margin-right: 5px; }
+}

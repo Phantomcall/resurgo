@@ -1,5 +1,3 @@
-import "@fontsource-variable/big-shoulders";
-import "@fontsource-variable/overpass";
 import "./styles.css";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";

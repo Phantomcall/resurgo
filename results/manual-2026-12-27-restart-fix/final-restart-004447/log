@@ -1,0 +1,39 @@
+[00:45:12.977] --- power 1. Before: {'counter': 123, 'boot': '532cd7d0', 'disk': 122}
+[00:45:44.255] ok    power 1: the restart is noticed 31.3 s after the power cut, shop started again on worker-0 without its memory. Its last good snapshot, pnt_a36c32f9cc2a1dc16949, is kept, and no new ones are taken
+[00:45:48.032] ok    power 1: the memory was really gone 
+[00:46:08.038] ok    power 1: only good points are left (['pnt_01af4168a8d1c93efb42', 'pnt_0aa6526f32be6fb65766', 'pnt_a36c32f9cc2a1dc16949'], ['pnt_01af4168a8d1c93efb42', 'pnt_0aa6526f32be6fb65766', 'pnt_a36c32f9cc2a1dc16949'], 'pnt_a36c32f9cc2a1dc16949')
+[00:46:08.043] MACHINE              WORKER       STATE        LAST SNAPSHOT
+shop                 worker-0     failed       58 s ago, pnt_a36c32f9cc2a1dc16949
+  shop started again on worker-0 without its memory. Its last good snapshot, pnt_a36c32f9cc2a1dc16949, is kept, and no new ones are taken
+  Next: run `resurgo restore shop` to go back to that snapshot, without what shop did since. To go on without the old memory, take the label resurgo/protect off, and put it back 5 seconds later
+[00:47:12.314] Lifeline is running, so it does the restore
+2026-12-27T00:46:08.058628841Z  fencing
+2026-12-27T00:47:10.5925215Z  choosing
+2026-12-27T00:47:10.596461686Z  retiring
+2026-12-27T00:47:10.654855125Z  restoring
+2026-12-27T00:47:11.218327457Z  rerouting
+2026-12-27T00:47:12.217121667Z  done
+shop runs on worker-1 from pnt_a36c32f9cc2a1dc16949
+[00:47:12.575] ok    power 1: the memory is back 64.5 s, {'counter': 123, 'boot': '532cd7d0', 'disk': 122} and {'counter': 101, 'boot': '532cd7d0', 'disk': 99}
+[00:47:18.032] ok    power 1: it is protected again, one copy, no new alarm ['failed', 'done']
+[00:47:53.356] --- strict 2. Before: {'counter': 175, 'boot': 'ad3fee91', 'disk': 175}
+[00:48:26.124] ok    strict 2: the restart is noticed 32.8 s after the power cut, shop started again on worker-0 without its memory. Its last good snapshot, pnt_c48adcf83763b97f5236, is kept, and no new ones are taken
+[00:48:29.437] ok    strict 2: the memory was really gone 
+[00:48:49.455] ok    strict 2: only good points are left (['pnt_23a389b169c9f3c2b128', 'pnt_bf621df66b89c43cb482', 'pnt_c48adcf83763b97f5236'], ['pnt_23a389b169c9f3c2b128', 'pnt_bf621df66b89c43cb482', 'pnt_c48adcf83763b97f5236'], 'pnt_c48adcf83763b97f5236')
+[00:48:49.506] MACHINE              WORKER       STATE        LAST SNAPSHOT
+shop                 worker-0     failed       57 s ago, pnt_c48adcf83763b97f5236
+  shop started again on worker-0 without its memory. Its last good snapshot, pnt_c48adcf83763b97f5236, is kept, and no new ones are taken
+  Next: run `resurgo restore shop` to go back to that snapshot, without what shop did since. To go on without the old memory, take the label resurgo/protect off, and put it back 5 seconds later
+[00:48:49.506] ok    strict 2: no reply went out since the restart 70
+[00:49:54.548] Lifeline is running, so it does the restore
+2026-12-27T00:48:49.622493875Z  fencing
+2026-12-27T00:49:52.286536502Z  choosing
+2026-12-27T00:49:52.289798385Z  retiring
+2026-12-27T00:49:52.321691003Z  restoring
+2026-12-27T00:49:52.647716442Z  rerouting
+2026-12-27T00:49:54.512456842Z  done
+shop runs on worker-1 from pnt_c48adcf83763b97f5236
+[00:49:54.553] ok    strict 2: the memory is back 65.0 s, {'counter': 175, 'boot': 'ad3fee91', 'disk': 175} and {'counter': 186, 'boot': 'ad3fee91', 'disk': 186}
+[00:49:55.842] ok    strict 2: it is protected again, one copy, no new alarm ['failed', 'done']
+[00:49:57.870] ok    strict 2: no confirmed write is lost 0 of 86
+[00:49:57.888] 12 of 12 checks passed

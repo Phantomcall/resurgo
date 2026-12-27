@@ -1,7 +1,6 @@
 /**
- * The status API, as section 8 of the PRD describes it, plus `last_heard_at` for each worker and four fields that
- * Lifeline saves with each recovery: `reason`, `may_retry`, `refused` and `called_off`. Without the last three, every
- * recovery that failed looks as if it needs a person.
+ * The status API, as section 8 of the PRD describes it. Without `may_retry`, `refused` and `called_off`, every recovery
+ * that failed looks as if it needs a person. Without `restarted`, a machine that lost its memory looks as if it is down.
  * Every answer is checked here, so a change on the server shows up as one clear message
  * and not as a wrong number on the screen.
  */
@@ -14,7 +13,8 @@ export const KINDS = ["snapshot_ready", "worker_health", "recovery_step", "alert
 /** All times are milliseconds since 1970, on the cluster's clock. */
 export type Machine = {
   name: string;
-  worker: string;
+  /** Null while it is on no server: when it is stopped, and between its old copy and its new one. */
+  worker: string | null;
   state: MachineState;
   last_ready_point: string | null;
   last_ready_at: number | null;
@@ -48,6 +48,8 @@ export type Recovery = {
   refused: boolean;
   /** The server was alive again before Lifeline asked for its power to be cut, so the machine was left there. It may have restarted. */
   called_off: boolean;
+  /** Nothing was tried: Lifeline saw that the machine had started again without its memory. `point` is its last good snapshot. */
+  restarted: boolean;
   steps: StepTime[];
 };
 export type Event = {
@@ -92,7 +94,7 @@ export const status: Read<Status> = shape<Status>({
   machines: list(
     shape<Machine>({
       name: text,
-      worker: text,
+      worker: maybe(text),
       state: oneOf(STATES),
       last_ready_point: maybe(text),
       last_ready_at: maybe(time),
@@ -117,6 +119,7 @@ export const recoveries: Read<Recovery[]> = list(
     may_retry: (v, w) => maybe(flag)(v, w) ?? false,
     refused: (v, w) => maybe(flag)(v, w) ?? false,
     called_off: (v, w) => maybe(flag)(v, w) ?? false,
+    restarted: (v, w) => maybe(flag)(v, w) ?? false,
     steps: list(shape<StepTime>({ step: oneOf(STEPS), at: time })),
   }),
 );
