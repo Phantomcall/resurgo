@@ -1,0 +1,56 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { facts } from "../src/cube/follow.ts";
+import type { Recovery } from "../src/live/contract.ts";
+import { recorded, script, together } from "../src/replay.ts";
+
+test("a replay shows every step long enough to read, in order, with the real clock", () => {
+  const film = script(recorded);
+  const gaps = film.marks.slice(1).map((m, i) => m - film.marks[i]!);
+  assert.ok(gaps.every((g) => g === 0 || g >= 1.09), gaps.join());
+  assert.ok(gaps.every((g) => g <= 2.7));
+  recorded[0]!.steps.forEach((s, i) => assert.ok(Math.abs(film.now(film.marks[i]!) - s.at) < 1));
+  assert.equal(film.live(0).recoveries.length, 0);
+  assert.deepEqual(film.live(film.length).recoveries.map((r) => r.result), ["done", "done"]);
+});
+
+test("a replay of a failure stops where it stopped", () => {
+  const failed: Recovery = { ...recorded[0]!, to: null, result: "failed", steps: recorded[0]!.steps.slice(0, 2) };
+  const film = script([failed], { workers: ["worker-1"] });
+  const end = film.live(film.length);
+  assert.equal(end.status!.machines[0]!.state, "failed");
+  assert.deepEqual(end.status!.workers.map((w) => [w.name, w.health, w.power]), [["worker-0", "dead", "unknown"], ["worker-1", "alive", "on"]]);
+});
+
+test("a replay of a server that came back ends with everything where it was", () => {
+  const off: Recovery = { ...recorded[0]!, to: null, result: "failed", may_retry: true, reason: "worker-0 is alive again, so its power was not cut and nothing was restored", steps: recorded[0]!.steps.slice(0, 2) };
+  const film = script(together([off], off.id), { workers: ["worker-1"] });
+  assert.equal(film.live(film.marks[1]! + 0.1).status!.workers[0]!.health, "dead");
+  const end = film.live(film.length).status!;
+  assert.deepEqual([end.machines[0]!.state, end.machines[0]!.worker, end.workers[0]!.health, end.workers[0]!.power], ["protected", "worker-0", "alive", "on"]);
+  assert.deepEqual(together([{ ...off, refused: true }], off.id), []);
+  // The machine's next snapshot shows that the server had restarted. That is no part of the replay, and has none of its own.
+  const lost: Recovery = { ...off, id: "lost", may_retry: false, restarted: true, steps: [{ step: "suspected", at: off.steps[0]!.at + 9000 }] };
+  assert.deepEqual([together([lost, off], off.id).map((r) => r.id), together([lost, off], "lost")], [[off.id], []]);
+});
+
+test("machines that lost the same server are replayed together", () => {
+  const [first, second] = recorded as [Recovery, Recovery];
+  const later = { ...first, id: "later", steps: first.steps.map((s) => ({ ...s, at: s.at + 3_600_000 })) };
+  const asked = { ...first, id: "asked", steps: first.steps.slice(1) };
+  assert.deepEqual(together([later, second, asked, first], "rec_0001").map((r) => r.id), ["rec_0001", "rec_0002"]);
+  assert.deepEqual(together([later, second, asked, first], "asked").map((r) => r.id), ["asked"]);
+  assert.deepEqual(together(recorded, "missing"), []);
+});
+
+test("a replayed restore by hand keeps both servers running", () => {
+  const asked: Recovery = { ...recorded[0]!, steps: recorded[0]!.steps.slice(1) };
+  const film = script([asked]), seen = new Set<string>();
+  for (let t = 0; t < film.length; t += 1 / 30) {
+    const now = film.live(t);
+    assert.ok(now.status!.workers.every((w) => w.health === "alive"));
+    seen.add(facts({ live: now, now: film.now(t), ages: false, down: false, unseen: film.unseen(t) }).power);
+  }
+  assert.deepEqual([...seen], ["on", "unsure"], "nobody cut any power, so the cube never goes dark");
+  assert.equal(film.live(film.length).status!.machines[0]!.worker, "worker-1");
+});
