@@ -9,7 +9,7 @@ Resurgo has two parts:
 - **Lifeline** takes the snapshots, notices the failure and runs the recovery.
 - **Quorum** cuts the power on purpose, again and again, and checks what survived.
 
-It works with standard virtax 0.1.21, and nothing has to be installed inside the machines it protects.
+It works with standard virtax 0.1.23, and nothing has to be installed inside the machines it protects.
 
 ![Two servers drawn as towers standing in water. The left one is dead, with a red light on its roof. The lit floors that were its machines are crossing the water to the right one.](docs/control-room.webp)
 
