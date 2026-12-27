@@ -22,7 +22,7 @@ a{color:#0d5f8a;text-decoration:none}ul.c{list-style:none;padding-left:0}.id{whi
 <tr><td><b>Isaac</b></td><td>Rust</td><td><b>Quorum:</b> test cluster, power control, faults, checker, replay</td></tr>
 <tr><td><b>Patrick</b></td><td>UI/UX design, front end, Rust</td><td><b>Control room and evidence:</b> live interface, terminal output, report generator, README, video</td></tr></tbody></table>
 
-<p><b>What changed in 3.1:</b> promise 2 only counts writes confirmed by the old copy. Quorum also checks that the machine kept its memory, and measures the recovery time with a probe of its own. Section 8 now has the fields that Lifeline, the report and the control room already use. There is a new risk, with its fix: a worker that restarts before virtax notices.</p>
+<p><b>What changed in 3.1:</b> promise 2 only counts writes confirmed by the old copy. Quorum also checks that the machine kept its memory, and measures the recovery time with a probe of its own. A run fails after 30 seconds without the new copy. Section 8 now has the fields that Lifeline, the report and the control room already use. There is a new risk, with its fix: a worker that restarts before virtax notices.</p>
 <p><b>What changed in 3.0:</b> strict mode is now a Must, the 5-second failure setting is corrected to 15, the test cluster runs on boxd, backups are dropped, and the schedule restarts from today. Anything not listed under “What we have measured” in section 3 is still a plan.</p>
 
 <h2>1. Background</h2>
@@ -48,7 +48,7 @@ a{color:#0d5f8a;text-decoration:none}ul.c{list-style:none;padding-left:0}.id{whi
 <p>These are targets to aim for. The README reports what we measure, whatever it is.</p>
 <table><thead><tr><th>Measure</th><th style="width:38%">Target</th><th style="width:30%">How it is measured</th></tr></thead><tbody>
 <tr><td>Recovery without a person</td><td>Every counted run after the code freeze</td><td>Quorum report</td></tr>
-<tr><td>Time from power cut to first good answer</td><td>20 seconds or less, typical run</td><td>Client history, median and worst</td></tr>
+<tr><td>Time from power cut to first good answer</td><td>20 seconds or less, typical run</td><td>Quorum's probe, median and worst</td></tr>
 <tr><td>Recent data lost, normal mode</td><td>10 seconds or less, with a snapshot every 5 seconds</td><td>Last surviving confirmed write to power cut</td></tr>
 <tr><td>Confirmed writes lost, strict mode</td><td>0</td><td>Checker, promise 5</td></tr>
 <tr><td>Two copies accepting writes</td><td>0</td><td>Checker, promise 3</td></tr>
@@ -96,7 +96,7 @@ a{color:#0d5f8a;text-decoration:none}ul.c{list-style:none;padding-left:0}.id{whi
 <tr><td><b>1. Bounded loss</b></td><td>Every write confirmed before the restored snapshot began is still there.</td><td>Compare confirmed writes with the data read back. <code>started_at</code> from <code>GET /memory</code> must also be the same as before the fault. If it changed, the machine restarted and lost its memory.</td></tr>
 <tr><td><b>2. No holes</b></td><td>If a write confirmed by the old copy survived, all of that client's earlier ones did too.</td><td>Look for gaps in each client's numbers, but only among writes that the old copy confirmed. After a pause, it can go on confirming writes until its power is cut. Clients carry on with higher numbers after a recovery, so a gap between the last surviving write and the first new one is normal.</td></tr>
 <tr><td><b>3. One copy</b></td><td>The old and new copies never both accept writes.</td><td>No confirmation from the old copy after power-off is confirmed. Also try writing directly to the old copy's address.</td></tr>
-<tr><td><b>4. Automatic return</b></td><td>The service answers again without human help, within the time we publish.</td><td>Time from the fault to the first good answer. A probe asks <code>GET /memory</code> every 200 ms and waits 1 second at most. The load clients wait up to 10 seconds, so their history shows a later time.</td></tr>
+<tr><td><b>4. Automatic return</b></td><td>The service answers again without human help, within the time we publish.</td><td>Time from the fault to the first good answer. A probe asks <code>GET /memory</code> every 200 ms and waits 1 second at most. <b>Only requests sent after power-off is confirmed count</b>, because after a pause the old copy can still answer until then. A run fails if there is no good answer within 30 seconds of the fault. The load clients wait up to 10 seconds, so their history shows a later time.</td></tr>
 <tr><td><b>5. Strict mode</b></td><td>No confirmed write is ever lost when a worker dies.</td><td>Same as promise 1, but no loss is allowed.</td></tr></tbody></table>
 
 <h2>6. Who owns what</h2>
@@ -219,7 +219,7 @@ GET  /health                                           ->  200</pre>
   "fault_at": "…", "first_good_answer_ms": 0, "data_lost_ms": 0, "writes_confirmed": 0,
   "promises": { "1": "pass", "2": "pass", "3": "pass", "4": "fail", "5": "not_run" },
   "recovery": "rec_0007", "result": "fail" }</pre>
-<p><code>first_good_answer_ms</code> is <code>null</code> if the service never answered again, <code>data_lost_ms</code> if it couldn't be measured, and <code>recovery</code> if Lifeline never started one. Save that recovery's entry from <code>GET /v1/recoveries</code> as <code>recovery.json</code> in the same folder: the run's timeline is made from it.</p>
+<p><code>first_good_answer_ms</code> is measured as promise 4 says. It is <code>null</code> if the service never answered again, <code>data_lost_ms</code> if it couldn't be measured, and <code>recovery</code> if Lifeline never started one. Save that recovery's entry from <code>GET /v1/recoveries</code> as <code>recovery.json</code> in the same folder: the run's timeline is made from it.</p>
 
 <h2>9. Technical design</h2>
 <h3>Languages</h3>
