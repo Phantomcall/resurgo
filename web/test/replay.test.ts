@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { facts } from "../src/cube/follow.ts";
 import type { Recovery } from "../src/live/contract.ts";
 import { recorded, script, together } from "../src/replay.ts";
+import { tell } from "../src/words.ts";
 
 test("a replay shows every step long enough to read, in order, with the real clock", () => {
   const film = script(recorded);
@@ -28,6 +29,7 @@ test("a replay of a server that came back ends with everything where it was", ()
   assert.equal(film.live(film.marks[1]! + 0.1).status!.workers[0]!.health, "dead");
   const end = film.live(film.length).status!;
   assert.deepEqual([end.machines[0]!.state, end.machines[0]!.worker, end.workers[0]!.health, end.workers[0]!.power], ["protected", "worker-0", "alive", "on"]);
+  assert.equal(tell(film.live(film.length), film.now(film.length), film.now(film.length), film.ages).head, "worker-0 is alive again.", "nobody knows when its snapshots were taken, so none is called late");
   assert.deepEqual(together([{ ...off, refused: true }], off.id), []);
   // The machine's next snapshot shows that the server had restarted. That is no part of the replay, and has none of its own.
   const lost: Recovery = { ...off, id: "lost", may_retry: false, restarted: true, steps: [{ step: "suspected", at: off.steps[0]!.at + 9000 }] };
