@@ -146,6 +146,10 @@ impl Recovery {
             format!("fix the power control of {from}, then run `resurgo restore {name}`")
         } else if self.point.is_none() {
             format!("start {from} again. {name} then starts without its memory, and is protected again")
+        } else if self.step() == Step::Choosing {
+            format!("bring a worker back or free some room on one, then run `resurgo restore {name}`")
+        } else if self.step() == Step::Rerouting {
+            format!("check {name} itself, or run `resurgo restore {name}` to start it from its snapshot again")
         } else {
             format!("fix the cause, then run `resurgo restore {name}`")
         }
@@ -274,8 +278,8 @@ impl Journal {
                 continue;
             }
             let text = fs::read(&path).with_context(|| format!("cannot read {}", path.display()))?;
-            let one: Recovery = serde_json::from_slice(&text)
-                .with_context(|| format!("{} is damaged. Move it away to carry on without it", path.display()))?;
+            let one: Recovery =
+                serde_json::from_slice(&text).with_context(|| format!("{} is damaged", path.display()))?;
             all.push(one);
         }
         all.sort_by(|a, b| (a.id.len(), &a.id).cmp(&(b.id.len(), &b.id)));

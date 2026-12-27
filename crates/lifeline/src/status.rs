@@ -2,9 +2,9 @@
 
 use std::collections::BTreeMap;
 
-use anyhow::{Result, anyhow};
+use anyhow::{Context, Result, anyhow};
 
-use crate::cluster::{Cluster, Phase, Point};
+use crate::cluster::{Cluster, Failure, Phase, Point};
 use crate::config::Config;
 use crate::journal::{Journal, Recovery};
 use crate::recover::usable;
@@ -61,13 +61,15 @@ impl Status {
     /// Changes nothing, so it can be asked while Lifeline runs and while it does not.
     pub async fn read(cluster: &impl Cluster, config: &Config) -> Result<Self> {
         // Opening a journal makes its directory.
-        let recoveries = match config.state_dir.join("recoveries").exists() {
+        let dir = config.state_dir.join("recoveries");
+        let recoveries = match dir.try_exists().with_context(|| format!("cannot read {}", dir.display()))? {
             true => Journal::open(&config.state_dir)?.load()?,
             false => Vec::new(),
         };
         let latest: BTreeMap<_, _> =
             recoveries.iter().filter(|one| !one.refused).map(|one| (one.machine.as_str(), one)).collect();
-        let machines = cluster.machines().await.map_err(|why| anyhow!("cannot list the machines: {why}"))?;
+        let ask = |what: &'static str| move |why: Failure| anyhow!("{why}").context(what);
+        let machines = cluster.machines().await.map_err(ask("cannot list the machines"))?;
         let mut rows = BTreeMap::new();
         for machine in machines.iter().filter(|machine| machine.is_protected()) {
             rows.insert(machine.name.as_str(), Some(machine));
@@ -79,7 +81,7 @@ impl Status {
 
         let mut machines = Vec::new();
         for (name, machine) in rows {
-            let points = cluster.points(name).await.map_err(|why| anyhow!("cannot list the points: {why}"))?;
+            let points = cluster.points(name).await.map_err(ask("cannot list the snapshots"))?;
             let newest = usable(points).into_iter().next();
             let last = latest.get(name);
             let state = match last {
