@@ -40,6 +40,9 @@ pub async fn protect<C: Cluster, P: Power>(context: Arc<Context<C, P>>, machine:
     let mut strict = context.proxy.as_deref().filter(|_| strict).map(|proxy| Strict::new(proxy, &machine.name));
     tracing::info!(machine = machine.name, id = machine.id, ?every, strict = strict.is_some(), "protecting");
     wait_for_the_last(&context.cluster, &machine).await;
+    // Linux makes this id when it is first read. The first point must have it too, or a machine started from it makes
+    // another one, and looks as if it had restarted.
+    let _ = insist("read which boot this is", BOOT, || context.cluster.boot(&machine.id)).await;
     let mut due = Instant::now();
     let mut last_good = Instant::now();
     let mut alerted = false;

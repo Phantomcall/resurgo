@@ -1633,6 +1633,59 @@ fn a_restart_of_the_new_worker_does_not_cost_the_memory() {
     assert!(noticed > 0 && noticed < cases.len(), "both before and after the machine was restored: {noticed}");
 }
 
+/// The power is cut while there are only one or a few points. The memory comes back, so nobody is told that it is lost.
+#[test]
+fn a_power_cut_soon_after_the_first_point_is_no_restart() {
+    let cases: Vec<_> = (1..=60).flat_map(|at| [(at * 200, false), (at * 200, true)]).collect();
+    each(&cases, |&(at, strict)| {
+        simulated(async {
+            let (fake, dir) = (strict_cluster(), state_dir());
+            let boot = boot_of_shop(&fake);
+            let setting = setting_with(&fake, dir.path(), Duration::from_secs(2), strict);
+            let running = tokio::spawn(Engine::start(setting).unwrap().run());
+            sleep(Duration::from_millis(at)).await;
+            fake.state().cut_power("w0");
+            sleep(Duration::from_secs(90)).await;
+            running.abort();
+            let last = recoveries(dir.path()).pop().unwrap();
+            assert_eq!(boot_of_shop(&fake), boot, "{at} ms, strict: {strict}: {last:#?}");
+            assert!(!last.restarted, "{at} ms, strict: {strict}: the memory is there, and Lifeline says it is lost");
+        })
+    });
+}
+
+/// The newest point was not checked for a restart, so an older one that was is used first.
+#[tokio::test(start_paused = true)]
+async fn a_point_that_was_not_checked_comes_last() {
+    let (fake, shop, points) = cluster();
+    let dir = state_dir();
+    let made = fake.state().points[&points[1]].made;
+    let journal = Journal::open(dir.path()).unwrap();
+    journal.save_boot("shop", &shop, "a", (&points[1], made), 8).unwrap();
+    fake.state().cut_power("w0");
+    lifeline(&fake, dir.path(), 60).await;
+    whole(&fake, "from the checked point");
+    assert_eq!(recoveries(dir.path())[0].point.as_ref(), Some(&points[1]));
+}
+
+/// After a restart, the newer points of that machine are removed, but not those of another one that had its name.
+#[tokio::test(start_paused = true)]
+async fn a_restart_does_not_remove_another_machines_points() {
+    let (fake, ..) = cluster();
+    let dir = state_dir();
+    let running = tokio::spawn(Engine::start(setting(&fake, dir.path())).unwrap().run());
+    sleep(Duration::from_secs(20)).await;
+    let mut other = fake.state().points.values().next().unwrap().clone();
+    (other.id, other.of) = ("pnt_other".into(), "mch_other".into());
+    other.made = SystemTime::now() + Duration::from_secs(3600);
+    fake.state().points.insert(other.id.clone(), other);
+    fake.state().restart("w0");
+    sleep(Duration::from_secs(20)).await;
+    running.abort();
+    assert!(recoveries(dir.path())[0].restarted);
+    assert!(fake.state().points.contains_key("pnt_other"));
+}
+
 /// In strict mode, the writes that were confirmed are in the point that is kept. The machine restarts at every moment.
 #[test]
 fn a_restart_in_strict_mode_loses_no_confirmed_write() {
