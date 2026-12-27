@@ -1,0 +1,27 @@
+[00:33:16.578] POWER CUT on worker-0
+[00:33:38.001] ok    shop-0: rec_1798331608024 is done from worker-0 to worker-1
+[00:33:38.001] ok    shop-1: rec_1798331608037 is done from worker-0 to worker-1
+[00:33:38.003] shop-0: answers again 21.2 s after the cut. Counter 694 before, 695 after
+[00:33:38.003] ok    shop-0: same boot id and the counter goes on boot 512931d2 and 512931d2
+[00:33:38.003] ok    shop-0: the second disk is from the same moment as the memory memory 695, disk 692
+[00:33:39.055] ok    shop-0: one copy, running on worker-1 [('mch_07912f63f51771a252d2', 'running', 'worker-1')]
+[00:33:47.124] ok    shop-0: its internal name leads to the new copy {'counter': 719, 'boot': '512931d2', 'disk': 719}
+[00:33:47.124] shop-1: answers again 29.9 s after the cut. Counter 94 before, 105 after
+[00:33:47.124] ok    shop-1: same boot id and the counter goes on boot f8c70e4b and f8c70e4b
+[00:33:47.124] ok    shop-1: the second disk is from the same moment as the memory memory 105, disk 103
+[00:33:47.161] ok    shop-1: one copy, running on worker-1 [('mch_a6a6674996ff0e0fd96f', 'running', 'worker-1')]
+[00:33:49.617] ok    shop-1: its internal name leads to the new copy {'counter': 123, 'boot': 'f8c70e4b', 'disk': 121}
+[00:35:10.427] ok    shop-0: still one copy after worker-0 is back [('mch_07912f63f51771a252d2', 'running', 'worker-1')]
+[00:35:17.588] ok    shop-0: still counting ({'counter': 1053, 'boot': '512931d2', 'disk': 1050}, {'counter': 1057, 'boot': '512931d2', 'disk': 1057})
+[00:35:17.643] ok    shop-1: still one copy after worker-0 is back [('mch_a6a6674996ff0e0fd96f', 'running', 'worker-1')]
+[00:35:26.534] ok    shop-1: still counting ({'counter': 458, 'boot': 'f8c70e4b', 'disk': 458}, {'counter': 463, 'boot': 'f8c70e4b', 'disk': 462})
+[00:35:31.022] POWER CUT on worker-1
+[00:35:58.294] ok    shop-0: rec_1798331746399 is done from worker-1 to worker-0
+[00:35:58.295] ok    shop-1: rec_1798331746417 is done from worker-1 to worker-0
+[00:35:58.298] shop-0: answers again 25.8 s after the cut. Counter 1114 before, 1115 after
+[00:35:58.298] ok    shop-0: same boot id and the counter goes on boot 512931d2 and 512931d2
+[00:35:58.298] ok    shop-0: the second disk is from the same moment as the memory memory 1115, disk 1112
+[00:35:58.343] ok    shop-0: one copy, running on worker-0 [('mch_d8150258a92117ff4f89', 'running', 'worker-0')]
+[00:36:05.195] ok    shop-0: its internal name leads to the new copy {'counter': 1144, 'boot': '512931d2', 'disk': 1143}
+[00:36:05.196] FAIL  the test ran to its end ValueError('max() iterable argument is empty')
+[00:36:05.223] cut: 20 of 21 checks passed

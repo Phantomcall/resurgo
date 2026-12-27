@@ -13,7 +13,7 @@ use anyhow::{Context, Result};
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 
-use crate::cluster::{Machine, Port};
+use crate::cluster::{Machine, PROTECT, Port};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -94,7 +94,7 @@ pub struct Recovery {
     pub refused: bool,
     /// The worker was alive again before Lifeline asked for its power to be cut, so the machine was left where it was.
     /// This does not say that the machine is well: if the worker had restarted by itself, the machine started again
-    /// without its memory. Lifeline cannot tell that apart from a network that failed for a while.
+    /// without its memory. The next snapshot shows that, see `restarted`.
     #[serde(default)]
     pub called_off: bool,
     /// The workers whose power this recovery asked to be cut, and when. Saved before asking, so it may not have happened.
@@ -103,6 +103,10 @@ pub struct Recovery {
     /// The recovery before it failed and left points that a person may still want.
     #[serde(default)]
     pub after_failure: bool,
+    /// Nothing was tried: the machine had started again without its memory, although no recovery was under way. `point`
+    /// is its last good one.
+    #[serde(default)]
+    pub restarted: bool,
 }
 
 impl Recovery {
@@ -133,6 +137,11 @@ impl Recovery {
         let from = self.from.as_deref().unwrap_or("its worker");
         if self.may_retry {
             "nothing to do: Lifeline carries on by itself".to_owned()
+        } else if self.restarted {
+            format!(
+                "run `resurgo restore {name}` to go back to that snapshot, without what {name} did since. To go on \
+                 without the old memory, take the label {PROTECT} off, and put it back 5 seconds later"
+            )
         } else if self.step() == Step::Fencing {
             format!("fix the power control of {from}, then run `resurgo restore {name}`")
         } else if self.point.is_none() {
@@ -150,6 +159,17 @@ pub struct Released {
     pub made: SystemTime,
 }
 
+/// The boot that a machine's good points are of.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Boot {
+    /// The machine's id. A restored copy has another.
+    pub machine: String,
+    pub boot: String,
+    /// The newest point known to be of this boot.
+    pub point: String,
+    pub made: SystemTime,
+}
+
 pub struct Journal {
     dir: PathBuf,
     /// The last id given out.
@@ -157,6 +177,18 @@ pub struct Journal {
     /// By machine, as in `released.json`.
     released: Mutex<BTreeMap<String, Released>>,
     released_file: PathBuf,
+    /// By machine, as in `boots.json`.
+    boots: Mutex<BTreeMap<String, Boot>>,
+    boots_file: PathBuf,
+}
+
+/// What the file holds, or nothing when there is none.
+fn read_map<T: serde::de::DeserializeOwned>(file: &Path) -> Result<BTreeMap<String, T>> {
+    match fs::read(file) {
+        Ok(text) => serde_json::from_slice(&text).with_context(|| format!("{} is damaged", file.display())),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(BTreeMap::new()),
+        Err(error) => Err(error).with_context(|| format!("cannot read {}", file.display())),
+    }
 }
 
 /// Replaces the file whole. Returns once the new version would survive a power cut.
@@ -177,14 +209,15 @@ impl Journal {
         let dir = state_dir.join("recoveries");
         fs::create_dir_all(&dir).with_context(|| format!("cannot make {}", dir.display()))?;
         let released_file = state_dir.join("released.json");
-        let released = match fs::read(&released_file) {
-            Ok(text) => {
-                serde_json::from_slice(&text).with_context(|| format!("{} is damaged", released_file.display()))?
-            }
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => BTreeMap::new(),
-            Err(error) => return Err(error).with_context(|| format!("cannot read {}", released_file.display())),
+        let boots_file = state_dir.join("boots.json");
+        let journal = Self {
+            dir,
+            last: Mutex::new(0),
+            released: Mutex::new(read_map(&released_file)?),
+            released_file,
+            boots: Mutex::new(read_map(&boots_file)?),
+            boots_file,
         };
-        let journal = Self { dir, last: Mutex::new(0), released: Mutex::new(released), released_file };
         let last = journal.load()?.iter().filter_map(|one| one.id.strip_prefix("rec_")?.parse().ok()).max();
         *journal.last.lock().unwrap() = last.unwrap_or(0);
         Ok(journal)
@@ -214,6 +247,22 @@ impl Journal {
         let mut all = self.released.lock().unwrap();
         all.insert(machine.to_owned(), released);
         replace(&self.released_file, &*all)
+    }
+
+    pub fn boot(&self, machine: &str) -> Option<Boot> {
+        self.boots.lock().unwrap().get(machine).cloned()
+    }
+
+    pub fn save_boot(&self, machine: &str, boot: Boot) -> Result<()> {
+        let mut all = self.boots.lock().unwrap();
+        all.insert(machine.to_owned(), boot);
+        replace(&self.boots_file, &*all)
+    }
+
+    /// The machine may start again: a person wants that.
+    pub fn forget_boot(&self, machine: &str) -> Result<()> {
+        let mut all = self.boots.lock().unwrap();
+        if all.remove(machine).is_some() { replace(&self.boots_file, &*all) } else { Ok(()) }
     }
 
     /// Every recovery, oldest first.

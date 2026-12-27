@@ -6,13 +6,15 @@ use std::time::{Duration, SystemTime};
 use tokio::time::{Instant, sleep, sleep_until, timeout};
 
 use crate::cluster::*;
-use crate::journal::{Journal, Released};
+use crate::journal::{Boot, Journal, Released};
 use crate::power::Power;
 use crate::proxy::{Call, Proxy};
 use crate::recover::{Context, usable};
 
 /// A point that takes longer than this to become ready is given up.
 const READY: Duration = Duration::from_secs(60);
+/// A machine whose worker has just booted cannot say anything yet.
+const BOOT: Duration = Duration::from_secs(60);
 /// Without a new snapshot for this long, someone has to know.
 const STALE: Duration = Duration::from_secs(30);
 /// After a snapshot that failed, when the next one should start at once.
@@ -23,9 +25,15 @@ const LINGER: u32 = 2;
 /// The strict proxy only has to look at what it holds.
 const PROXY_ANSWERS: Duration = Duration::from_secs(1);
 
-/// Runs until it is aborted. One at a time: the next capture starts only once the last point is ready or given up.
+/// The machine started again without its memory. Its last good point is kept.
+pub struct Restarted {
+    pub machine: Machine,
+    pub point: String,
+}
+
+/// Runs until it is aborted, or until the machine has restarted. One at a time: the next capture starts only once the last point is ready or given up.
 /// With `strict`, a proxy holds this machine's replies until a snapshot covers them.
-pub async fn protect<C: Cluster, P: Power>(context: Arc<Context<C, P>>, machine: Machine, strict: bool) {
+pub async fn protect<C: Cluster, P: Power>(context: Arc<Context<C, P>>, machine: Machine, strict: bool) -> Restarted {
     let every = context.config.snapshot_every;
     let mut strict = context.proxy.as_deref().filter(|_| strict).map(|proxy| Strict::new(proxy, &machine.name));
     tracing::info!(machine = machine.name, id = machine.id, ?every, strict = strict.is_some(), "protecting");
@@ -33,6 +41,7 @@ pub async fn protect<C: Cluster, P: Power>(context: Arc<Context<C, P>>, machine:
     let mut due = Instant::now();
     let mut last_good = Instant::now();
     let mut alerted = false;
+    let mut warned = false;
     loop {
         let covered = match &mut strict {
             Some(strict) => strict.starting().await,
@@ -41,6 +50,15 @@ pub async fn protect<C: Cluster, P: Power>(context: Arc<Context<C, P>>, machine:
         let started = Instant::now();
         let captured = capture(&context.cluster, &machine).await;
         let took = started.elapsed();
+        // Before any reply goes out and any older point is removed: if the machine has restarted, those matter now.
+        let captured = match captured {
+            Ok((point, made)) => match same_boot(&context, &machine, &point, made, &mut warned).await {
+                Ok(None) => Ok((point, made)),
+                Ok(Some(good)) => return Restarted { machine, point: good },
+                Err(failure) => Err(failure),
+            },
+            Err(failure) => Err(failure),
+        };
         let worked = match captured {
             Ok(point) => {
                 if let (Some(strict), Some(number)) = (&mut strict, covered) {
@@ -92,6 +110,49 @@ pub async fn protect<C: Cluster, P: Power>(context: Arc<Context<C, P>>, machine:
         }
         sleep_until(due).await;
     }
+}
+
+/// Checks that the machine still has the memory it had at its last good point, so that this new one is good too. If it
+/// has restarted, answers the last good point, and that is then the newest one.
+async fn same_boot<C: Cluster, P: Power>(
+    context: &Context<C, P>,
+    machine: &Machine,
+    point: &str,
+    made: SystemTime,
+    warned: &mut bool,
+) -> Answer<Option<String>> {
+    let cluster = &context.cluster;
+    let boot = match insist("read which boot this is", BOOT, || cluster.boot(&machine.id)).await {
+        Ok(Some(boot)) => boot,
+        Ok(None) => {
+            if !*warned {
+                tracing::warn!(machine = machine.name, "virtax cannot look inside, so a restart will not be noticed");
+            }
+            *warned = true;
+            return Ok(None);
+        }
+        Err(failure) => {
+            // It may be of a machine without its memory, and a recovery would take the newest.
+            let _ = insist("remove the point", Duration::from_secs(10), || cluster.remove_point(point)).await;
+            return Err(failure);
+        }
+    };
+    if let Some(good) = context.journal.boot(&machine.name).filter(|known| known.machine == machine.id)
+        && good.boot != boot
+    {
+        let all = insist("read the points", FOREVER, || cluster.points(&machine.name)).await?;
+        for newer in all.iter().filter(|point| point.id != good.point && point.made > good.made) {
+            if let Err(failure) = insist("remove a point", READY, || cluster.remove_point(&newer.id)).await {
+                tracing::error!(point = newer.id, "ALERT: this snapshot has no memory in it, and stays: {failure}");
+            }
+        }
+        return Ok(Some(good.point));
+    }
+    let good = Boot { machine: machine.id.clone(), boot, point: point.to_owned(), made };
+    if let Err(error) = context.journal.save_boot(&machine.name, good) {
+        tracing::error!(machine = machine.name, "ALERT: {error:#}");
+    }
+    Ok(None)
 }
 
 /// A Lifeline that ran before may have left a capture unfinished.

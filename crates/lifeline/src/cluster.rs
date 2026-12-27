@@ -153,6 +153,9 @@ pub trait Cluster: Send + Sync + 'static {
     fn route(&self, port: &Port, machine: &str) -> impl Future<Output = Answer<()>> + Send;
     /// Whether something listens on this port inside the machine. None when that cannot be asked of this machine.
     fn listens(&self, machine: &str, port: u16) -> impl Future<Output = Answer<Option<bool>>> + Send;
+    /// What the machine's kernel calls its current boot. It is part of the memory: a restored machine still has it, one
+    /// that restarted has another. None when that cannot be asked of this machine.
+    fn boot(&self, machine: &str) -> impl Future<Output = Answer<Option<String>>> + Send;
 }
 
 /// No limit: what is asked has to be known before anything else can be done.
