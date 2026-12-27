@@ -4,6 +4,7 @@ use anyhow::{Context, Result, bail};
 use clap::Parser;
 use resurgo_api::sample::{Sample, Scene};
 use resurgo_api::{Hub, follow};
+use tokio::signal::unix::{SignalKind, signal};
 use tracing_subscriber::EnvFilter;
 
 /// The status API that the control room reads.
@@ -16,6 +17,15 @@ struct Args {
     /// Serve sample data instead of reading Lifeline.
     #[arg(long, value_enum)]
     sample: Option<Scene>,
+}
+
+/// Returns at Ctrl-C or SIGTERM.
+async fn stopped() {
+    let mut terminate = signal(SignalKind::terminate()).expect("cannot listen for SIGTERM");
+    tokio::select! {
+        _ = tokio::signal::ctrl_c() => {}
+        _ = terminate.recv() => {}
+    }
 }
 
 #[tokio::main]
@@ -34,9 +44,17 @@ async fn main() -> Result<()> {
         .await
         .with_context(|| format!("cannot listen on {}", args.listen))?;
     tracing::info!(listen = %args.listen, ?scene, "serving sample data");
+    let closing = hub.clone();
     axum::serve(listener, hub.router())
-        .with_graceful_shutdown(async {
-            let _ = tokio::signal::ctrl_c().await;
+        .with_graceful_shutdown(async move {
+            stopped().await;
+            tracing::info!("stopping: closing the event streams. Press Ctrl-C again to quit at once");
+            // The server waits for every open connection, and an event stream stays open until it ends.
+            closing.close();
+            tokio::spawn(async {
+                stopped().await;
+                std::process::exit(130);
+            });
         })
         .await?;
     Ok(())

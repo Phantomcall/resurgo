@@ -23,7 +23,8 @@ pub struct Status {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Machine {
     pub name: String,
-    pub worker: String,
+    /// `null` while it is on no server: when it is stopped, and between its old copy and its new one.
+    pub worker: Option<String>,
     pub state: MachineState,
     pub last_ready_point: Option<String>,
     pub last_ready_at: Option<Timestamp>,
@@ -84,6 +85,9 @@ pub struct Recovery {
     pub refused: bool,
     /// The server was alive again before its power was cut, so the machine was left there.
     pub called_off: bool,
+    /// Nothing was tried: Lifeline saw that the machine had started again without its memory. `point` is its last
+    /// good snapshot.
+    pub restarted: bool,
     pub steps: Vec<StepAt>,
 }
 

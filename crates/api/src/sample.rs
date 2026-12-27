@@ -51,16 +51,24 @@ impl Sample {
         let shop = match (&current, self.scene) {
             // A dead server takes no more snapshots, even before anyone notices.
             (None, _) | (_, Scene::Calm) => {
-                self.machine("shop", "worker-0", MachineState::Protected, if broken { cut } else { now })
+                self.machine("shop", Some("worker-0"), MachineState::Protected, if broken { cut } else { now })
             }
             (Some(recovery), _) => {
-                let moved = recovery.steps.iter().any(|step| step.step >= Step::Rerouting);
+                let reached = |at| recovery.steps.iter().any(|step| step.step >= at);
+                // The old copy is gone from retiring on, and the new one is reached from rerouting on.
+                let worker = if reached(Step::Rerouting) {
+                    Some("worker-1")
+                } else if reached(Step::Retiring) {
+                    None
+                } else {
+                    Some("worker-0")
+                };
                 let state = match recovery.result {
                     Outcome::Running => MachineState::Recovering,
                     Outcome::Done => MachineState::Protected,
                     Outcome::Failed => MachineState::Failed,
                 };
-                let mut shop = self.machine("shop", if moved { "worker-1" } else { "worker-0" }, state, cut);
+                let mut shop = self.machine("shop", worker, state, cut);
                 // Lifeline protects the new copy once it is done, and takes its first snapshot at once.
                 let done = cut + STEPS[6];
                 if recovery.result == Outcome::Done && now >= done + READY_AFTER {
@@ -71,9 +79,9 @@ impl Sample {
                 shop
             }
         };
-        let mut ledger = self.machine("ledger", "worker-1", MachineState::Protected, now);
+        let mut ledger = self.machine("ledger", Some("worker-1"), MachineState::Protected, now);
         ledger.strict = true;
-        let mut scratch = self.machine("scratch", "worker-0", MachineState::Unprotected, now);
+        let mut scratch = self.machine("scratch", Some("worker-0"), MachineState::Unprotected, now);
         scratch.last_ready_point = None;
         scratch.last_ready_at = None;
 
@@ -146,16 +154,17 @@ impl Sample {
             may_retry: false,
             refused: false,
             called_off: false,
+            restarted: false,
             steps,
         })
     }
 
     /// A machine whose newest point is the last one ready by `until`.
-    fn machine(&self, name: &str, worker: &str, state: MachineState, until: i64) -> Machine {
+    fn machine(&self, name: &str, worker: Option<&str>, state: MachineState, until: i64) -> Machine {
         let point = self.newest_point(until);
         Machine {
             name: name.into(),
-            worker: worker.into(),
+            worker: worker.map(str::to_owned),
             state,
             last_ready_point: Some(format!("pnt_{point}")),
             last_ready_at: Some(ms(point + READY_AFTER)),
@@ -236,7 +245,9 @@ mod tests {
         assert_eq!(recovery.steps.len(), 7);
         let took = recovery.steps[6].at.duration_since(recovery.steps[0].at);
         assert_eq!(took.as_millis(), 13_330 - 7_700);
-        assert_eq!((shop(&done).worker.as_str(), shop(&done).state), ("worker-1", MachineState::Protected));
+        assert_eq!((shop(&done).worker.as_deref(), shop(&done).state), (Some("worker-1"), MachineState::Protected));
+        assert_eq!(shop(&cut(10.31)).worker, None, "between the old copy and the new one it is on no server");
+        assert_eq!(shop(&cut(11.3)).worker.as_deref(), Some("worker-1"));
 
         let later = cut(20.0);
         assert_ne!(shop(&later).last_ready_point, recovery.point, "the new copy has snapshots of its own");
@@ -266,7 +277,7 @@ mod tests {
         assert_eq!(recovery.result, Outcome::Failed);
         assert!(recovery.reason.as_deref().unwrap().contains("cannot confirm that worker-0 is off"));
         assert_eq!((recovery.to.as_ref(), recovery.point.as_ref()), (None, None));
-        assert_eq!((shop(&failed).worker.as_str(), shop(&failed).state), ("worker-0", MachineState::Failed));
+        assert_eq!((shop(&failed).worker.as_deref(), shop(&failed).state), (Some("worker-0"), MachineState::Failed));
     }
 
     #[test]

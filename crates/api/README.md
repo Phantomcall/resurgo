@@ -25,13 +25,14 @@ The shapes are in section 8 of the PRD and in [`web/src/live/contract.ts`](../..
 
 | Call | Answer |
 |---|---|
-| `GET /v1/status` | `{"machines": [...], "workers": [...]}`. Each worker has `last_heard_at`: when it last answered Resurgo's own check. |
-| `GET /v1/recoveries` | Every recovery, newest first, with `reason`, `may_retry`, `refused` and `called_off`. `result` is always `running`, `done` or `failed`. |
+| `GET /v1/status` | `{"machines": [...], "workers": [...]}`. A machine's `worker` is `null` while it is on no server, as between its old copy and its new one. Each worker has `last_heard_at`: when it last answered Resurgo's own check. |
+| `GET /v1/recoveries` | Every recovery, newest first, with `reason`, `may_retry`, `refused`, `called_off` and `restarted`. `result` is always `running`, `done` or `failed`. |
 | `GET /v1/events` | Server-sent events, named by their kind: `snapshot_ready`, `worker_health`, `recovery_step` or `alert`. A comment every 15 s keeps quiet streams open. |
 
 - Times are RFC 3339 in UTC, such as `2026-12-27T10:00:05.12Z`. A missing value is `null`, never left out.
 - Every answer has a `Date` header, which the control room uses to compare clocks.
-- Without an answer to give, `/v1/status` and `/v1/recoveries` reply 503 with the reason as plain text.
+- Without a fresh answer to give, `/v1/status` and `/v1/recoveries` reply 503 with the reason as plain text. Each read of the source may take 1 s, and an answer older than 2 s is never served, so a source that hangs can't be shown as live. One slow read is no outage: the last answer is served while it is fresh.
+- Ctrl-C or SIGTERM closes the event streams and stops the API. A second one quits at once.
 
 ## How it works
 
