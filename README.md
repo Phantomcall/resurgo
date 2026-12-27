@@ -45,7 +45,7 @@ Quorum checks each promise on every run that it applies to.
 | Promise | Exact meaning |
 |---|---|
 | 1. Bounded loss | Every write confirmed before the restored snapshot began is still there. |
-| 2. No holes | If a write confirmed before the failure survived, all of that client's earlier ones did too. |
+| 2. No holes | If a write confirmed by the old copy survived, all of that client's earlier ones did too. |
 | 3. One copy | The old and new copies never both accept writes. |
 | 4. Automatic return | The service answers again without human help, within the time we publish. |
 | 5. Strict mode | No confirmed write is ever lost when a worker dies. |
@@ -135,7 +135,6 @@ If a saved run is incomplete or contradicts itself, the report names the file an
 
 ## Limits
 
-- Resurgo helps when a worker stays down. If a worker restarts and is back before Resurgo cuts its power, virtax starts its machines again without their memory, and Resurgo restores nothing. If it is back before virtax even reports it dead, Resurgo doesn't notice. New snapshots soon replace the good ones.
 - Powering off a worker also stops the machines on it that Resurgo doesn't protect. They are not restored.
 - Strict mode covers one protected machine, and it is slow. The [first measurements](results/manual-2026-12-26-lifeline/README.md#cost-of-strict-mode) say how slow.
 - Protected machines need different names.
