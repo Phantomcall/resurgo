@@ -4,7 +4,7 @@ set -euo pipefail
 W=$HOME/cluster; cd $W; P=$HOME/scripts/power
 step(){ echo "[$(date +%T)] $*"; }
 S="ssh -i $W/id -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o ConnectTimeout=3"
-VER=0.1.21
+VER=0.1.23
 step "start servers"; for n in ctl-0 worker-0 worker-1; do $P on $n >/dev/null; done
 ready(){ until $S ubuntu@$1 true 2>/dev/null; do sleep 1; done; $S ubuntu@$1 'sudo cloud-init status --wait >/dev/null; uname -r; cloud-init status'; }
 export -f ready; export S
@@ -89,8 +89,11 @@ host_nqn = "nqn.2014-08.resurgo:worker-1"
 host_id = "4b1f0c2e-8d7a-4e95-b3c6-1a2d9e8f7c60"
 Y
 R=https://storage.googleapis.com/virtax-releases
-[ -x virtax-install ] || curl -fsSL $R/install-virtax-install.sh | sh
-[ -x ~/.local/bin/vx ] || curl -fsSL $R/install-vx.sh | sh
+if [ "$(cat .tools 2>/dev/null)" != $VER ]; then  # without VIRTAX_VERSION, both would be the latest release
+  curl -fsSL $R/install-virtax-install.sh | VIRTAX_VERSION=$VER sh
+  curl -fsSL $R/install-vx.sh | VIRTAX_VERSION=$VER sh
+  echo $VER > .tools
+fi
 step "dry run"; ./virtax-install up cluster.toml --dry-run
 step "install"; ./virtax-install up cluster.toml
 export VIRTAX_API=10.77.0.10 VIRTAX_API_KEY="$(cat .virtax-state/api-key)"

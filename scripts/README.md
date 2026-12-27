@@ -2,7 +2,7 @@
 
 A first version, written to prove that a virtax machine can be restored on another server. Isaac owns these (Q1 to Q3 in the PRD).
 
-They build three virtual servers on one Linux host and install virtax 0.1.21 on them: `ctl-0` (control, ingress, shared storage), `worker-0` and `worker-1`.
+They build three virtual servers on one Linux host and install virtax 0.1.23 on them: `ctl-0` (control, ingress, shared storage), `worker-0` and `worker-1`.
 
 ## What the host needs
 
@@ -30,5 +30,6 @@ The scripts expect to be in `~/scripts` on the host. They keep everything else i
 - `3-gate1.sh` is a test script, not Lifeline. It protects one machine, and it doesn't handle a failure in the middle of a recovery.
 - `dead_after` is 15 seconds on purpose. Workers report every 10 seconds, so a lower value marks healthy workers as dead.
 - After the host was stopped, run `1-servers.sh`, then `power on` for `ctl-0`, `worker-0` and `worker-1`. In [David's tests](../results/manual-2026-12-26-lifeline/README.md), that had the cluster back in about 20 seconds.
+- To move to another virtax version, build a new cluster: `power off` all three servers, rename `~/cluster` to `~/cluster-old`, then run `1-servers.sh` and `2-virtax.sh`. We haven't tried to upgrade a cluster in place.
 - `power` looks for the cluster in `~/cluster`. Another user, or `sudo`, has another home folder, so set `CLUSTER_DIR` for them. Without it, `power` answers `unknown`, and Lifeline then restores nothing.
 - `~/cluster/virtax/.virtax-state` holds the cluster's keys. Never commit it.
