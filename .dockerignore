@@ -1,0 +1,12 @@
+.git
+target
+web/node_modules
+web/dist
+results
+docs
+.env
+**/.env
+.virtax-state
+**/.virtax-state
+cluster.toml
+**/cluster.toml

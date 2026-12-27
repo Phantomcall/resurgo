@@ -1,0 +1,88 @@
+#!/usr/bin/env python3
+"""Shows a power cut from the outside, one line a second: does the demo service answer, and does it still have its memory?
+
+  ./watch 10.77.0.100:30001 [history.jsonl]
+
+The number behind "memory" is a counter that the service keeps only in memory. It goes up ten times a second, and a
+restart sets it back to 0. After a recovery it carries on a few seconds back, from the snapshot, and "up since" stays
+the same. With the history file of the load clients (crates/load), it also counts the confirmed writes. Ctrl-C stops it.
+"""
+import http.client
+import json
+import sys
+import time
+from datetime import datetime
+
+if len(sys.argv) not in (2, 3) or sys.argv[1].startswith("-"):
+    sys.exit(__doc__.strip())
+target, history_path = sys.argv[1], sys.argv[2] if len(sys.argv) == 3 else None
+RED, GREEN, OFF, CLEAR = ("\033[31m", "\033[32m", "\033[0m", "\r\033[K") if sys.stdout.isatty() else ("", "", "", "")
+
+
+def memory():
+    """The service's answer, or None. A dead server doesn't refuse a connection, it says nothing, so don't wait long."""
+    connection = http.client.HTTPConnection(target, timeout=0.5)
+    try:
+        connection.request("GET", "/memory")
+        answer = connection.getresponse()
+        body = json.loads(answer.read())
+        return (body["counter"], body["started_at"]) if answer.status == 200 else None
+    except (OSError, ValueError, KeyError, TypeError, http.client.HTTPException):
+        return None
+    finally:
+        connection.close()
+
+
+class Writes:
+    """Counts the confirmed writes in a history file that is still growing."""
+
+    def __init__(self, path):
+        self.file, self.count, self.rest = open(path, encoding="utf-8"), 0, ""
+
+    def read(self):
+        lines = (self.rest + self.file.read()).split("\n")
+        self.rest = lines.pop()  # the last line may be half written
+        calls = [json.loads(line) for line in lines if line]
+        self.count += sum(call["op"] == "write" and call["result"] == "ok" for call in calls)
+        return self.count
+
+
+def main():
+    try:
+        writes = Writes(history_path) if history_path else None
+    except OSError as error:
+        sys.exit(f"Can't read {history_path}: {error.strerror}. Start the load clients first.")
+    since, last_answer, silent, due = None, time.monotonic(), False, 0.0
+    while True:
+        asked, answer = time.monotonic(), memory()
+        now = time.monotonic()
+        if answer is None:
+            silent = True
+            if sys.stdout.isatty():
+                print(f"{CLEAR}{RED}          no answer for {now - last_answer:.1f} s{OFF}", end="", flush=True)
+        else:
+            counter, started = answer
+            if silent and since:
+                print(f"{CLEAR}{RED}          no answer for {now - last_answer:.1f} s{OFF}")
+            if silent or now >= due:
+                count = f"{writes.read():>9,} writes" if writes else ""
+                print(f"{time.strftime('%H:%M:%S')}{count}   memory {counter:,}")
+                due = now + 1 if silent or now - due > 1 else due + 1
+            # The service tells the time in UTC, and this clock is local.
+            up = f"{datetime.fromisoformat(started[:19] + '+00:00').astimezone():%H:%M:%S}"
+            if since is None:
+                print(f"{GREEN}          up since {up}{OFF}")
+            elif started != since:
+                print(f"{RED}          restarted at {up}: its memory is lost{OFF}")
+            elif silent:
+                print(f"{GREEN}          same memory, up since {up}{OFF}")
+            since, last_answer, silent = started, now, False
+        sys.stdout.flush()
+        time.sleep(max(0.0, 0.1 - (time.monotonic() - asked)))
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except KeyboardInterrupt:
+        print()

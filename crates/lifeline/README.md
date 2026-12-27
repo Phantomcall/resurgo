@@ -12,6 +12,21 @@ target/release/resurgo restore shop [--point pnt_...]  # restore by hand
 
 Settings are in `resurgo.toml`. Use `--config` for another file, and `RUST_LOG=debug` for more detail.
 
+`status` lists the machines, then what is wrong and what to do about it:
+
+```text
+MACHINE  WORKER    STATE      LAST SNAPSHOT
+cart     worker-0  protected  2 s ago        pnt_9216323d979ab255d466
+shop     worker-1  failed     47 s ago       pnt_133cd99af4f2ea9add2b
+
+shop was not restored
+  Why:  cannot confirm that worker-1 is off, so nothing was restored:
+        `echo cannot; exit 1` failed (exit status: 1)
+  Next: fix the power control of worker-1, then run `resurgo restore shop`
+```
+
+It fits in 80 columns, and says the same without colour. Set `NO_COLOR=1` to turn colour off. A snapshot is called late once it is 30 seconds older than it should be, which usually means that `resurgo run` is not running. Every error comes with a `Next:` line on stderr, and exit code 1.
+
 ## Good to know
 
 - Protected machines need names that differ. Points are found by the machine's name, because its id changes in a recovery.
@@ -20,7 +35,13 @@ Settings are in `resurgo.toml`. Use `--config` for another file, and `RUST_LOG=d
 - After a recovery that failed, no new snapshots are taken, because they would push out the good ones. `status` says why it failed and what to do.
 - `restore` also replaces a restored copy whose label was taken off. It refuses when that copy was renamed, or when another machine has the name but not the label.
 - Virtax does not say where a stopped machine last ran. So before `restore` replaces one, every worker has to be alive for `dead_after` and 2 more seconds, or be off. It cuts power only to the worker of the last recovery, and only if that one is dead. Any other dead worker has to be off already, or `restore` refuses.
-- A worker that is alive again before its power was cut keeps it, also when Lifeline was restarted in between. The recovery then ends as failed with `called_off` set, and protection goes on. This does not mean that the machine is well: if the worker restarted by itself, its machines started again without their memory, and new snapshots push out the good points. Lifeline cannot tell that apart from a network that failed for a while. If Lifeline had already asked for the power to be cut, `called_off` is not set.
+- A worker that is alive again before its power was cut keeps it, also when Lifeline was restarted in between. The recovery then ends as failed with `called_off` set, and protection goes on. At that moment, Lifeline cannot tell a network that failed for a while from a worker that restarted, so the machine may have lost its memory. The next snapshot shows it, see below. If Lifeline had already asked for the power to be cut, `called_off` is not set.
+- A worker can restart faster than virtax notices. Its machines then start again without their memory, and virtax reports nothing. So after every snapshot, Lifeline reads the machine's boot id (`/proc/sys/kernel/random/boot_id`), before it removes an older point or releases a reply. A restored machine still has its old boot id. If it has changed:
+  - An alert appears, and `status` shows the machine as failed. The recovery it saves has `restarted` set, and its `point` is the last good one.
+  - The good points stay, and there are no new ones until you decide. In strict mode, no reply goes out until then.
+  - `resurgo restore <machine>` goes back to the last good point, without what the machine did since. To go on without the old memory, take the label off, and put it back 5 seconds later.
+  - If the worker dies meanwhile, the machine is recovered from the last good point as usual.
+- A machine that you stop and start with virtax is not reported, and its new snapshots replace the old ones. If virtax cannot look inside a machine, a restart goes unnoticed, and the log says so once.
 - Recovery ids come from the clock (`rec_` and milliseconds), so a new `state_dir` repeats none.
 - `restore` on a running machine stops that copy first, then watches its worker for `dead_after` and 2 more seconds. A worker whose network was just cut still looks alive that long.
 - `dead_after` is an optional setting, and has to be the same as in virtax's `cluster.toml`, or longer. Virtax does not tell its value. The default is virtax's own, 30 seconds. For the cluster from `scripts/`, `dead_after = "15s"` makes a restore by hand 15 seconds faster.

@@ -13,10 +13,11 @@ use tokio::time::{Instant, sleep};
 use crate::cluster::*;
 use crate::config::Config;
 use crate::engine::{Engine, Request, new_recovery, requested};
-use crate::fake::{Fake, Plan, State, Trouble};
+use crate::fake::{self, Fake, Plan, Trouble};
 use crate::journal::{Journal, Outcome, Recovery, Step, StepAt};
 use crate::proxy::Proxy;
 use crate::recover::{Context, usable};
+use crate::status::{State, Status};
 
 type Setting = Arc<Context<Fake, Fake>>;
 
@@ -50,7 +51,7 @@ fn setting_with(fake: &Fake, dir: &Path, confirm_after: Duration, strict: bool) 
 
 /// Two workers, and the machine `shop` on the first with three ready points and one unfinished.
 fn cluster() -> (Fake, String, Vec<String>) {
-    let mut state = State::default();
+    let mut state = fake::State::default();
     state.add_worker("w0", 4096);
     state.add_worker("w1", 4096);
     let shop = state.add_machine("shop", "w0");
@@ -1146,7 +1147,8 @@ async fn a_worker_that_has_not_reported_yet_keeps_its_power_after_a_restart() {
 /// starts from the beginning.
 #[tokio::test(start_paused = true)]
 async fn a_worker_that_restarted_is_not_a_false_alarm() {
-    let (fake, ..) = cluster();
+    let (fake, shop, _) = cluster();
+    let first_boot = fake.state().boots[&shop];
     let dir = state_dir();
     let running = tokio::spawn(Engine::start(setting(&fake, dir.path())).unwrap().run());
     sleep(Duration::from_secs(20)).await;
@@ -1159,6 +1161,8 @@ async fn a_worker_that_restarted_is_not_a_false_alarm() {
     running.abort();
     let one = &recoveries(dir.path())[0];
     assert!(one.result == Outcome::Failed && !one.called_off, "{:?}", one.reason);
+    // The next snapshot shows that the memory is gone, so the good ones stay.
+    assert!(recoveries(dir.path())[1].restarted && good_points(&fake, first_boot) > 0);
 }
 
 /// Lifeline is killed after it cut the power, and the worker is switched on before Lifeline starts again. Only one of
@@ -1236,7 +1240,7 @@ async fn probe_dead_after_30() {
 /// Two dead workers. The power control of one is broken. How long does the other's machine wait?
 #[tokio::test(start_paused = true)]
 async fn probe_one_broken_power_control_delays_all() {
-    let mut state = State::default();
+    let mut state = fake::State::default();
     for name in ["w0", "w1"] {
         state.add_worker(name, 4096);
     }
@@ -1389,7 +1393,7 @@ async fn a_restored_copy_still_owns_the_points_of_the_one_before() {
 /// Two workers die. The broken power control of one does not hold up the machines of the other.
 #[tokio::test(start_paused = true)]
 async fn a_stuck_power_control_holds_up_its_own_worker_only() {
-    let mut state = State::default();
+    let mut state = fake::State::default();
     for name in ["w0", "w1", "w2"] {
         state.add_worker(name, 4096);
     }
@@ -1411,4 +1415,276 @@ async fn a_stuck_power_control_holds_up_its_own_worker_only() {
     running.abort();
     let others: Vec<_> = recoveries(dir.path()).into_iter().filter(|one| one.machine != "shop").collect();
     assert!(others.len() == 2 && others.iter().all(|one| one.result == Outcome::Failed && one.step() == Step::Fencing));
+}
+
+/// How many ready points have the memory of this boot. Panics when the newest one, which a restore takes, is of another.
+fn good_points(fake: &Fake, boot: u32) -> usize {
+    let state = fake.state();
+    let ready = usable(state.points.values().cloned().collect());
+    assert!(ready.first().is_none_or(|newest| state.boots[&newest.id] == boot), "the newest has no memory");
+    ready.iter().filter(|point| state.boots[&point.id] == boot).count()
+}
+
+fn boot_of_shop(fake: &Fake) -> u32 {
+    let state = fake.state();
+    state.boots[&state.named("shop")[0].id]
+}
+
+/// Lifeline protects `shop` for 20 seconds, then its worker restarts faster than virtax notices.
+async fn after_a_quick_restart() -> (Fake, TempDir, tokio::task::JoinHandle<()>, u32) {
+    let (fake, shop, _) = cluster();
+    let dir = state_dir();
+    let running = tokio::spawn(Engine::start(setting(&fake, dir.path())).unwrap().run());
+    sleep(Duration::from_secs(20)).await;
+    let boot = fake.state().boots[&shop];
+    fake.state().restart("w0");
+    assert_ne!(fake.state().boots[&shop], boot);
+    sleep(Duration::from_secs(40)).await;
+    (fake, dir, running, boot)
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_restart_that_virtax_does_not_notice_keeps_the_good_points() {
+    let (fake, dir, running, boot) = after_a_quick_restart().await;
+    let [one] = &recoveries(dir.path())[..] else { panic!("one record: {:#?}", recoveries(dir.path())) };
+    assert!(one.restarted && one.blocks() && one.from.as_deref() == Some("w0") && one.new_machine.is_none());
+    assert!(one.advice().contains("resurgo restore shop"));
+    assert_eq!(good_points(&fake, boot), 3);
+    let captures = fake.state().captures;
+    sleep(Duration::from_secs(60)).await;
+    assert_eq!(fake.state().captures, captures, "no new snapshots");
+    assert_eq!(good_points(&fake, boot), 3);
+
+    ask(dir.path(), "r1", "shop", None);
+    sleep(Duration::from_secs(120)).await;
+    let context = "after a restore by hand";
+    whole(&fake, context);
+    assert_eq!(boot_of_shop(&fake), boot, "{context}: the memory is back");
+    assert!(fake.state().captures > captures + 5, "{context}: it is protected again");
+    let all = recoveries(dir.path());
+    assert!(all.len() == 2 && all[1].result == Outcome::Done, "{all:#?}");
+    running.abort();
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_failed_restore_after_a_restart_keeps_the_good_points() {
+    let (fake, dir, running, boot) = after_a_quick_restart().await;
+    ask(dir.path(), "r1", "shop", Some("pnt_typo"));
+    sleep(Duration::from_secs(30)).await;
+    assert_eq!(good_points(&fake, boot), 3, "after a typo");
+    // The worker dies while its power control is broken, so the old copy cannot be stopped.
+    fake.state().power_is_broken = true;
+    fake.state().seem_dead("w0");
+    ask(dir.path(), "r2", "shop", None);
+    sleep(Duration::from_secs(120)).await;
+    fake.state().come_back("w0");
+    sleep(Duration::from_secs(60)).await;
+    assert_eq!(good_points(&fake, boot), 3, "after a restore that failed");
+    running.abort();
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_machine_that_restarted_can_go_on_without_its_memory() {
+    let (fake, dir, running, _) = after_a_quick_restart().await;
+    let shop = fake.state().named("shop")[0].id.clone();
+    let label = |value: &str| {
+        fake.state().machines.get_mut(&shop).unwrap().labels.insert(PROTECT.into(), value.into());
+    };
+    label("false");
+    sleep(Duration::from_secs(5)).await;
+    label("true");
+    let captures = fake.state().captures;
+    sleep(Duration::from_secs(60)).await;
+    let now = fake.state().boots[&shop];
+    assert_eq!((recoveries(dir.path()).len(), good_points(&fake, now)), (1, 3));
+    assert!(fake.state().captures > captures + 5);
+    running.abort();
+}
+
+/// The good points are what a recovery needs, so the restart must not stand in its way.
+#[tokio::test(start_paused = true)]
+async fn a_worker_that_dies_after_a_restart_gives_the_old_memory_back() {
+    let (fake, dir, running, boot) = after_a_quick_restart().await;
+    fake.state().cut_power("w0");
+    sleep(Duration::from_secs(60)).await;
+    running.abort();
+    assert_eq!(whole(&fake, ""), "w1");
+    assert_eq!(boot_of_shop(&fake), boot);
+    let all = recoveries(dir.path());
+    assert!(all.len() == 2 && all[1].result == Outcome::Done, "{all:#?}");
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_machine_that_a_person_stopped_and_started_is_protected_again() {
+    let (fake, shop, _) = cluster();
+    let dir = state_dir();
+    let running = tokio::spawn(Engine::start(setting(&fake, dir.path())).unwrap().run());
+    sleep(Duration::from_secs(20)).await;
+    let set = |phase| fake.state().machines.get_mut(&shop).unwrap().phase = phase;
+    set(Phase::Stopped);
+    sleep(Duration::from_secs(5)).await;
+    *fake.state().boots.get_mut(&shop).unwrap() += 1000;
+    set(Phase::Running);
+    sleep(Duration::from_secs(40)).await;
+    running.abort();
+    let now = fake.state().boots[&shop];
+    assert_eq!((recoveries(dir.path()).len(), good_points(&fake, now)), (0, 3));
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_machine_that_virtax_cannot_look_into_is_protected_all_the_same() {
+    let (fake, ..) = cluster();
+    fake.state().closed_machines = true;
+    let dir = state_dir();
+    lifeline(&fake, dir.path(), 60).await;
+    assert!(fake.state().captures > 8);
+    fake.state().cut_power("w0");
+    lifeline(&fake, dir.path(), 60).await;
+    assert_eq!(whole(&fake, ""), "w1");
+}
+
+/// The worker restarts at every moment of a snapshot, with Lifeline running, or killed there and started again.
+#[test]
+fn a_restart_at_any_moment_keeps_a_good_point() {
+    let cases: Vec<_> = (0..60).flat_map(|at| [(at, false), (at, true)]).collect();
+    let hits = each(&cases, |&(at, killed)| {
+        simulated(async {
+            let (fake, shop, _) = cluster();
+            fake.state().capture_takes = Duration::from_millis(400);
+            let boot = fake.state().boots[&shop];
+            let dir = state_dir();
+            let start = || tokio::spawn(Engine::start(setting(&fake, dir.path())).unwrap().run());
+            let mut running = start();
+            // One snapshot every 5 s, and what belongs to it takes less than 0.6 s.
+            sleep(Duration::from_millis(15_000 + at * 10)).await;
+            let hit = fake.state().points.values().filter(|point| point.state == PointState::Keeping).count() > 0;
+            fake.state().restart("w0");
+            if killed {
+                running.abort();
+                let _ = (&mut running).await;
+                sleep(Duration::from_secs(3)).await;
+                running = start();
+            }
+            sleep(Duration::from_secs(60)).await;
+            running.abort();
+            let context = format!("{at}, killed: {killed}");
+            assert_eq!(good_points(&fake, boot), 3, "{context}");
+            let all = recoveries(dir.path());
+            assert!(all.len() == 1 && all[0].restarted, "{context}: {all:#?}");
+            hit
+        })
+    });
+    assert!(hits.contains(&true) && hits.contains(&false), "some hit a snapshot, some came between two");
+}
+
+/// In strict mode, the writes that were confirmed are in the point that is kept. The machine restarts at every moment.
+#[test]
+fn a_restart_in_strict_mode_loses_no_confirmed_write() {
+    let cases: Vec<_> = (0..100).map(|at| at * 20).collect();
+    each(&cases, |&at| {
+        simulated(async {
+            let (fake, dir) = (strict_cluster(), state_dir());
+            let boot = boot_of_shop(&fake);
+            let next = strictly(&fake, dir.path(), 0, Duration::from_millis(3000 + at)).await;
+            let before = fake.state().confirmed.len();
+            fake.state().restart("w0");
+            strictly(&fake, dir.path(), next, Duration::from_secs(20)).await;
+            assert!(before > 0 && good_points(&fake, boot) > 0, "{at}");
+            assert!(recoveries(dir.path())[0].restarted, "{at}");
+            let state = fake.state();
+            let newest = usable(state.points.values().cloned().collect()).remove(0);
+            let lost: Vec<_> = state.confirmed.difference(&state.writes[&newest.id]).collect();
+            assert!(lost.is_empty(), "{at}: confirmed, but not in the point that is kept: {lost:?}");
+        })
+    });
+}
+
+/// As above, but Lifeline keeps running through the restart, so the proxy still holds replies from before it.
+#[test]
+fn a_restart_in_strict_mode_with_lifeline_running_loses_no_confirmed_write() {
+    let cases: Vec<_> = (0..100).map(|at| at * 20).collect();
+    each(&cases, |&at| {
+        simulated(async {
+            let (fake, dir) = (strict_cluster(), state_dir());
+            let boot = boot_of_shop(&fake);
+            let mut before = 0;
+            let restart = async {
+                sleep(Duration::from_millis(3000 + at)).await;
+                before = fake.state().confirmed.len();
+                fake.state().restart("w0");
+                std::future::pending::<()>().await
+            };
+            tokio::select! {
+                _ = strictly(&fake, dir.path(), 0, Duration::from_secs(25)) => {}
+                () = restart => {}
+            }
+            assert!(before > 0 && good_points(&fake, boot) > 0, "{at}");
+            assert!(recoveries(dir.path())[0].restarted, "{at}");
+            let state = fake.state();
+            let newest = usable(state.points.values().cloned().collect()).remove(0);
+            let lost: Vec<_> = state.confirmed.difference(&state.writes[&newest.id]).collect();
+            assert!(lost.is_empty(), "{at}: confirmed, but not in the point that is kept: {lost:?}");
+        })
+    });
+}
+
+/// After a restart, points are taken, but the machine cannot say yet that it has restarted. Its worker dies then, or
+/// only much later.
+#[tokio::test(start_paused = true)]
+async fn a_point_that_was_not_checked_is_not_what_comes_back() {
+    for dies_after in [3, 15, 61, 200] {
+        let (fake, ..) = cluster();
+        let (dir, boot) = (state_dir(), boot_of_shop(&fake));
+        let running = tokio::spawn(Engine::start(setting(&fake, dir.path())).unwrap().run());
+        sleep(Duration::from_secs(20)).await;
+        fake.state().mute_machines = true;
+        fake.state().restart("w0");
+        sleep(Duration::from_secs(dies_after)).await;
+        fake.state().cut_power("w0");
+        sleep(Duration::from_secs(60)).await;
+        running.abort();
+        assert_eq!(whole(&fake, &format!("{dies_after}")), "w1");
+        assert_eq!(boot_of_shop(&fake), boot, "died after {dies_after} s");
+    }
+}
+
+/// What `resurgo status` and the status API say, through a recovery that works and one that fails.
+#[tokio::test(start_paused = true)]
+async fn status_says_what_a_person_has_to_know() {
+    let (fake, temp) = (cluster().0, state_dir());
+    let dir = temp.path().join("not there yet");
+    let config = setting(&fake, temp.path()).config.clone();
+    let config = Config { state_dir: dir.clone(), ..config };
+    let shop = async || {
+        let status = Status::read(&fake, &config).await.unwrap();
+        status.machines.into_iter().find(|one| one.name == "shop").unwrap()
+    };
+    let before = shop().await;
+    assert_eq!((before.state, before.worker.as_deref()), (State::Protected, Some("w0")));
+    assert!(before.newest.is_some() && before.problem.is_none());
+    assert!(!dir.exists(), "asking changes nothing");
+
+    let running = tokio::spawn(Engine::start(setting(&fake, &dir)).unwrap().run());
+    sleep(Duration::from_secs(20)).await;
+    fake.state().cut_power("w0");
+    while shop().await.state != State::Recovering {
+        sleep(Duration::from_millis(50)).await;
+    }
+    sleep(Duration::from_secs(60)).await;
+    let after = shop().await;
+    assert_eq!((after.state, after.worker.as_deref()), (State::Protected, Some("w1")));
+
+    fake.state().restart("w1");
+    sleep(Duration::from_secs(20)).await;
+    let failed = shop().await;
+    assert_eq!(failed.state, State::Failed);
+    let problem = failed.problem.unwrap();
+    assert!(problem.reason.contains("without its memory") && problem.advice.contains("resurgo restore shop"));
+    let last = recoveries(&dir).pop().unwrap();
+    assert_eq!(Status::read(&fake, &config).await.unwrap().recoveries.last().unwrap().id, last.id);
+
+    fake.state().machines.retain(|_, machine| machine.name != "shop");
+    let gone = shop().await;
+    assert_eq!((gone.state, gone.worker), (State::Failed, None), "it is still shown");
+    running.abort();
 }

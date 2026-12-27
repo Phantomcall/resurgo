@@ -1,5 +1,5 @@
 <!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Resurgo PRD</title><style>
-@page{size:A4;margin:17mm 17mm 16mm;@bottom-left{content:"Resurgo PRD, version 3.0";font:8pt "Noto Sans",sans-serif;color:#666}@bottom-right{content:counter(page) " / " counter(pages);font:8pt "Noto Sans",sans-serif;color:#666}}
+@page{size:A4;margin:17mm 17mm 16mm;@bottom-left{content:"Resurgo PRD, version 3.1";font:8pt "Noto Sans",sans-serif;color:#666}@bottom-right{content:counter(page) " / " counter(pages);font:8pt "Noto Sans",sans-serif;color:#666}}
 *{box-sizing:border-box}body{font:9.7pt/1.48 "Noto Sans","Open Sans","DejaVu Sans",sans-serif;color:#1d2526;margin:0}
 h1{font-size:25pt;line-height:1.15;margin:0 0 2mm;letter-spacing:-.3pt}h2{font-size:14.5pt;margin:9mm 0 2.5mm;color:#0d4f4a;break-after:avoid}
 h3{font-size:10.6pt;margin:5mm 0 1.5mm;break-after:avoid}p{margin:0 0 2.5mm}ul,ol{margin:0 0 3mm;padding-left:5.5mm}li{margin-bottom:1mm}
@@ -10,10 +10,10 @@ code,pre{font-family:"Noto Sans Mono","DejaVu Sans Mono",monospace}code{font-siz
 a{color:#0d5f8a;text-decoration:none}ul.c{list-style:none;padding-left:0}.id{white-space:nowrap;font-weight:600}svg{width:100%;display:block;margin:1mm 0 4mm;break-inside:avoid}svg text{font-family:"Noto Sans",sans-serif;fill:#1d2526}
 </style></head><body>
 <h1>Resurgo: product requirements</h1>
-<p class="sub">For David, Jason, Isaac and Patrick. Version 3.0, 26 December 2026. Entry for the virtax holiday hackathon, which closes on Saturday 2 January 2027 at 23:59 CET (the same time in Lagos).</p>
+<p class="sub">For David, Jason, Isaac and Patrick. Version 3.1, 27 December 2026. Entry for the virtax holiday hackathon, which closes on Saturday 2 January 2027 at 23:59 CET (the same time in Lagos).</p>
 <div class="box"><p><b>In one sentence:</b> when a virtax server dies, Resurgo brings its machines back on another server with their memory intact, and proves it with real power cuts.</p>
 <ul><li><b>The core idea works.</b> On 26 December we cut the power to a real virtax server three times. Each time its machine came back on another server with its memory intact, in 10 to 16 seconds.</li>
-<li><b>We have no product code yet.</b> Those tests used a script that a person started. Turning it into Lifeline is the job for this week.</li>
+<li><b>Lifeline works on the test cluster.</b> It has brought machines back by itself after real power cuts. The control room and the report generator are built, and the demo service is in review. The status API, the strict proxy and Quorum are still to come.</li>
 <li><b>Must ship:</b> automatic recovery, strict mode where no confirmed write is lost, and a checker that proves both.</li>
 <li><b>Next gate, Sunday 27 December:</b> Lifeline takes 200 snapshots without error and restores a machine on command.</li></ul></div>
 <table><thead><tr><th style="width:13%">Person</th><th style="width:25%">Strength</th><th>Owns</th></tr></thead><tbody>
@@ -22,6 +22,7 @@ a{color:#0d5f8a;text-decoration:none}ul.c{list-style:none;padding-left:0}.id{whi
 <tr><td><b>Isaac</b></td><td>Rust</td><td><b>Quorum:</b> test cluster, power control, faults, checker, replay</td></tr>
 <tr><td><b>Patrick</b></td><td>UI/UX design, front end, Rust</td><td><b>Control room and evidence:</b> live interface, terminal output, report generator, README, video</td></tr></tbody></table>
 
+<p><b>What changed in 3.1:</b> promise 2 only counts writes confirmed by the old copy. Quorum also checks that the machine kept its memory, and measures the recovery time with a probe of its own. A run fails after 30 seconds without the new copy. Section 8 now has the fields that Lifeline, the report and the control room already use. There is a new risk, with its fix: a worker that restarts before virtax notices.</p>
 <p><b>What changed in 3.0:</b> strict mode is now a Must, the 5-second failure setting is corrected to 15, the test cluster runs on boxd, backups are dropped, and the schedule restarts from today. Anything not listed under “What we have measured” in section 3 is still a plan.</p>
 
 <h2>1. Background</h2>
@@ -47,7 +48,7 @@ a{color:#0d5f8a;text-decoration:none}ul.c{list-style:none;padding-left:0}.id{whi
 <p>These are targets to aim for. The README reports what we measure, whatever it is.</p>
 <table><thead><tr><th>Measure</th><th style="width:38%">Target</th><th style="width:30%">How it is measured</th></tr></thead><tbody>
 <tr><td>Recovery without a person</td><td>Every counted run after the code freeze</td><td>Quorum report</td></tr>
-<tr><td>Time from power cut to first good answer</td><td>20 seconds or less, typical run</td><td>Client history, median and worst</td></tr>
+<tr><td>Time from power cut to first good answer</td><td>20 seconds or less, typical run</td><td>Quorum's probe, median and worst</td></tr>
 <tr><td>Recent data lost, normal mode</td><td>10 seconds or less, with a snapshot every 5 seconds</td><td>Last surviving confirmed write to power cut</td></tr>
 <tr><td>Confirmed writes lost, strict mode</td><td>0</td><td>Checker, promise 5</td></tr>
 <tr><td>Two copies accepting writes</td><td>0</td><td>Checker, promise 3</td></tr>
@@ -75,7 +76,7 @@ a{color:#0d5f8a;text-decoration:none}ul.c{list-style:none;padding-left:0}.id{whi
 <h3>Recovery, step by step</h3>
 <p>Lifeline saves the current step to disk <b>before</b> doing it. If Lifeline crashes, it restarts and continues from that step. Repeating a step must be harmless.</p>
 <table><thead><tr><th style="width:17%">Step</th><th>What happens</th><th style="width:36%">If it goes wrong</th></tr></thead><tbody>
-<tr><td class="id">1. Suspected</td><td>Virtax reports the worker as <code>dead</code>. Lifeline checks again after 2 seconds.</td><td>Worker is back: cancel and log a false alarm. <b>All workers look dead, or virtax can't be reached: don't cut any power.</b> Alert instead.</td></tr>
+<tr><td class="id">1. Suspected</td><td>Virtax reports the worker as <code>dead</code>. Lifeline checks again after 2 seconds.</td><td>Worker is back: call the recovery off and leave its machines there. If the worker restarted, they have lost their memory. <b>All workers look dead, or virtax can't be reached: don't cut any power.</b> Alert instead.</td></tr>
 <tr><td class="id">2. Fencing</td><td>Power the worker off, then confirm it is off.</td><td><b>Can't confirm: stop here and alert.</b> Never restore.</td></tr>
 <tr><td class="id">3. Choosing</td><td>For each protected machine, pick the newest ready point. Check that a healthy worker has room.</td><td>No point or no room: mark that machine as failed, with the reason. Continue with the others.</td></tr>
 <tr><td class="id">4. Retiring</td><td>Copy the point's disks. Force-stop and remove the old machine's record, so it can't start again when the server returns.</td><td>Retry. Don't continue until the record is gone.</td></tr>
@@ -92,10 +93,10 @@ a{color:#0d5f8a;text-decoration:none}ul.c{list-style:none;padding-left:0}.id{whi
 <h2>5. The promises</h2>
 <p>These go in the README word for word. Quorum checks each one on every run that applies.</p>
 <table><thead><tr><th style="width:19%">Promise</th><th>Exact meaning</th><th style="width:38%">How Quorum checks it</th></tr></thead><tbody>
-<tr><td><b>1. Bounded loss</b></td><td>Every write confirmed before the restored snapshot began is still there.</td><td>Compare confirmed writes with the data read back.</td></tr>
-<tr><td><b>2. No holes</b></td><td>If a client's write survived, all its earlier confirmed writes did too.</td><td>Look for gaps in each client's numbers.</td></tr>
+<tr><td><b>1. Bounded loss</b></td><td>Every write confirmed before the restored snapshot began is still there.</td><td>Compare confirmed writes with the data read back. <code>started_at</code> from <code>GET /memory</code> must also be the same as before the fault. If it changed, the machine restarted and lost its memory.</td></tr>
+<tr><td><b>2. No holes</b></td><td>If a write confirmed by the old copy survived, all of that client's earlier ones did too.</td><td>Look for gaps in each client's numbers, but only among writes that the old copy confirmed. After a pause, it can go on confirming writes until its power is cut. Clients carry on with higher numbers after a recovery, so a gap between the last surviving write and the first new one is normal.</td></tr>
 <tr><td><b>3. One copy</b></td><td>The old and new copies never both accept writes.</td><td>No confirmation from the old copy after power-off is confirmed. Also try writing directly to the old copy's address.</td></tr>
-<tr><td><b>4. Automatic return</b></td><td>The service answers again without human help, within the time we publish.</td><td>Time from the fault to the first good answer.</td></tr>
+<tr><td><b>4. Automatic return</b></td><td>The service answers again without human help, within the time we publish.</td><td>Time from the fault to the first good answer. A probe asks <code>GET /memory</code> every 200 ms and waits 1 second at most. <b>Only requests sent after power-off is confirmed count</b>, because after a pause the old copy can still answer until then. A run fails if there is no good answer within 30 seconds of the fault. The load clients wait up to 10 seconds, so their history shows a later time.</td></tr>
 <tr><td><b>5. Strict mode</b></td><td>No confirmed write is ever lost when a worker dies.</td><td>Same as promise 1, but no loss is allowed.</td></tr></tbody></table>
 
 <h2>6. Who owns what</h2>
@@ -183,17 +184,20 @@ resurgo report                      rebuild README tables and evidence data</pre
 { "machines": [ { "name": "shop", "worker": "worker-0", "state": "protected",
     "last_ready_point": "pnt_…", "last_ready_at": "2026-12-26T10:00:05.120Z",
     "strict": false, "warning": null } ],
-  "workers": [ { "name": "worker-0", "health": "alive", "power": "on" } ] }
+  "workers": [ { "name": "worker-0", "health": "alive | dead", "power": "on | off | unknown",
+    "last_heard_at": "2026-12-26T10:00:05.870Z" } ] }
 
 GET /v1/recoveries
 [ { "id": "rec_0007", "machine": "shop", "from": "worker-0", "to": "worker-1",
-    "point": "pnt_…", "result": "done",
+    "point": "pnt_…", "result": "running | done | failed", "reason": null,
+    "may_retry": false, "refused": false, "called_off": false, "restarted": false,
     "steps": [ { "step": "suspected", "at": "…" }, { "step": "fencing", "at": "…" } ] } ]
 
 GET /v1/events      server-sent events, one per change
 { "at": "…", "kind": "snapshot_ready | worker_health | recovery_step | alert",
   "machine": "shop", "worker": "worker-0", "recovery": "rec_0007", "detail": "…" }</pre>
-<p>Machine states: <code>protected</code>, <code>unprotected</code>, <code>recovering</code>, <code>failed</code>. Step names match section 4 in lower case.</p>
+<p>Machine states: <code>protected</code>, <code>unprotected</code>, <code>recovering</code>, <code>failed</code>. Step names match section 4 in lower case, and <code>at</code> is when a step starts.</p>
+<ul><li><code>worker</code> of a machine: <code>null</code> while it is on none. That is so when it is stopped, for a moment during every recovery, and after a restore that failed.</li><li><code>last_heard_at</code>: when the worker last answered the API's own check, made every second. <code>null</code> until the first answer.</li><li><code>reason</code>: why the recovery failed, otherwise <code>null</code>.</li><li><code>may_retry</code>: it failed, but nobody has to act.</li><li><code>refused</code>: a restore by hand was turned down before anything was done.</li><li><code>called_off</code>: the worker was alive again before Lifeline asked for its power to be cut.</li><li><code>restarted</code>: nothing was tried. Lifeline saw that the machine had started again without its memory. <code>point</code> is its last good snapshot. <code>result</code> and the machine's state are <code>failed</code> until a person acts.</li><li><code>from</code>, <code>to</code> and <code>point</code> are <code>null</code> while they aren't known.</li></ul>
 <h3>Strict proxy (David to Jason)</h3>
 <pre>GET  /v1/waiting                 ->  200   answers once a reply is being held
 POST /v1/snapshot/412/starting   ->  204   Lifeline waits for this before the snapshot
@@ -205,16 +209,18 @@ POST /v1/recovered               ->  204   drop every reply still held, use the 
 GET  /log?from=0  ->  [ { "index", "client", "seq", "value" } ]
 GET  /memory                                           ->  { "counter": 5310, "started_at": "…" }
 GET  /health                                           ->  200</pre>
-<p>Repeating the same <code>client</code> and <code>seq</code> returns the original <code>index</code>.</p>
+<p>Repeating the same <code>client</code> and <code>seq</code> returns the original <code>index</code>. A normal restart sets <code>counter</code> back to 0 and changes <code>started_at</code>. After a recovery, the counter carries on and <code>started_at</code> stays the same.</p>
 <h3>Test history (Jason to Isaac, one JSON line per call)</h3>
 <pre>{ "run": "r-0012", "client": "c1", "seq": 42, "op": "write", "start_ns": 0, "end_ns": 0,
   "result": "ok | failed | unknown", "index": 981 }</pre>
 <p>A call that times out is <code>unknown</code>, not failed: the write may or may not have happened. Faults and recovery steps go in the same run folder, timed by the same clock.</p>
 <h3>Run summary, <code>results/&lt;run&gt;/summary.json</code> (Isaac to Patrick)</h3>
 <pre>{ "run": "r-0012", "fault": "power", "strict": false, "seed": 7, "commit": "…",
-  "fault_at": "…", "first_good_answer_ms": 0, "data_lost_ms": 0, "writes_confirmed": 0,
+  "fault_at": "…", "first_good_answer_ms": 0, "first_confirmed_write_ms": 0,
+  "data_lost_ms": 0, "writes_confirmed": 0,
   "promises": { "1": "pass", "2": "pass", "3": "pass", "4": "fail", "5": "not_run" },
   "recovery": "rec_0007", "result": "fail" }</pre>
+<p><code>first_good_answer_ms</code> is measured as promise 4 says. It is <code>null</code> if the service never answered again. <code>first_confirmed_write_ms</code> is the time from the fault to the first write that the new copy confirmed, or <code>null</code> if it never did. In strict mode it is the later one, because that reply waits for a snapshot. <code>data_lost_ms</code> is <code>null</code> if it couldn't be measured, and <code>recovery</code> if Lifeline never started one. Save that recovery's entry from <code>GET /v1/recoveries</code> as <code>recovery.json</code> in the same folder: the run's timeline is made from it.</p>
 
 <h2>9. Technical design</h2>
 <h3>Languages</h3>
@@ -231,7 +237,7 @@ GET  /health                                           ->  200</pre>
 
 <p><b>Not needed:</b> Python, Go, C or eBPF. Virtax also has TypeScript and Python SDKs, but we call virtax only from Rust, so there is one set of virtax code to maintain.</p>
 <h3>Libraries and tools</h3>
-<ul><li><b>Rust:</b> <code>virtax</code> (the SDK), <code>tokio</code> (async), <code>axum</code> (web services), <code>hyper</code> (proxy), <code>reqwest</code> (load clients), <code>rusqlite</code> (SQLite), <code>serde</code>, <code>clap</code>, <code>tracing</code>. The SDK needs Rust 1.100. Check yours with <code>rustc --version</code>. Patrick has 1.97 and must update.</li><li><b>Control room:</b> React with Vite. Virtax's own console uses the same pair.</li><li><b>Test cluster:</b> QEMU/KVM on Linux, NVMe over TCP for shared storage, SSH.</li><li><b>Virtax:</b> 0.1.21, the release we tested. Don't change it before we submit.</li></ul>
+<ul><li><b>Rust:</b> <code>virtax</code> (the SDK), <code>tokio</code> (async), <code>axum</code> (web services), <code>hyper</code> (proxy), <code>reqwest</code> (load clients), <code>rusqlite</code> (SQLite), <code>serde</code>, <code>clap</code>, <code>tracing</code>. The SDK needs Rust 1.100. Check yours with <code>rustc --version</code>. Patrick has 1.97 and must update.</li><li><b>Control room:</b> React with Vite. Virtax's own console uses the same pair.</li><li><b>Test cluster:</b> QEMU/KVM on Linux, NVMe over TCP for shared storage, SSH.</li><li><b>Virtax:</b> 0.1.23, the release we tested. Don't change it before we submit.</li></ul>
 <h3>Virtax SDK calls</h3>
 <p>All of these exist in the 0.1.21 source. Our test used the matching <code>vx</code> commands, not the SDK itself.</p>
 <table><thead><tr><th style="width:30%">Need</th><th>Call</th></tr></thead><tbody>
@@ -289,10 +295,11 @@ GET  /health                                           ->  200</pre>
 
 <h2>11. Risks</h2>
 <table><thead><tr><th style="width:36%">Risk</th><th>What we do</th><th style="width:12%">Owner</th></tr></thead><tbody>
-<tr><td>We run out of time: 7 days left and no product code</td><td>Build in the order of the gates. Nobody starts a Should before gate 4.</td><td>All</td></tr>
+<tr><td>We run out of time: Quorum, the status API and the strict proxy aren't built yet</td><td>Build in the order of the gates. Nobody starts a Should before gate 4.</td><td>All</td></tr>
 <tr><td>boxd doesn't grant the machines</td><td>Stop the machine between sessions, so the $5 credit lasts. Then use the laptop.</td><td>Patrick</td></tr>
 <tr><td>Lazarus or another rival publishes real results first</td><td>Win on the number and honesty of our tests. Check them again on 29 December.</td><td>Patrick</td></tr>
 <tr><td>Snapshots slow the service too much</td><td>Measure on Sunday and raise the interval</td><td>David</td></tr>
+<tr><td>A worker restarts before virtax reports it dead. Its machines lose their memory, and virtax reports nothing.</td><td>Tested on the real cluster: it happened with virtax's default <code>dead_after</code> of 30 seconds, and not in four tries with our 15. Lifeline now compares the machine's boot id after every snapshot. If it changed, Lifeline raises an alert and keeps the last good points, and a person runs <code>resurgo restore</code>. The README lists this as a limit.</td><td>David</td></tr>
 <tr><td>A healthy worker is powered off by mistake</td><td>Keep <code>dead_after</code> at 15, check twice, and never cut power when all workers look dead</td><td>David</td></tr>
 <tr><td>Powering off a worker stops its unprotected machines too</td><td>State it clearly in the README</td><td>Patrick</td></tr>
 <tr><td>The checker has a bug and passes bad runs</td><td>Feed it deliberately broken histories (Q4)</td><td>Isaac</td></tr>

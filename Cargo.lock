@@ -98,6 +98,7 @@ checksum = "31b698c5f9a010f6573133b09e0de5408834d0c82f8d7475a89fc1867a71cd90"
 dependencies = [
  "axum-core",
  "bytes",
+ "form_urlencoded",
  "futures-util",
  "http",
  "http-body",
@@ -113,6 +114,7 @@ dependencies = [
  "serde_core",
  "serde_json",
  "serde_path_to_error",
+ "serde_urlencoded",
  "sync_wrapper",
  "tokio",
  "tower",
@@ -285,6 +287,15 @@ name = "foldhash"
 version = "0.1.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d9c4f5dac5e15c24eb999c26181a6ca40b39fe946cbe4c263c7209467bc83af2"
+
+[[package]]
+name = "form_urlencoded"
+version = "1.2.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "cb4cb245038516f5f85277875cdaa4f7d2c9a0fa0468de06ed190163b1581fcf"
+dependencies = [
+ "percent-encoding",
+]
 
 [[package]]
 name = "futures-channel"
@@ -1008,6 +1019,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "resurgo-kv-demo"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "axum",
+ "clap",
+ "http-body-util",
+ "jiff",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "tower",
+ "tracing",
+ "tracing-subscriber",
+]
+
+[[package]]
 name = "resurgo-lifeline"
 version = "0.1.0"
 dependencies = [
@@ -1027,6 +1056,25 @@ dependencies = [
  "tracing",
  "tracing-subscriber",
  "virtax",
+]
+
+[[package]]
+name = "resurgo-load"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "axum",
+ "clap",
+ "http-body-util",
+ "humantime",
+ "hyper",
+ "hyper-util",
+ "jiff",
+ "resurgo-kv-demo",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
 ]
 
 [[package]]
@@ -1113,6 +1161,12 @@ dependencies = [
  "rustls-pki-types",
  "untrusted",
 ]
+
+[[package]]
+name = "ryu"
+version = "1.0.23"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9774ba4a74de5f7b1c1451ed6cd5285a32eddb5cccb8cc655a4e50009e06477f"
 
 [[package]]
 name = "schannel"
@@ -1214,6 +1268,18 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9c187e0a369471c550af028cba56d4f4fa2a489ad28151ae95a4d340a2a8b782"
 dependencies = [
  "serde_core",
+]
+
+[[package]]
+name = "serde_urlencoded"
+version = "0.7.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d3491c14715ca2294c4d6a88f15e84739788c1d030eed8c110436aafdaa2f3fd"
+dependencies = [
+ "form_urlencoded",
+ "itoa",
+ "ryu",
+ "serde",
 ]
 
 [[package]]
@@ -1652,9 +1718,9 @@ checksum = "ba73ea9cf16a25df0c8caa16c51acb937d5712a8429db78a3ee29d5dcacd3a65"
 
 [[package]]
 name = "virtax"
-version = "0.1.21"
+version = "0.1.23"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7fc49a9ccb57a790a2ec9d3d9a6213334f5cbb759b678102c9ff4327382b1d6c"
+checksum = "1c09bbe45ae6ab245ce3922387c4acc510a27220768d2dd6e24b276d51d46a82"
 dependencies = [
  "prost",
  "prost-types",
@@ -1669,9 +1735,9 @@ dependencies = [
 
 [[package]]
 name = "virtax-client"
-version = "0.1.21"
+version = "0.1.23"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ed77ec42bf8d12d83704e9a1d230b50dd5569bd573bb2a21f0c2601439659d44"
+checksum = "76c36703423d7608f08e724399cfeb0d1b9a1ee5f6b25fa9b12788503e1ba9da"
 dependencies = [
  "base64",
  "bytes",
@@ -1693,9 +1759,9 @@ dependencies = [
 
 [[package]]
 name = "virtax-cluster-proto"
-version = "0.1.21"
+version = "0.1.23"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a142508bc845ae9a16743ae149b8d6d5b2e3806ae344f798fd522549ecc72820"
+checksum = "fa0efb16b313040e80ca7577c32204229e5a9ff27bb80f7efa6079555aa5531f"
 dependencies = [
  "prost",
  "prost-types",
@@ -1708,9 +1774,9 @@ dependencies = [
 
 [[package]]
 name = "virtax-control-api"
-version = "0.1.21"
+version = "0.1.23"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3f35d0c0720cb2ae92cc8f4181e2ea9be661d1c8e6125921e31fec38d09d7f0c"
+checksum = "1c4481a0ac13b8a256486841d34ad047a0a3a323d2ce4efc4404502e59fbda32"
 dependencies = [
  "prost",
  "prost-types",
@@ -1725,9 +1791,9 @@ dependencies = [
 
 [[package]]
 name = "virtax-machine"
-version = "0.1.21"
+version = "0.1.23"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "51106779ea79ba9b1fbbb00fd6b4f2de21d0b9f5a1444caf07392197d3e89c7f"
+checksum = "d1700ffe118818151e14f003314d35395d70b3a2fe79716d0d40b28d4397dc7a"
 dependencies = [
  "prost",
  "prost-types",

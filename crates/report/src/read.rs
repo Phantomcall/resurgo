@@ -35,6 +35,9 @@ struct Summary {
     /// `null` when the service never answered again.
     #[serde(deserialize_with = "nullable")]
     first_good_answer_ms: Option<u64>,
+    /// `null` when the new copy never confirmed a write.
+    #[serde(deserialize_with = "nullable")]
+    first_confirmed_write_ms: Option<u64>,
     /// `null` when it could not be measured.
     #[serde(deserialize_with = "nullable")]
     data_lost_ms: Option<u64>,
@@ -89,6 +92,8 @@ pub struct Run {
     pub commit: String,
     pub fault_at: Timestamp,
     pub first_good_answer_ms: Option<u64>,
+    /// Later than the first answer in strict mode, because the reply waits for a snapshot of the new copy.
+    pub first_confirmed_write_ms: Option<u64>,
     pub data_lost_ms: Option<u64>,
     pub writes_confirmed: u64,
     /// Promises 1 to 5, in order.
@@ -186,6 +191,7 @@ fn run(folder: &Path, name: &str, counted_from: Timestamp) -> Result<Run, Vec<Pr
         commit: summary.commit,
         fault_at: summary.fault_at,
         first_good_answer_ms: summary.first_good_answer_ms,
+        first_confirmed_write_ms: summary.first_confirmed_write_ms,
         data_lost_ms: summary.data_lost_ms,
         writes_confirmed: summary.writes_confirmed,
         promises,
@@ -233,6 +239,11 @@ fn contradictions(s: &Summary, folder: &str) -> Vec<String> {
                 wrong.push(format!("`result` is pass, but promise {number} {state}."));
             }
         }
+    }
+    if s.result == Outcome::Pass && s.first_confirmed_write_ms.is_none() {
+        wrong.push(
+            "`result` is pass, but `first_confirmed_write_ms` is null: the new copy never confirmed a write.".into(),
+        );
     }
     if !s.strict && s.promises.get("5").is_some_and(|p| *p != Outcome::NotRun) {
         wrong.push("Promise 5 has a result, but this run was not in strict mode. It must be not_run.".into());

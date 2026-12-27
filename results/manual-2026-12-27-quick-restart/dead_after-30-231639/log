@@ -1,0 +1,18 @@
+[23:17:06.905] --- power 1. Before: {'counter': 125, 'boot': 'defdae93', 'disk': 125}, good points 3
+[23:17:08.208] back on 1.3 s later
+[23:17:26.261] worker-0 answers a ping 19.4 s after
+[23:17:52.083] answers again 43.0 s after. Now: {'counter': 21, 'boot': 'ea3b14c8', 'disk': 20}. All good points gone after: 40.1 s. Recoveries: 0
+[23:17:52.083] FAIL  power 1: the memory is still there ('defdae93', 'ea3b14c8')
+[23:17:52.083] Lifeline said since: ['2026-12-26T23:16:51.259602Z  INFO resurgo::snapshots: protecting machine="shop" id="mch_a1a82816bd010f377e81" every=5s strict=false', '2026-12-26T23:17:42.327412Z  WARN resurgo::snapshots: snapshots skipped: the last one took too long machine="shop" skipped=6']
+[23:18:19.016] --- network 2. Before: {'counter': 127, 'boot': '722d5a96', 'disk': 127}, good points 3
+[23:18:27.039] back on 8.0 s later
+[23:18:27.044] worker-0 answers a ping 8.0 s after
+[23:19:05.042] answers again 8.1 s after. Now: {'counter': 572, 'boot': '722d5a96', 'disk': 571}. All good points gone after: 15.1 s. Recoveries: 0
+[23:19:05.043] ok    network 2: the memory is still there ('722d5a96', '722d5a96')
+[23:19:05.043] Lifeline said since: ['2026-12-26T23:16:51.259602Z  INFO resurgo::snapshots: protecting machine="shop" id="mch_a1a82816bd010f377e81" every=5s strict=false', '2026-12-26T23:17:42.327412Z  WARN resurgo::snapshots: snapshots skipped: the last one took too long machine="shop" skipped=6', '2026-12-26T23:17:52.084066Z  INFO resurgo: stopped. A recovery under way carries on when Lifeline starts again', '2026-12-26T23:18:03.751955Z  INFO resurgo::snapshots: protecting machine="shop" id="mch_d283ef9942d28603595f" every=5s strict=false', '2026-12-26T23:18:32.242879Z  WARN resurgo::snapshots: snapshots skipped: the last one took too long machine="shop" skipped=1']
+[23:19:37.981] --- power 3. Before: {'counter': 123, 'boot': '703acfe7', 'disk': 122}, good points 3
+[23:19:39.227] back on 1.2 s later
+[23:19:58.171] worker-0 answers a ping 20.2 s after
+[23:20:23.015] answers again 27.5 s after. Now: {'counter': 304, 'boot': '703acfe7', 'disk': 303}. All good points gone after: 33.3 s. Recoveries: 1
+[23:20:23.015] ok    power 3: the memory is still there ('703acfe7', '703acfe7')
+[23:20:23.015] Lifeline said since: ['2026-12-26T23:19:22.047762Z  INFO resurgo::snapshots: protecting machine="shop" id="mch_74aa3c92e7637fa0241a" every=5s strict=false', '2026-12-26T23:20:01.045323Z  WARN resurgo::detect: suspected: virtax reports the worker as dead worker="worker-0"', '2026-12-26T23:20:01.045379Z  INFO resurgo::engine: snapshots stopped machine="shop" id="mch_74aa3c92e7637fa0241a"', '2026-12-26T23:20:03.053224Z  INFO resurgo::recover: fencing recovery="rec_1798327203049" machine="shop"', '2026-12-26T23:20:03.275263Z  INFO resurgo::recover: power off confirmed worker="worker-0"', '2026-12-26T23:20:03.275294Z  INFO resurgo::recover: choosing recovery="rec_1798327203049" machine="shop"', '2026-12-26T23:20:03.283849Z  INFO resurgo::recover: retiring recovery="rec_1798327203049" machine="shop"', '2026-12-26T23:20:03.410635Z  INFO resurgo::recover: restoring recovery="rec_1798327203049" machine="shop"', '2026-12-26T23:20:04.104370Z  INFO resurgo::recover: rerouting recovery="rec_1798327203049" machine="shop"', '2026-12-26T23:20:05.107217Z  INFO resurgo::recover: done recovery="rec_1798327203049" machine="shop"', '2026-12-26T23:20:05.111240Z  INFO resurgo::recover: recovered recovery="rec_1798327203049" machine="shop" worker="worker-1" seconds=2.058036964', '2026-12-26T23:20:05.555080Z  INFO resurgo::snapshots: protecting machine="shop" id="mch_d322cad5db76aa34eed7" every=5s strict=false']
