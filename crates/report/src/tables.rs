@@ -110,6 +110,7 @@ pub fn section(all: &[Run], counted_from: Timestamp) -> String {
         "\n“Back after” is the time from the fault to the first good answer. “Data lost” is the time from the last \
          surviving confirmed write to the fault. Each worst time links to its run.\n\n",
     );
+    out.push_str(&strict_writes(&runs));
 
     out.push_str("| Promise | Kept | Broken | Not checked |\n|---|---|---|---|\n");
     for (n, name) in PROMISES.iter().enumerate() {
@@ -140,6 +141,30 @@ pub fn section(all: &[Run], counted_from: Timestamp) -> String {
     commits.dedup();
     let _ =
         writeln!(out, "\nCode tested: {}.", commits.iter().map(|c| format!("`{c}`")).collect::<Vec<_>>().join(", "));
+    out
+}
+
+/// How long clients in strict mode wait. The first good answer is only a read by the probe, and it can come earlier.
+fn strict_writes(runs: &[&Run]) -> String {
+    let (again, never): (Vec<&Run>, Vec<&Run>) =
+        runs.iter().filter(|r| r.strict).partition(|r| r.first_confirmed_write_ms.is_some());
+    if again.is_empty() && never.is_empty() {
+        return String::new();
+    }
+    let mut out = String::from("In strict mode, a write is confirmed once a snapshot of the new copy covers it.");
+    if let Some(after) = spread(again.iter().map(|r| r.first_confirmed_write_ms)) {
+        let _ = write!(
+            out,
+            " The first one after the fault was confirmed after {} (median) and {} (worst).",
+            or(after.median, "never"),
+            worst(&again, &after, "never", |r| r.first_confirmed_write_ms),
+        );
+    }
+    if !never.is_empty() {
+        let names: Vec<_> = never.iter().map(|r| link(r)).collect();
+        let _ = write!(out, " None was in {}.", names.join(", "));
+    }
+    out.push_str("\n\n");
     out
 }
 

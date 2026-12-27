@@ -80,7 +80,7 @@ export function Evidence({ id }: { id: string | null }) {
             <h2>Every saved run</h2>
             <label><input type="checkbox" checked={onlyFailed} onChange={(e) => setOnlyFailed(e.target.checked)} />Only failed runs</label>
           </div>
-          <table className="rows">
+          <table className="rows runs">
             <thead><tr><th>Run</th><th>Result</th><th>What was broken</th><th>Answered again</th><th>Data lost</th><th>When</th></tr></thead>
             <tbody>
               {runs.filter((r) => !onlyFailed || r.result === "fail").map((r) => (
@@ -156,6 +156,7 @@ function Detail({ run }: { run: Run }) {
       <dl>
         <div><dt>What was broken</dt><dd>{capital(what(run))}</dd></div>
         <div><dt>Answered again</dt><dd>{run.first_good_answer_ms === null ? "Never" : `After ${secs(run.first_good_answer_ms)}`}</dd></div>
+        <div><dt>Confirmed a write again</dt><dd>{run.first_confirmed_write_ms === null ? "Never" : `After ${secs(run.first_confirmed_write_ms)}`}</dd></div>
         <div><dt>Recent data lost</dt><dd>{run.data_lost_ms === null ? "Not known" : secs(run.data_lost_ms)}</dd></div>
         <div><dt>Writes confirmed</dt><dd>{run.writes_confirmed.toLocaleString("en-GB")}</dd></div>
         <div><dt>Seed and commit</dt><dd>{run.seed}, <code>{run.commit.slice(0, 7)}</code></dd></div>

@@ -12,6 +12,21 @@ target/release/resurgo restore shop [--point pnt_...]  # restore by hand
 
 Settings are in `resurgo.toml`. Use `--config` for another file, and `RUST_LOG=debug` for more detail.
 
+`status` lists the machines, then what is wrong and what to do about it:
+
+```text
+MACHINE  WORKER    STATE      LAST SNAPSHOT
+cart     worker-0  protected  2 s ago        pnt_9216323d979ab255d466
+shop     worker-1  failed     47 s ago       pnt_133cd99af4f2ea9add2b
+
+shop was not restored
+  Why:  cannot confirm that worker-1 is off, so nothing was restored:
+        `echo cannot; exit 1` failed (exit status: 1)
+  Next: fix the power control of worker-1, then run `resurgo restore shop`
+```
+
+It fits in 80 columns, and says the same without colour. Set `NO_COLOR=1` to turn colour off. A snapshot is called late once it is 30 seconds older than it should be, which usually means that `resurgo run` is not running. Every error comes with a `Next:` line on stderr, and exit code 1.
+
 ## Good to know
 
 - Protected machines need names that differ. Points are found by the machine's name, because its id changes in a recovery.

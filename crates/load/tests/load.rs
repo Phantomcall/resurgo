@@ -46,13 +46,28 @@ async fn answering(reply: Option<&'static str>) -> SocketAddr {
     address
 }
 
+/// Waits until the service has stored this many writes. Each is synced to disk, so how long that takes depends on the disk.
+async fn until_stored(service: &Service, writes: usize) {
+    let enough = async {
+        while service.store().log(0, None).len() < writes {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    };
+    tokio::time::timeout(Duration::from_secs(60), enough).await.expect("too few writes in a minute");
+}
+
 /// Runs the clients for `how_long` and answers their totals and history.
 async fn load_for(plan: Plan, how_long: Duration) -> (Totals, Vec<Call>) {
+    load_until(plan, tokio::time::sleep(how_long)).await
+}
+
+/// Runs the clients until `enough` is over and answers their totals and history.
+async fn load_until(plan: Plan, enough: impl Future<Output = ()>) -> (Totals, Vec<Call>) {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("history.jsonl");
     let (stopping, stop) = watch::channel(false);
     let running = tokio::spawn(run(plan, std::fs::File::create(&path).unwrap(), stop));
-    tokio::time::sleep(how_long).await;
+    enough.await;
     stopping.send(true).unwrap();
     let totals = running.await.unwrap().unwrap();
     let text = std::fs::read_to_string(&path).unwrap();
@@ -62,9 +77,9 @@ async fn load_for(plan: Plan, how_long: Duration) -> (Totals, Vec<Call>) {
 #[tokio::test]
 async fn every_confirmed_write_is_in_the_service_with_its_index() {
     let (service, address, _data) = service().await;
-    let (totals, calls) =
-        load_for(plan(format!("http://{address}"), 4, Duration::from_secs(5)), Duration::from_millis(500)).await;
-    assert!(totals.ok > 20, "{totals:?}");
+    let plan = plan(format!("http://{address}"), 4, Duration::from_secs(5));
+    let (totals, calls) = load_until(plan, until_stored(&service, 40)).await;
+    assert!(totals.ok >= 40, "{totals:?}");
     assert_eq!((totals.failed, totals.unknown), (0, 0));
     assert_eq!(calls.len() as u64, totals.ok, "one line per call");
 
@@ -191,7 +206,7 @@ async fn sigterm_stops_the_clients_without_losing_a_call() {
         .stderr(std::process::Stdio::null())
         .spawn()
         .unwrap();
-    tokio::time::sleep(Duration::from_millis(700)).await;
+    until_stored(&service, 80).await;
     let killed = std::process::Command::new("kill").args(["-TERM", &load.id().to_string()]).status().unwrap();
     assert!(killed.success());
     // A program that ignores SIGTERM never ends, so the test gives up on it instead of waiting forever.
@@ -216,7 +231,6 @@ async fn sigterm_stops_the_clients_without_losing_a_call() {
     let calls: Vec<Call> = text.lines().map(|line| serde_json::from_str(line).unwrap()).collect();
     let logged: BTreeSet<_> = calls.iter().map(|call| (call.client.clone(), call.seq)).collect();
     let stored = service.store().log(0, None);
-    assert!(stored.len() > 50, "{} writes", stored.len());
     let missing: Vec<_> = stored.iter().filter(|entry| !logged.contains(&(entry.client.clone(), entry.seq))).collect();
     assert!(
         missing.is_empty(),
