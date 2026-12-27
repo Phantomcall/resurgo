@@ -1,21 +1,5 @@
-//! Lifeline: it snapshots protected virtax machines, and brings them back on another worker when theirs dies.
+//! The `resurgo` command.
 
-mod cluster;
-mod config;
-mod detect;
-mod engine;
-#[cfg(test)]
-mod fake;
-mod journal;
-mod power;
-mod proxy;
-mod recover;
-mod snapshots;
-#[cfg(test)]
-mod tests;
-mod virtax_cluster;
-
-use std::collections::BTreeMap;
 use std::fs::{File, TryLockError};
 use std::io::IsTerminal;
 use std::path::{Path, PathBuf};
@@ -25,12 +9,14 @@ use std::time::{Duration, SystemTime};
 use anyhow::{Context as _, Result, bail};
 use clap::{Parser, Subcommand};
 
-use cluster::{Cluster, Phase};
-use config::Config;
-use engine::{Engine, Request};
-use journal::{Journal, Outcome, Recovery};
-use recover::Context;
-use virtax_cluster::Virtax;
+use resurgo_lifeline::cluster::{self, Cluster};
+use resurgo_lifeline::config::Config;
+use resurgo_lifeline::engine::{self, Engine, Request};
+use resurgo_lifeline::journal::{Journal, Outcome, Recovery};
+use resurgo_lifeline::recover::{self, Context};
+use resurgo_lifeline::status::Status;
+use resurgo_lifeline::virtax_cluster::Virtax;
+use resurgo_lifeline::{power, proxy};
 
 #[derive(Parser)]
 #[command(name = "resurgo", version, about = "Brings virtax machines back with their memory when a worker dies")]
@@ -181,45 +167,21 @@ async fn hand_over(config: &Config, request: &Request) -> Result<Recovery> {
 }
 
 async fn status(config: &Config) -> Result<()> {
-    let cluster = connect().await?;
-    let mut latest = BTreeMap::new();
-    if config.state_dir.join("recoveries").exists() {
-        for one in Journal::open(&config.state_dir)?.load()?.into_iter().filter(|one| !one.refused) {
-            latest.insert(one.machine.clone(), one);
-        }
-    }
-    let machines = cluster.machines().await.map_err(|why| anyhow::anyhow!("cannot list the machines: {why}"))?;
-    let mut rows = BTreeMap::new();
-    for machine in machines.iter().filter(|machine| machine.is_protected()) {
-        rows.insert(machine.name.clone(), Some(machine));
-    }
-    // A recovery that failed late has no machine to show for it.
-    for one in latest.values().filter(|one| one.is_running() || one.blocks()) {
-        rows.entry(one.machine.clone()).or_insert(None);
-    }
-    if rows.is_empty() {
+    let status = Status::read(&connect().await?, config).await?;
+    if status.machines.is_empty() {
         println!("No protected machines. Protect one with the label {}=true", cluster::PROTECT);
         return Ok(());
     }
     println!("{:<20} {:<12} {:<12} LAST SNAPSHOT", "MACHINE", "WORKER", "STATE");
-    for (name, machine) in rows {
-        let points = cluster.points(&name).await.map_err(|why| anyhow::anyhow!("cannot list the points: {why}"))?;
-        let newest = recover::usable(points).into_iter().next();
-        let last = latest.get(&name);
-        let state = match last {
-            Some(one) if one.is_running() => "recovering",
-            Some(one) if one.blocks() => "failed",
-            _ if newest.is_some() && machine.is_some_and(|machine| machine.phase == Phase::Running) => "protected",
-            _ => "unprotected",
-        };
-        let snapshot = newest.map_or("none".to_owned(), |point| {
+    for machine in &status.machines {
+        let snapshot = machine.newest.as_ref().map_or("none".to_owned(), |point| {
             let age = SystemTime::now().duration_since(point.made).unwrap_or_default().as_secs();
             format!("{age} s ago, {}", point.id)
         });
-        let worker = machine.and_then(|machine| machine.worker.as_deref()).unwrap_or("-");
-        println!("{name:<20} {worker:<12} {state:<12} {snapshot}");
-        if let Some(one) = last.filter(|one| one.blocks()) {
-            println!("  {}\n  Next: {}", one.reason.as_deref().unwrap_or_default(), one.advice());
+        let worker = machine.worker.as_deref().unwrap_or("-");
+        println!("{:<20} {worker:<12} {:<12} {snapshot}", machine.name, machine.state.name());
+        if let Some(problem) = &machine.problem {
+            println!("  {}\n  Next: {}", problem.reason, problem.advice);
         }
     }
     Ok(())
