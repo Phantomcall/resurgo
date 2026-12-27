@@ -9,7 +9,7 @@ Resurgo has two parts:
 - **Lifeline** takes the snapshots, notices the failure and runs the recovery.
 - **Quorum** cuts the power on purpose, again and again, and checks what survived.
 
-It works with standard virtax 0.1.21, and nothing has to be installed inside the machines it protects.
+It works with standard virtax 0.1.23, and nothing has to be installed inside the machines it protects.
 
 ![Two servers drawn as towers standing in water. The left one is dead, with a red light on its roof. The lit floors that were its machines are crossing the water to the right one.](docs/control-room.webp)
 
@@ -33,10 +33,11 @@ Resurgo is being built for the virtax holiday hackathon. This is what exists tod
 |---|---|
 | Test cluster scripts | Working |
 | Lifeline | Working on the test cluster, with real power cuts. See [its first tests](results/manual-2026-12-26-lifeline/README.md), and [the bugs we found after them, acted out before and after the fix](results/manual-2026-12-26-restore-fixes/README.md). |
-| Strict mode | Lifeline's half works, tested with a stand-in for the proxy. The proxy isn't built yet. |
+| Strict mode | Lifeline's half works, tested with a stand-in for the proxy. The proxy is in review, so strict mode can't be used yet. |
+| Demo service and load clients | Working. The service stores numbered writes, and the clients send them and record every answer. See [the service](crates/kv-demo/README.md) and [the clients](crates/load/README.md). |
 | Report generator | Working |
-| Control room | Working on recorded and sample data. The status API that it reads live isn't built yet. |
-| Quorum, demo service | Not built yet. The text below describes the plan. |
+| Control room | Working on recorded and sample data. The status API that it reads live is in review, and doesn't read Lifeline yet. |
+| Quorum | Being built. The text below describes the plan. |
 
 ## What it promises
 
@@ -45,7 +46,7 @@ Quorum checks each promise on every run that it applies to.
 | Promise | Exact meaning |
 |---|---|
 | 1. Bounded loss | Every write confirmed before the restored snapshot began is still there. |
-| 2. No holes | If a client's write survived, all its earlier confirmed writes did too. |
+| 2. No holes | If a write confirmed by the old copy survived, all of that client's earlier ones did too. |
 | 3. One copy | The old and new copies never both accept writes. |
 | 4. Automatic return | The service answers again without human help, within the time we publish. |
 | 5. Strict mode | No confirmed write is ever lost when a worker dies. |
@@ -62,7 +63,7 @@ Every number in this section comes from a saved run in [`results/`](results/). F
 
 ## How a recovery works
 
-1. **Suspected.** Virtax reports the worker as dead. Lifeline checks again two seconds later.
+1. **Suspected.** Virtax reports the worker as dead. Lifeline checks again two seconds later. If the worker is alive again before its power is cut, nothing is moved.
 2. **Fencing.** Lifeline powers the worker off and confirms that it is off. If it can't confirm, it stops here and raises an alert.
 3. **Choosing.** For each protected machine, it picks the newest snapshot that is ready.
 4. **Retiring.** It copies the snapshot's disks and removes the old machine's record, so the old copy can't start again when the worker returns.
@@ -139,6 +140,7 @@ If a saved run is incomplete or contradicts itself, the report names the file an
 - Strict mode covers one protected machine, and it is slow. The [first measurements](results/manual-2026-12-26-lifeline/README.md#cost-of-strict-mode) say how slow.
 - Protected machines need different names.
 - After a recovery that failed, Resurgo takes no new snapshots of that machine until you act, so the good ones are kept. `resurgo status` says what to do.
+- If a worker restarts faster than virtax notices, its machines lose their memory. Resurgo raises an alert and keeps the last good snapshots, but it doesn't restore by itself: run `resurgo restore`. We saw this with virtax's default `dead_after` of 30 seconds, and not in [four tries with our 15](results/manual-2026-12-27-quick-restart/README.md). The alert came in [all six tests](results/manual-2026-12-27-restart-fix/README.md).
 - A recovery keeps the old machine's disks. Remove them by hand.
 - Public ports and internal names move with a machine. Virtax hosts and SSH gateways don't.
 - Open network connections break during a recovery. Clients have to reconnect.

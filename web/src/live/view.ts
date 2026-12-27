@@ -25,17 +25,18 @@ export function silentFor(w: Worker, live: Live): number | null {
 export const byHand = (r: Pick<Recovery, "steps">) => r.steps.length > 0 && !r.steps.some((s) => s.step === "suspected");
 
 const LEFT_THERE = / is alive again, (so its power was not cut|but Lifeline had asked for its power to be cut)/;
-export type Ending = "running" | "back" | "refused" | "called off" | "failed";
+export type Ending = "running" | "back" | "refused" | "called off" | "restarted" | "failed";
 /** How a recovery ended. Only `failed` left a machine that should have been moved and wasn't. */
 export function ending(r: Recovery): Ending {
   if (r.result !== "failed") return r.result === "done" ? "back" : "running";
   if (r.refused) return "refused";
+  if (r.restarted) return "restarted";
   // Lifeline doesn't set the field when it had already asked for a power cut, but it left the machine there all the
   // same. Then only the words say so, as in records from before it had the field.
   return r.called_off || (r.may_retry && LEFT_THERE.test(r.reason ?? "")) ? "called off" : "failed";
 }
-/** The machine stays down until a person does something. */
-export const needsPerson = (r: Recovery) => ending(r) === "failed" && !r.may_retry;
+/** The machine stays down, or stays without its memory and new snapshots, until a person does something. */
+export const needsPerson = (r: Recovery) => (ending(r) === "failed" || ending(r) === "restarted") && !r.may_retry;
 
 export type StepView = {
   step: Step;
@@ -70,6 +71,16 @@ export function timings(recovery: Recovery, clusterTime: number): RecoveryView {
 }
 
 const began = (r: Recovery) => Math.min(...r.steps.map((s) => s.at));
+
+/** The machine's latest record. A refused request changed nothing, so it doesn't count. */
+export const newest = (machine: string, recoveries: Recovery[]): Recovery | null =>
+  recoveries.filter((r) => r.machine === machine && r.steps.length > 0 && ending(r) !== "refused").sort((a, b) => began(b) - began(a))[0] ?? null;
+
+/** Set while the machine runs without its old memory and a person still has to choose what to do. Any later recovery settles it. */
+export function lostMemory(machine: string, recoveries: Recovery[]): Recovery | null {
+  const last = newest(machine, recoveries);
+  return last && ending(last) === "restarted" && needsPerson(last) ? last : null;
+}
 
 /** Recoveries to show now: all that are running, or the latest one if none is. */
 export function showing(recoveries: Recovery[]): Recovery[] {

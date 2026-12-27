@@ -25,7 +25,7 @@ tokio-stream = "0.1"
 toml = "1"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
-virtax = "=0.1.21"
+virtax = "=0.1.23"
 
 [dev-dependencies]
 tempfile = "3"

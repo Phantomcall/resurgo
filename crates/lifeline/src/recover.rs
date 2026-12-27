@@ -398,7 +398,11 @@ impl<C: Cluster, P: Power> Run<'_, C, P> {
     /// Picks the newest point that was not tried yet, and a worker with room for it.
     async fn choose(&mut self) -> Result<(), Stop> {
         let recovery = &self.recovery;
-        let points = usable(insist("read the points", FOREVER, || self.cluster().points(&recovery.machine)).await?);
+        let mut points = usable(insist("read the points", FOREVER, || self.cluster().points(&recovery.machine)).await?);
+        // Lifeline may not have got to check whether the machine had restarted before its newest point. Those come last.
+        if let Some(good) = self.context.journal.boot(&recovery.machine) {
+            points.sort_by_key(|point| point.of == good.machine && point.made > good.made);
+        }
         // A deleted machine may have had the same name. Its memory is used only when a person names the point.
         let own = |point: &Point| recovery.ids.as_ref().is_none_or(|ids| ids.contains(&point.of));
         let foreign = points.iter().filter(|point| !own(point)).count();
