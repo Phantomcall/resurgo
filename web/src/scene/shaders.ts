@@ -249,7 +249,7 @@ void main(){ vec2 u=gl_FragCoord.xy*.5*uPx; vec3 c=vec3(0.);
  for(int i=0;i<4;i++){vec2 o=vec2(i&1,i>>1)*2.-1.; c+=texture(uTex,u+o*uPx*.5).rgb*2.; c+=texture(uTex,u+(i<2?vec2(o.x,0.):vec2(0.,float(i)*2.-5.))*uPx).rgb;}
  frag=vec4(c/12.,1.);}`;
 export const finish = common + `
-uniform sampler2D uTex,uBloom; uniform float uTime; uniform vec2 uQuiet; uniform vec4 uLabel[24]; uniform int uLabels; uniform float uShade; /* centre and half size, in pixels */ out vec4 frag;
+uniform sampler2D uTex,uBloom; uniform float uTime; uniform vec2 uQuiet; uniform vec4 uLabel[32]; uniform int uLabels; uniform float uShade; /* centre and half size, in pixels */ out vec4 frag;
 void main(){ vec2 u=gl_FragCoord.xy/uRes; vec3 c=texture(uTex,u).rgb+texture(uBloom,u).rgb*.85;
  vec2 v=u-vec2(.6,.5); c*=1.-dot(v,v)*.6; c*=mix(.42,1.,smoothstep(uQuiet.x-.22,uQuiet.y+.02,u.x));
  float shade=0.; for(int i=0;i<uLabels;i++){ vec2 e=max(abs(gl_FragCoord.xy-uLabel[i].xy)-uLabel[i].zw,0.)/(uRes.y*.040); shade=max(shade,exp(-dot(e,e))); }

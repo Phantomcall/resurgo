@@ -185,9 +185,9 @@ export class Scene {
     u = use("finish", null);
     tex(u("uTex"), 0, this.targets[0]!.tex); tex(u("uBloom"), 1, this.targets[1]!.tex);
     gl.uniform1f(u("uTime"), this.time); gl.uniform2fv(u("uQuiet"), quiet);
-    gl.uniform1f(u("uShade"), 0.56 - 0.3 * frame.fog);
-    gl.uniform1i(u("uLabels"), Math.min(24, this.shade.length));
-    gl.uniform4fv(u("uLabel"), fill(this.shade, 24, 4, ([x, y, a, b]) => [(x + a / 2) * scale, (this.height - y - b / 2) * scale, (a / 2) * scale, Math.max(1, b / 2 - 4) * scale]));
+    gl.uniform1f(u("uShade"), 0.56 - 0.22 * frame.fog);
+    gl.uniform1i(u("uLabels"), Math.min(32, this.shade.length));
+    gl.uniform4fv(u("uLabel"), fill(this.shade, 32, 4, ([x, y, a, b]) => [(x + a / 2) * scale, (this.height - y - b / 2) * scale, (a / 2) * scale, Math.max(1, b / 2 - 4) * scale]));
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 }

@@ -75,7 +75,7 @@ export function Overview({ live }: { live: Live }) {
 }
 
 /** The same facts as the picture, for screen readers, small screens and browsers that can't draw it. */
-function Table({ live, now }: { live: Live; now: number }) {
+export function Table({ live, now }: { live: Live; now: number }) {
   const { machines, workers } = live.status!, lost = live.link !== "live";
   const unknown = { mark: "wait" as const, text: "Not known" };
   // During a recovery it is on no server for a moment. Its row stays where it was, and doesn't jump there and back.
@@ -90,7 +90,7 @@ function Table({ live, now }: { live: Live; now: number }) {
             <caption><b>{w?.name ?? "On no server"}</b>{words && <span data-mark={words.mark}><Mark kind={words.mark} />{words.text}</span>}</caption>
             <thead className="unseen"><tr><th>Machine</th><th>State</th><th>Newest snapshot</th></tr></thead>
             <tbody>
-              {mine.length === 0 && <tr><td colSpan={3}>No machines here</td></tr>}
+              {mine.length === 0 && <tr className="none"><td colSpan={3}>No machines here</td></tr>}
               {mine.map((m) => {
                 const state = lost ? unknown : machineWords(m, w ?? undefined, false, live.recoveries), old = lost ? unknown : snapshotWords(m, now, w ?? undefined, live.recoveries);
                 return <tr key={m.name}><th scope="row">{m.name}</th><td data-mark={state.mark}><Mark kind={state.mark} />{state.text}</td><td>{old?.text ?? "No snapshot"}</td></tr>;

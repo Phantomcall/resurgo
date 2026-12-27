@@ -17,11 +17,17 @@ type Props = {
 class Labels {
   private all = new Map<string, { el: HTMLElement; key: string; w: number; h: number }>();
   private root: HTMLElement;
+  private corner: [number, number, number, number] | null = null;
   constructor(root: HTMLElement) { this.root = root; }
-  measure() { for (const l of this.all.values()) { l.w = l.el.offsetWidth; l.h = l.el.offsetHeight; } }
+  measure() {
+    for (const l of this.all.values()) { l.w = l.el.offsetWidth; l.h = l.el.offsetHeight; }
+    // The small words in the corner also stand in the rain. On a phone, the header is above the picture.
+    const tools = document.querySelector(".tools")?.getBoundingClientRect(), own = this.root.getBoundingClientRect();
+    this.corner = tools && tools.top >= own.top && own.top + scrollY === 0 && this.root.offsetWidth ? [tools.left, tools.top + scrollY, tools.width, tools.height] : null;
+  }
   place(labels: Label[], scene: Scene, slots: number, shown: boolean) {
     const now = new Set(labels.map((l) => l.id));
-    scene.shade = [];
+    scene.shade = shown && this.corner ? [this.corner] : [];
     this.root.style.opacity = shown ? "" : "0";
     // With three or more towers there is no room for words beside a machine that is fine. Its mark still says so.
     const tight = scene.towers.length > 2;
@@ -67,7 +73,7 @@ class Labels {
       }
       l.el.style.visibility = "";
       l.el.style.transform = `translate3d(${x.toFixed(2)}px,${y.toFixed(2)}px,0)`;
-      if (shown) scene.shade.push([x, y, l.w, l.h]);
+      if (shown && l.w) scene.shade.push([x, y, l.w, l.h]);
     }
   }
 }
@@ -81,17 +87,27 @@ export function Stage(props: Props) {
   useEffect(() => {
     const el = canvas.current!;
     let scene: Scene, frame = 0, over = false;
-    const lost = (e: Event) => { e.preventDefault(); cancelAnimationFrame(frame); latest.current.onFail(true); };
+    /** Without a picture, a replay still has to go on: the table shows it. */
+    const flat = () => {
+      cancelAnimationFrame(frame);
+      let last = performance.now();
+      const loop = (at: number) => { frame = requestAnimationFrame(loop); latest.current.tick(Math.min(0.25, Math.max(0, at - last) / 1000)); last = at; };
+      frame = requestAnimationFrame(loop);
+      latest.current.onFail(true);
+    };
+    const lost = (e: Event) => { e.preventDefault(); flat(); };
     const restored = () => setAgain((n) => n + 1);
     el.addEventListener("webglcontextlost", lost);
     el.addEventListener("webglcontextrestored", restored);
     const labels = new Labels(tags.current!);
     const sizes = new ResizeObserver(() => { scene.resize(el.clientWidth, el.clientHeight); labels.measure(); });
+    const corner = new ResizeObserver(() => labels.measure()), tools = document.querySelector(".tools");
+    if (tools) corner.observe(tools);
 
     // A canvas can't ask for a font by itself, so load the characters before printing them.
     void document.fonts.load('700 54px "Characters"', "アイウ012").catch(() => {}).then(() => {
       if (over) return;
-      try { scene = new Scene(el); } catch (error) { console.error(error); latest.current.onFail(true); return; }
+      try { scene = new Scene(el); } catch (error) { console.error(error); flat(); return; }
       latest.current.onFail(false);
       scene.resize(el.clientWidth, el.clientHeight);
       sizes.observe(el);
@@ -121,6 +137,7 @@ export function Stage(props: Props) {
       over = true;
       cancelAnimationFrame(frame);
       sizes.disconnect();
+      corner.disconnect();
       el.removeEventListener("webglcontextlost", lost);
       el.removeEventListener("webglcontextrestored", restored);
       tags.current?.replaceChildren();

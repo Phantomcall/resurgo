@@ -80,7 +80,7 @@ export function Evidence({ id }: { id: string | null }) {
             <h2>Every saved run</h2>
             <label><input type="checkbox" checked={onlyFailed} onChange={(e) => setOnlyFailed(e.target.checked)} />Only failed runs</label>
           </div>
-          <table className="rows">
+          <table className="rows runs">
             <thead><tr><th>Run</th><th>Result</th><th>What was broken</th><th>Answered again</th><th>Data lost</th><th>When</th></tr></thead>
             <tbody>
               {runs.filter((r) => !onlyFailed || r.result === "fail").map((r) => (

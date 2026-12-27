@@ -3,7 +3,7 @@ import { Steps } from "../parts/Steps.tsx";
 import type { Playback } from "../playback.ts";
 import { to } from "../route.ts";
 import { list, tell } from "../words.ts";
-import { Said } from "./Overview.tsx";
+import { Said, Table } from "./Overview.tsx";
 
 export function Replay({ playback, recorded }: { playback: Playback; recorded: boolean }) {
   useSyncExternalStore(playback.subscribe, playback.snapshot);
@@ -33,6 +33,7 @@ export function Replay({ playback, recorded }: { playback: Playback; recorded: b
           {" "}<a href={to("recoveries")}>All recoveries</a>
         </p>
       </div>
+      <Table live={live} now={now} />
     </>
   );
 }
