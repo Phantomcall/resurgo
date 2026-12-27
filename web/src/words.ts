@@ -1,7 +1,7 @@
 /** The words on the screen, worked out from the API's answers. No layout and no colour here. */
 import type { Live } from "./live/connection.ts";
 import type { Machine, Recovery, Step, Worker } from "./live/contract.ts";
-import { byHand, ending, showing, silentFor, snapshotAge, timings } from "./live/view.ts";
+import { byHand, ending, lostMemory, showing, silentFor, snapshotAge, timings } from "./live/view.ts";
 
 /** Snapshots come every 5 seconds and take under one to be ready. Later than this, something is wrong. */
 export const LATE = 8;
@@ -40,11 +40,12 @@ export function workerWords(w: Worker, live: Live): Said {
   if (w.health === "alive") return { mark: "good", text: "Running" };
   return { mark: "bad", text: w.power === "off" ? "Dead, power off" : w.power === "on" ? "Dead, power still on" : "Dead, power not confirmed" };
 }
-export function machineWords(m: Machine, worker: Worker | undefined, starting: boolean): Said {
+export function machineWords(m: Machine, worker: Worker | undefined, starting: boolean, recoveries: Recovery[]): Said {
   if (starting) return { mark: "wait", text: "Starting" };
+  const down = worker?.health === "dead";
+  if (lostMemory(m.name, recoveries)) return { mark: "bad", text: down ? "Down" : "Restarted, memory lost" };
   if (m.state === "failed") return { mark: "bad", text: "Not restored" };
   if (m.state === "recovering") return { mark: "wait", text: "Recovering" };
-  const down = worker?.health === "dead";
   if (m.state === "unprotected") return down ? { mark: "bad", text: "Down, no snapshot" } : { mark: "none", text: "Not protected" };
   if (down) return { mark: "bad", text: "Down" };
   if (m.last_ready_at === null) return { mark: "wait", text: "No snapshot yet" };
@@ -90,7 +91,6 @@ export const reasonWords = (reason: string) => reason.replace(/[\s:.]+$/, "") + 
 function whyNot(r: Recovery | undefined, machine: string): Pick<Story, "detail" | "next" | "command" | "reason"> {
   const command = `resurgo restore ${machine}`, reason = r?.reason ? reasonWords(r.reason) : undefined;
   switch (r && stoppedAt(r)) {
-    case "suspected":
     case "fencing": return {
       detail: `${r!.from} could not be confirmed off, so the old copy may still be running. Two copies could damage its data.`,
       next: `Fix the power control of ${r!.from}, then run this where Resurgo runs:`, command, reason,
@@ -106,8 +106,8 @@ function whyNot(r: Recovery | undefined, machine: string): Pick<Story, "detail" 
 }
 
 export function tell(live: Live, now: number, thisComputer = Date.now()): Story {
-  // A refused request changed nothing, so `resurgo status` leaves it out as well.
-  const past = live.recoveries.filter((r) => r.steps.length > 0 && ending(r) !== "refused");
+  // A refused request changed nothing, so `resurgo status` leaves it out as well. For a machine that restarted, nothing was tried.
+  const past = live.recoveries.filter((r) => r.steps.length > 0 && ending(r) !== "refused" && ending(r) !== "restarted");
   const last = showing(past.filter((r) => r.result !== "running"))[0] ?? null;
   const base = { show: null, last, offer: null } as const;
 
@@ -171,7 +171,8 @@ export function tell(live: Live, now: number, thisComputer = Date.now()): Story 
     };
   }
 
-  const failed = machines.filter((m) => m.state === "failed");
+  const lost = machines.filter((m) => lostMemory(m.name, live.recoveries));
+  const failed = machines.filter((m) => m.state === "failed" && !lost.includes(m));
   if (failed.length) {
     const names = failed.map((m) => m.name);
     const why = past.filter((r) => r.result === "failed" && r.machine === names[0]).sort((a, b) => endOf(b) - endOf(a))[0];
@@ -191,6 +192,18 @@ export function tell(live: Live, now: number, thisComputer = Date.now()): Story 
   if (stranded.length) {
     const from = list(dead.map((w) => w.name));
     return { ...base, tone: "alarm", head: `${from} ${dead.length > 1 ? "are" : "is"} dead.`, detail: `${list(stranded)} ${stranded.length > 1 ? "are" : "is"} still there. Resurgo hasn’t started moving ${stranded.length > 1 ? "them" : "it"} yet.` };
+  }
+
+  if (lost.length) {
+    const names = lost.map((m) => m.name), many = names.length > 1;
+    return {
+      ...base, tone: "alarm", head: `${list(names)} restarted and lost ${many ? "their" : "its"} memory.`,
+      detail: `${many ? "They run" : "It runs"} on ${list([...new Set(lost.map((m) => m.worker))])}, but from the beginning. `
+        + `${many ? "Their last good snapshots are" : "Its last good snapshot is"} kept, and no new ones are taken until you choose.`,
+      next: `To go on like this, take the label \`resurgo/protect\` off, and put it back 5 seconds later. To go back to ${many ? "a" : "that"} snapshot, `
+        + `without what ${many ? "the machine" : names[0]} did since, run this ${many ? "for each of them " : ""}where Resurgo runs:`,
+      command: `resurgo restore ${names[0]}`,
+    };
   }
 
   const silent = workers.filter((w) => silentFor(w, live) !== null);
@@ -250,7 +263,7 @@ export function tell(live: Live, now: number, thisComputer = Date.now()): Story 
     const stayed = [...new Set(past.filter((r) => ending(r) === "called off" && r.from === last.from && Math.abs(endOf(r) - endOf(last)) < JUST_BACK).map((r) => r.machine))].sort();
     return {
       ...base, tone: "calm", head: `${last.from} is alive again.`,
-      // Nobody can tell the two apart from here.
+      // Nobody can tell the two apart yet. If it restarted, Lifeline sees that at the next snapshot.
       detail: `${list(stayed)} stayed there, so nothing was moved. If only the network failed, nothing is lost. If ${last.from} restarted, ${list(stayed)} started again without ${stayed.length > 1 ? "their" : "its"} memory.`,
     };
   }

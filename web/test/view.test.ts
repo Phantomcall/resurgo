@@ -4,14 +4,15 @@ import { test } from "node:test";
 import type { Live } from "../src/live/connection.ts";
 import { type Recovery, type StepTime, type Worker, recoveries, status } from "../src/live/contract.ts";
 import { parseEvidence, worstFirst } from "../src/live/evidence.ts";
-import { byHand, clusterNow, ending, needsPerson, showing, silentFor, snapshotAge, timings } from "../src/live/view.ts";
+import { byHand, clusterNow, ending, lostMemory, needsPerson, showing, silentFor, snapshotAge, timings } from "../src/live/view.ts";
 
 const step = (name: StepTime["step"], at: number): StepTime => ({ step: name, at });
 const recovery = (change: Partial<Recovery>): Recovery => ({
-  id: "rec_1", machine: "shop", from: "worker-0", to: "worker-1", point: "pnt_1", result: "done", reason: null, may_retry: false, refused: false, called_off: false, steps: [], ...change,
+  id: "rec_1", machine: "shop", from: "worker-0", to: "worker-1", point: "pnt_1", result: "done", reason: null, may_retry: false, refused: false, called_off: false, restarted: false, steps: [], ...change,
 });
 
-/** Copied from results/manual-2026-12-26-lifeline, and the last two from manual-2026-12-26-restore-fixes: what Lifeline really saved, with the fields this page doesn't use. */
+/** Copied from results/manual-2026-12-26-lifeline, and the next two from manual-2026-12-26-restore-fixes: what Lifeline really saved, with the fields
+ * this page doesn't use. `restarted` is what it saves in its own test, `a_restart_that_virtax_does_not_notice_keeps_the_good_points`. */
 const saved = JSON.parse(readFileSync(new URL("./recoveries.json", import.meta.url), "utf8")) as Record<string, unknown>;
 
 test("reads every kind of recovery that Lifeline saves", () => {
@@ -25,6 +26,7 @@ test("reads every kind of recovery that Lifeline saves", () => {
     ["nobody", null, null, "failed", true],
     ["nobody", null, null, "failed", true],
     ["shop", "worker-0", null, "failed", false],
+    ["shop", "w0", null, "failed", false],
   ]);
   assert.match(all[2]!.reason!, /^cannot confirm that worker-0 is off/);
 });
@@ -45,6 +47,18 @@ test("only a recovery that left a machine down is a failure", () => {
   assert.equal(ending({ ...all[3]!, reason: "the worker returned" }), "failed");
   const [bare] = recoveries([{ ...(alive_again as object), may_retry: undefined, refused: undefined }], "recoveries");
   assert.deepEqual([ending(bare!), needsPerson(bare!)], ["failed", true]);
+});
+
+test("a machine that restarted is not down, and waits for a person until something settles it", () => {
+  const [lost, refused, by_hand] = recoveries([saved.restarted, saved.refused, saved.by_hand], "recoveries") as [Recovery, Recovery, Recovery];
+  assert.deepEqual([ending(lost), needsPerson(lost)], ["restarted", true]);
+  const at = lost.steps[0]!.at, later = (r: Recovery): Recovery => ({ ...r, machine: "shop", steps: r.steps.map((s) => ({ ...s, at: s.at - r.steps[0]!.at + at + 60_000 })) });
+  assert.equal(lostMemory("shop", [lost])?.id, lost.id);
+  assert.equal(lostMemory("mail", [lost]), null);
+  assert.equal(lostMemory("shop", [later(refused), lost])?.id, lost.id, "a refused request changed nothing");
+  assert.equal(lostMemory("shop", [later(by_hand), lost]), null, "it has its memory back");
+  assert.equal(lostMemory("shop", [later({ ...by_hand, result: "running" }), lost]), null, "it is on its way");
+  assert.equal(lostMemory("shop", [{ ...lost, may_retry: true }]), null, "someone took the label off, to go on without it");
 });
 
 test("a recovery without a result is an error, not one that never ends", () => {

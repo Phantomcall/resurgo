@@ -7,6 +7,7 @@ Shows what Resurgo is doing, as a scene and in words. It only reads: nothing her
 | A tower | A server (virtax calls it a worker) |
 | A block of lit floors | A machine. The windows are its memory, running. |
 | Its reflection in the pool | Its newest snapshot, in virtax's shared pool |
+| Lit floors that don't match their reflection | A machine that restarted and lost its memory. The reflection is its last good snapshot. |
 | Grey floors with no reflection | A machine that isn't protected |
 | A dark tower with a red light | A dead server. Faint light in the windows means its power isn't confirmed off. |
 | Rain that stops in mid-air | A machine is down |
@@ -30,7 +31,7 @@ For the live pages without a cluster, use the sample status API instead of the t
 
 ```bash
 npm run api            # a power cut every 40 seconds, with the times of a real one
-npm run api -- stuck   # also: two, back, hand, calm, empty, many
+npm run api -- stuck   # also: two, back, restart, hand, calm, empty, many
 ```
 
 `npm run build` writes `dist/`. Any web server can host it. The Evidence page and the recorded power cut work with no cluster at all. For the live pages, that server must also pass `/v1` on to the status API.

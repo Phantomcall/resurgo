@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Live } from "../src/live/connection.ts";
 import type { Machine, Recovery, Step, Worker } from "../src/live/contract.ts";
-import { age, list, snapshotWords, stepWords, tell, workerWords } from "../src/words.ts";
+import { age, list, machineWords, snapshotWords, stepWords, tell, workerWords } from "../src/words.ts";
 
 const NOW = Date.parse("2026-12-30T10:00:00Z");
 const machine = (name: string, change: Partial<Machine> = {}): Machine => ({
@@ -11,7 +11,7 @@ const machine = (name: string, change: Partial<Machine> = {}): Machine => ({
 const worker = (name: string, change: Partial<Worker> = {}): Worker => ({ name, health: "alive", power: "on", last_heard_at: NOW - 900, ...change });
 const dead: Partial<Worker> = { health: "dead", power: "unknown" };
 const recovery = (steps: [Step, number][], change: Partial<Recovery> = {}): Recovery => ({
-  id: "rec_1", machine: "shop", from: "worker-0", to: "worker-1", point: "p", result: "running", reason: null, may_retry: false, refused: false, called_off: false, steps: steps.map(([step, ago]) => ({ step, at: NOW - ago })), ...change,
+  id: "rec_1", machine: "shop", from: "worker-0", to: "worker-1", point: "p", result: "running", reason: null, may_retry: false, refused: false, called_off: false, restarted: false, steps: steps.map(([step, ago]) => ({ step, at: NOW - ago })), ...change,
 });
 const live = (machines: Machine[], workers: Worker[], recoveries: Recovery[] = [], change: Partial<Live> = {}): Live => ({
   link: "live", status: { machines, workers }, recoveries, alerts: [], heardAt: NOW, clockAhead: 0, problem: null, ...change,
@@ -123,6 +123,40 @@ test("a server that came back in time is no failed recovery, and no promise that
   assert.equal(s.detail, "mail and shop stayed there, so nothing was moved. If only the network failed, nothing is lost. If worker-0 restarted, mail and shop started again without their memory.");
   assert.match(say(live([machine("shop")], two, [off("shop", "rec_1")])).detail, /If worker-0 restarted, shop started again without its memory\.$/);
   assert.equal(say(live([machine("shop", { last_ready_at: NOW - 9000 })], two, [off("shop", "rec_1")])).head, "shop’s next snapshot is late.");
+});
+
+test("a machine that restarted runs without its memory, so nobody reads that it is down or that a power-off failed", () => {
+  const restart = (change: Partial<Recovery> = {}) => recovery([["suspected", 4000]], { result: "failed", to: null, restarted: true, ...change });
+  const shop = machine("shop", { state: "failed", last_ready_at: NOW - 30_000 }), other = machine("mail", { worker: "worker-1" });
+  const s = say(live([shop, other], two, [restart()]));
+  assert.deepEqual([s.tone, s.head], ["alarm", "shop restarted and lost its memory."]);
+  assert.equal(s.detail, "It runs on worker-0, but from the beginning. Its last good snapshot is kept, and no new ones are taken until you choose.");
+  assert.match(s.next!, /^To go on like this, take the label `resurgo\/protect` off, .* To go back to that snapshot, without what shop did since, run this/);
+  assert.deepEqual([s.command, s.show, s.last], ["resurgo restore shop", null, null]);
+  assert.deepEqual(machineWords(shop, two[0], false, [restart()]), { mark: "bad", text: "Restarted, memory lost" });
+  assert.deepEqual(machineWords(other, two[1], false, [restart()]), { mark: "good", text: "Protected" });
+
+  const both = say(live([shop, machine("mail", { state: "failed" })], two, [restart(), restart({ id: "rec_2", machine: "mail" })]));
+  assert.equal(both.head, "shop and mail restarted and lost their memory.");
+  assert.match(both.next!, /without what the machine did since, run this for each of them/);
+
+  // A server that is down matters more, and so does a machine that is.
+  const down = [worker("worker-0", dead), worker("worker-1")];
+  assert.equal(say(live([shop], down, [restart()])).head, "worker-0 is dead.");
+  assert.equal(machineWords(shop, down[0], false, [restart()]).text, "Down");
+  const stuck = recovery([["suspected", 9000], ["fencing", 7000]], { id: "rec_2", machine: "mail", result: "failed", to: null, point: null });
+  assert.equal(say(live([shop, machine("mail", { state: "failed" })], two, [restart(), stuck])).head, "mail was not restored.");
+
+  // Going back to the snapshot is a restore by hand like any other, and going on without it leaves nothing to say.
+  const back = recovery([["fencing", 3000], ["done", 1000]], { id: "rec_2", result: "done" });
+  assert.equal(say(live([machine("shop", { worker: "worker-1" })], two, [back, restart()])).head, "shop is back, with its memory.");
+  assert.equal(say(live([machine("shop")], two, [restart({ may_retry: true })])).head, "Everything is running.");
+});
+
+test("an API that doesn't say that a machine restarted still shows Lifeline's own words, and claims nothing about power", () => {
+  const reason = "shop started again on worker-0 without its memory. Its last good snapshot, p, is kept, and no new ones are taken";
+  const s = say(live([machine("shop", { state: "failed" })], two, [recovery([["suspected", 4000]], { result: "failed", to: null, reason })]));
+  assert.deepEqual([s.detail, s.command, s.reason], ["Resurgo stopped before it was back.", "resurgo restore shop", `${reason}.`]);
 });
 
 test("every step where a recovery can stop has its own explanation", () => {

@@ -1,6 +1,6 @@
 /**
  * The status API, as section 8 of the PRD describes it. Without `may_retry`, `refused` and `called_off`, every recovery
- * that failed looks as if it needs a person.
+ * that failed looks as if it needs a person. Without `restarted`, a machine that lost its memory looks as if it is down.
  * Every answer is checked here, so a change on the server shows up as one clear message
  * and not as a wrong number on the screen.
  */
@@ -47,6 +47,8 @@ export type Recovery = {
   refused: boolean;
   /** The server was alive again before Lifeline asked for its power to be cut, so the machine was left there. It may have restarted. */
   called_off: boolean;
+  /** Nothing was tried: Lifeline saw that the machine had started again without its memory. `point` is its last good snapshot. */
+  restarted: boolean;
   steps: StepTime[];
 };
 export type Event = {
@@ -116,6 +118,7 @@ export const recoveries: Read<Recovery[]> = list(
     may_retry: (v, w) => maybe(flag)(v, w) ?? false,
     refused: (v, w) => maybe(flag)(v, w) ?? false,
     called_off: (v, w) => maybe(flag)(v, w) ?? false,
+    restarted: (v, w) => maybe(flag)(v, w) ?? false,
     steps: list(shape<StepTime>({ step: oneOf(STEPS), at: time })),
   }),
 );

@@ -1,6 +1,7 @@
 /** Turns what the cluster says into what the scene shows, and moves from one to the other at a pace the eye can follow. */
 import type { Live } from "../live/connection.ts";
 import type { Machine, Worker } from "../live/contract.ts";
+import { lostMemory, newest } from "../live/view.ts";
 import { type Mark, machineWords, snapshotWords, workerWords } from "../words.ts";
 
 export const TOWERS = 4, SLOTS = 6, GHOSTS = 4;
@@ -23,8 +24,11 @@ export type Label = { id: string; tower: number; slot: number; kind: "worker" | 
 export type View = { live: Live; now: number; ages: boolean; down: boolean };
 
 type Body = {
-  seed: number; tower: number; slot: number; mem: number; offset: number;
+  /** `kept` is the seed of its snapshot. The two differ from when the machine loses its memory until it has it back, or has a snapshot of the new one. */
+  seed: number; kept: number; tower: number; slot: number; mem: number; offset: number;
   snapAt: number | null; snapMem: number; lit: number;
+  /** The latest restart that the picture shows. */
+  lost: string | null;
   path: { from: Place; to: Place; at: number } | null;
 };
 const CROSSING = 2.2; // seconds
@@ -85,6 +89,7 @@ export class Director {
     const blocks = Array.from({ length: TOWERS * SLOTS }, dark), pool = Array.from({ length: TOWERS * SLOTS }, dark);
     const ghosts: Ghost[] = [];
     const labels: Label[] = [];
+    const lost = new Set<string>();
     let moving = false;
 
     for (const m of machines) {
@@ -95,10 +100,16 @@ export class Director {
       if (m.last_ready_at !== b.snapAt) {
         if (m.last_ready_at !== null) {
           b.snapMem = b.offset + clock(m.last_ready_at);
+          b.kept = b.seed;
           if (b.snapAt !== null) this.towers[b.path?.to[0] ?? b.tower]!.pulse = 0;
         }
         b.snapAt = m.last_ready_at;
       }
+      const restart = lostMemory(m.name, live.recoveries);
+      if (restart) {
+        lost.add(m.name);
+        if (b.lost !== restart.id) { b.lost = restart.id; b.seed = seedOf(restart.id); b.lit = 0; } // other windows than its reflection
+      } else if (newest(m.name, live.recoveries)?.result === "done") b.seed = b.kept; // also when it came back on the same server
       const target = this.destination(m, live, workers);
       if (target !== -1 && target !== b.tower && !b.path) this.depart(b, target, jump || b.snapAt === null);
       if (b.path) {
@@ -106,12 +117,13 @@ export class Director {
         if (b.path.at >= 1) {
           [b.tower, b.slot] = b.path.to;
           b.path = null;
+          b.seed = b.kept;
           b.offset = b.snapMem - clock(now); // its memory goes on from the snapshot
         }
       } else if (home?.health === "alive") b.mem = jump && b.snapAt !== null ? b.snapMem : b.offset + clock(jump ? this.zero! : now);
       b.lit = this.fresh || jump ? 1 : Math.min(1, b.lit + dt / 1.2);
 
-      const copy: Block = [b.seed, b.snapMem, 1, 1];
+      const copy: Block = [b.kept, b.snapMem, 1, 1];
       let at: Place = [b.tower, b.slot], starting = false, wet = b.snapAt !== null;
       if (b.path) {
         moving = true;
@@ -122,14 +134,14 @@ export class Director {
         } else {
           at = to; starting = true;
           pool[to[0] * SLOTS + to[1]] = copy;
-          blocks[to[0] * SLOTS + to[1]] = [b.seed, b.snapMem, clamp((b.path.at - ARRIVES) / (1 - ARRIVES)), kind];
+          blocks[to[0] * SLOTS + to[1]] = [b.kept, b.snapMem, clamp((b.path.at - ARRIVES) / (1 - ARRIVES)), kind];
         }
       } else {
         blocks[b.tower * SLOTS + b.slot] = [b.seed, b.mem, b.lit, kind];
         if (wet) pool[b.tower * SLOTS + b.slot] = copy;
       }
       starting ||= m.state === "recovering" && live.recoveries.some((r) => r.machine === m.name && r.result === "running" && r.to === workers[at[0]]?.name && r.to !== r.from);
-      const words = known ? machineWords(m, workers[at[0]], starting) : { mark: "wait" as const, text: "Not known" };
+      const words = known ? machineWords(m, workers[at[0]], starting, live.recoveries) : { mark: "wait" as const, text: "Not known" };
       labels.push({ id: `m:${m.name}:${at[0]}`, tower: at[0], slot: at[1], kind: "machine", name: m.name, ...words });
       const old = wet ? (ages && known ? snapshotWords(m, now, workers[at[0]], live.recoveries) : { mark: "none" as const, text: "Snapshot" }) : null;
       if (old) labels.push({ id: `s:${m.name}:${at[0]}`, tower: at[0], slot: at[1], kind: "snapshot", name: "", ...old });
@@ -140,7 +152,7 @@ export class Director {
 
     const dead = new Set(workers.filter((w) => w.health === "dead").map((w) => w.name));
     const recovering = known && live.recoveries.some((r) => r.result === "running" && r.steps.length > 0);
-    const trouble = moving || recovering || (known && machines.some((m) => m.state === "failed" || (m.state !== "unprotected" && dead.has(m.worker))));
+    const trouble = moving || recovering || (known && machines.some((m) => (m.state === "failed" && !lost.has(m.name)) || (m.state !== "unprotected" && dead.has(m.worker))));
     this.shown = this.fresh ? this.slots : go(this.shown, this.slots, 0.8);
     this.p.still = go(this.p.still, Number(trouble), 0.9, 1.4);
     this.p.dim = go(this.p.dim, Number(trouble), 1.4, 2.2);
@@ -168,7 +180,7 @@ export class Director {
     const taken = this.taken(tower, b);
     const slot = [b.slot, ...Array.from({ length: SLOTS }, (_, n) => n)].find((s) => !taken.has(s)) ?? b.slot;
     this.slots = Math.max(this.slots, slot + 1);
-    if (now) { b.tower = tower; b.slot = slot; b.lit = 0; } else b.path = { from: [b.tower, b.slot], to: [tower, slot], at: 0 };
+    if (now) { b.tower = tower; b.slot = slot; b.lit = 0; b.seed = b.kept; } else b.path = { from: [b.tower, b.slot], to: [tower, slot], at: 0 };
   }
   private taken(tower: number, but?: Body) {
     return new Set([...this.bodies.values()].filter((b) => b !== but).flatMap((b) => {
@@ -194,7 +206,7 @@ export class Director {
       const slot = (m.state === "unprotected" ? free.filter((s) => s < this.slots).at(-1) : free.find((s) => !across.has(s) && s < this.slots)) ?? free[0];
       if (slot === undefined) continue;
       this.slots = Math.max(this.slots, slot + 1);
-      this.bodies.set(m.name, { seed: seedOf(m.name), tower, slot, mem: 100, offset: 0, snapAt: null, snapMem: 100, lit: 0, path: null });
+      this.bodies.set(m.name, { seed: seedOf(m.name), kept: seedOf(m.name), lost: null, tower, slot, mem: 100, offset: 0, snapAt: null, snapMem: 100, lit: 0, path: null });
     }
   }
 }
