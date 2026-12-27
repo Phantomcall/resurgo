@@ -49,9 +49,10 @@ nav a { line-height: 44px; text-decoration: none; color: var(--muted); }
 nav a[aria-current] { color: var(--text); font-weight: 600; }
 .tools { margin-left: auto; display: flex; align-items: center; gap: 24px; color: var(--muted); font-size: 16px; }
 button { font: 600 16px/1 var(--body); cursor: pointer; }
+.more { font-style: normal; }
 .plain { height: 44px; padding: 0; border: 0; background: none; color: inherit; font-weight: 400; transition: color .2s; }
 .plain:hover { color: var(--text); }
-.button { display: inline-flex; align-items: center; height: 44px; padding: 2px 18px 0; border: 0; background: var(--text); color: var(--bg); font-weight: 600; font-size: 16px; text-decoration: none; transition: background .2s; }
+.button { display: inline-flex; align-items: center; min-height: 44px; padding: 10px 18px 8px; line-height: 1.25; border: 0; background: var(--text); color: var(--bg); font-weight: 600; font-size: 16px; text-decoration: none; transition: background .2s; }
 .button:hover { background: #fff; color: var(--bg); }
 .button:active { transform: translateY(1px); }
 
@@ -72,7 +73,8 @@ h1 { font: 500 clamp(52px, 5.4vw, 100px)/.95 var(--display); letter-spacing: -.0
 .steps li > :first-child { font-variant-numeric: tabular-nums; }
 .steps li[data-state="waiting"] { color: var(--muted); }
 .steps li[data-state="current"] { font-weight: 700; }
-.steps em { margin-left: 12px; font-style: normal; color: var(--bad); white-space: nowrap; }
+.steps li > :last-child { display: flex; flex-wrap: wrap; column-gap: 12px; }
+.steps em { font-style: normal; color: var(--bad); white-space: nowrap; }
 .table { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
 /* replay controls */
@@ -152,7 +154,9 @@ h2 { font: 600 32px/1.1 var(--display); }
 /* no picture: the table takes its place */
 [data-flat] .stage { display: none; }
 [data-flat] .table { position: absolute; left: 50vw; right: 40px; top: 15vh; width: auto; height: auto; overflow: visible; clip-path: none; }
-.table table { width: 100%; margin-bottom: 28px; border-collapse: collapse; }
+.table table { width: 100%; margin-bottom: 28px; border-collapse: collapse; table-layout: fixed; }
+.table tbody th { width: 30%; overflow-wrap: anywhere; }
+.table tbody td:last-child { width: 32%; }
 .table caption { text-align: left; padding-bottom: 6px; }
 .table caption b { font: 600 26px/1.1 var(--display); margin-right: 12px; }
 .table tbody tr { border-top: 1px solid var(--edge); }
@@ -164,22 +168,41 @@ h2 { font: 600 32px/1.1 var(--display); }
   .wall { --cell: 34px; }
 }
 @media (max-width: 899px) {
-  header { flex-wrap: wrap; gap: 0 20px; padding: 8px 20px 0; }
+  .room { display: flex; flex-direction: column; }
+  header { order: -1; flex-wrap: wrap; gap: 0 20px; padding: 8px 20px 4px; }
+  .more { display: none; }
   nav { order: 1; flex-basis: 100%; gap: 18px; font-size: 16px; }
   .tools { gap: 18px; font-size: 15px; }
-  .stage, .stage canvas { height: 46vh; }
-  [data-page="book"] .stage, [data-page="book"] .stage canvas { height: 100%; }
+  /* The picture comes after the header and scrolls away with the page, so no words ever cross it. */
+  [data-page="scene"] .stage { position: relative; flex: none; height: 44vh; }
+  .stage canvas { position: absolute; }
+  [data-page="book"] .stage { opacity: .4; }
   .tags { display: none; }
   .says { position: relative; left: 0; top: 0; width: auto; padding: 24px 20px 0; }
-  [data-page="scene"]:not([data-flat]) .says { margin-top: calc(46vh - 100px); }
   h1, .book h1 { font-size: 44px; }
   .detail { font-size: 17px; margin-top: 12px; }
   .table, [data-flat] .table { position: static; width: auto; height: auto; overflow: visible; clip-path: none; padding: 32px 20px 40px; }
   .player { position: relative; left: 0; bottom: 0; width: auto; padding: 24px 20px 32px; }
   .track { flex: 1 1 160px; }
   .book { padding: 32px 20px 64px; }
-  .rows { display: block; overflow-x: auto; white-space: nowrap; }
-  .rows .wide { min-width: 220px; }
+  /* Too narrow for columns: the name on the left, and all about it on the right. */
+  .table :is(table, caption, tbody), .moves, .moves tbody { display: block; }
+  .table tbody tr:not(.none), .moves tbody tr { display: grid; grid-template-columns: 112px 1fr; align-items: baseline; gap: 2px 12px; padding: 12px 0; }
+  .table tbody tr > *, .moves tbody tr > * { width: auto !important; height: auto; padding: 0; }
+  .table tbody tr.none, .table tbody tr.none td { display: block; }
+  .table tbody tr.none td { padding: 12px 0; }
+  .table tbody tr > :nth-child(n + 3), .moves tbody tr > :nth-child(n + 3) { grid-column: 2; color: var(--muted); font-size: 16px; }
+  .moves thead { position: absolute; clip-path: inset(50%); }
+  .moves tbody tr { padding: 12px 16px; }
+  .moves .time { margin: 8px 0 4px; }
+  .moves .stopped { padding: 4px 0 0; }
+  .runs, .runs :is(thead, tbody) { display: block; }
+  .runs tr { display: grid; grid-template-columns: 72px 1fr auto; align-items: baseline; gap: 0 12px; padding: 6px 12px 10px; }
+  .runs :is(thead, tbody) tr > * { height: auto; padding: 0; }
+  .runs :is(th, td):nth-child(4) { grid-area: 1 / 3; text-align: right; }
+  .runs td:nth-child(3) { grid-area: 2 / 2 / auto / span 2; margin-top: -8px; color: var(--muted); font-size: 16px; }
+  .runs thead th:nth-child(3), .runs :is(th, td):nth-child(n + 5) { display: none; }
+  .runs td[colspan] { grid-column: 1 / -1; }
   .run { padding: 20px; }
   .groups { overflow-x: auto; gap: 16px; padding: 3px 0; }
   .groups > div { flex: none; }

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Live } from "../src/live/connection.ts";
 import type { Machine, Recovery, Step, Worker } from "../src/live/contract.ts";
-import { age, list, machineWords, snapshotWords, stepWords, tell, workerWords } from "../src/words.ts";
+import { age, list, machineWords, snapshotWords, stepWords, tally, tell, workerWords } from "../src/words.ts";
 
 const NOW = Date.parse("2026-12-30T10:00:00Z");
 const machine = (name: string, change: Partial<Machine> = {}): Machine => ({
@@ -233,4 +233,11 @@ test("lists and ages read naturally", () => {
   assert.equal(stepWords({ machine: "shop", from: null, to: null }).suspected, "virtax says the server is dead");
   assert.deepEqual([list(["a"]), list(["a", "b"]), list(["a", "b", "c"]), list(["a", "b", "c", "d"])], ["a", "a and b", "a, b and c", "4 machines"]);
   assert.deepEqual([age(3.9), age(61), age(7300), age(200_000)], ["3 s", "1 min", "2 h", "2 days"]);
+});
+
+test("the headline over all recoveries counts them, and never hides a failure", () => {
+  assert.deepEqual([tally(1, 1, 0), tally(2, 2, 0), tally(3, 3, 0)], ["One recovery, and it worked.", "Both recoveries worked.", "All 3 recoveries worked."]);
+  assert.deepEqual([tally(1, 0, 1), tally(2, 0, 2), tally(3, 0, 3)], ["One recovery, and it failed.", "Both recoveries failed.", "All 3 recoveries failed."]);
+  assert.deepEqual([tally(1, 0, 0), tally(3, 2, 0)], ["A recovery is running now.", "A recovery is running now."]);
+  assert.deepEqual([tally(2, 1, 1), tally(2, 0, 1), tally(5, 3, 1)], ["1 of 2 recoveries failed.", "1 of 2 recoveries failed.", "1 of 5 recoveries failed."]);
 });

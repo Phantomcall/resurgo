@@ -289,3 +289,11 @@ export function tell(live: Live, now: number, thisComputer = Date.now()): Story 
     ].filter(Boolean).join(" "),
   };
 }
+
+/** The headline over all recoveries. One failure is never hidden by the ones that worked, or by one still running. */
+export function tally(tried: number, back: number, failed: number): string {
+  if (failed > 0 && failed < tried) return `${failed} of ${tried} recoveries failed.`;
+  if (failed === 0 && back < tried) return "A recovery is running now.";
+  const how = failed ? "failed" : "worked";
+  return tried === 1 ? `One recovery, and it ${how}.` : tried === 2 ? `Both recoveries ${how}.` : `All ${tried} recoveries ${how}.`;
+}

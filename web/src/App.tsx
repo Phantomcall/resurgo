@@ -82,5 +82,5 @@ export function App() {
 function Link({ live }: { live: ReturnType<typeof useLive> }) {
   if (live.link === "live") return <span><Mark kind="good" />Live</span>;
   if (live.link === "connecting") return <span><Mark kind="wait" />Connecting</span>;
-  return <span data-mark="bad" title={live.problem ?? undefined}><Mark kind="bad" />{live.heardAt === null ? "No contact" : `No contact for ${age((Date.now() - live.heardAt) / 1000)}`}</span>;
+  return <span data-mark="bad" title={live.problem ?? undefined}><Mark kind="bad" />No contact{live.heardAt !== null && <i className="more">&nbsp;for {age((Date.now() - live.heardAt) / 1000)}</i>}</span>;
 }
