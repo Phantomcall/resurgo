@@ -1,6 +1,7 @@
-# The demo service as a container image (B3). Build it from the root of the repository:
+# The demo service as a container image (B3). .github/workflows/image.yml publishes it from main.
+# To build it yourself, from the root of the repository:
 #
-#   docker build -f crates/kv-demo/Dockerfile -t ghcr.io/OWNER/resurgo-kv-demo:0.1 .
+#   docker build -f crates/kv-demo/Dockerfile -t resurgo-kv-demo .
 #
 # Alpine, because virtax already boots machines from python:3.13-alpine in our tests.
 FROM rust:1.100-alpine AS build

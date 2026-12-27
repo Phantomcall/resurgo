@@ -24,10 +24,10 @@ cargo run --release -p resurgo-kv-demo -- --listen 127.0.0.1:8080 --data /tmp/kv
 
 ## As a virtax machine
 
-The `Dockerfile` builds a small Alpine image. It isn't in a public registry yet. Start it the way `scripts/3-gate1.sh` starts its machine (not tested yet):
+The `Dockerfile` builds a small Alpine image. After each change on `main`, a workflow publishes it as `ghcr.io/phantomcall/resurgo-kv-demo`. Use `latest`, or a commit's full id as the tag to get that exact version. Start it the way `scripts/3-gate1.sh` starts its machine (not tested yet):
 
 ```bash
-BOOT=$(vx disk from-image ghcr.io/OWNER/resurgo-kv-demo:0.1 --name shop-boot --json | jq -r .id); vx disk wait $BOOT
+BOOT=$(vx disk from-image ghcr.io/phantomcall/resurgo-kv-demo:latest --name shop-boot --json | jq -r .id); vx disk wait $BOOT
 M=$(vx machine create $BOOT --name shop --cpus 1 --memory 512M --net eth0=$NET --wait --json -- /usr/local/bin/kv-demo | jq -r .id)
 vx port allocate $RANGE tcp --to $M:eth0:8080 --name shop
 ```
