@@ -14,7 +14,7 @@
 
 pub mod holds;
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use anyhow::{Context, Result};
@@ -50,7 +50,12 @@ pub struct Proxy {
     /// `http://host:port`, with no path: each request's own path is added to it.
     origin: String,
     holds: Arc<Holds>,
-    http: Client<HttpConnector, Full<Bytes>>,
+    /// Replaced at each `recovered`: connections to the old server may never answer.
+    http: Mutex<Client<HttpConnector, Full<Bytes>>>,
+}
+
+fn connections() -> Client<HttpConnector, Full<Bytes>> {
+    Client::builder(TokioExecutor::new()).build_http()
 }
 
 impl Proxy {
@@ -63,10 +68,9 @@ impl Proxy {
             matches!(target.path(), "" | "/") && target.query().is_none(),
             "the service's address can't have a path: give only http://host:port"
         );
-        let http = Client::builder(TokioExecutor::new()).build_http();
         let authority = target.authority().expect("checked above");
         let origin = format!("http://{authority}");
-        Ok(Arc::new(Self { settings, origin, holds: Holds::new(), http }))
+        Ok(Arc::new(Self { settings, origin, holds: Holds::new(), http: Mutex::new(connections()) }))
     }
 
     pub fn holds(&self) -> &Arc<Holds> {
@@ -129,13 +133,27 @@ async fn forward(State(proxy): State<Arc<Proxy>>, request: Request) -> Response 
 
     // A recovery after this moment makes the reply suspect: it may come from the old copy.
     let generation = proxy.holds.generation();
+    let http = proxy.http.lock().unwrap_or_else(PoisonError::into_inner).clone();
     let asked = async {
-        let answer = proxy.http.request(upstream).await?;
+        let answer = http.request(upstream).await?;
         let (parts, body) = answer.into_parts();
         let body = body.collect().await?.to_bytes();
         Ok::<_, Box<dyn std::error::Error + Send + Sync>>((parts, body))
     };
-    let (parts, body) = match tokio::time::timeout(proxy.settings.service_timeout, asked).await {
+    let asked = async {
+        tokio::select! {
+            answer = tokio::time::timeout(proxy.settings.service_timeout, asked) => Some(answer),
+            // The old server may never answer, and its reply would be dropped anyway.
+            () = proxy.holds.replaced(generation) => None,
+        }
+    };
+    let Some(answer) = asked.await else {
+        return refuse(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "another copy of the service took over. Retry with the same seq",
+        );
+    };
+    let (parts, body) = match answer {
         Ok(Ok(answer)) => answer,
         Ok(Err(error)) => {
             tracing::debug!(%error, "the service could not be asked");
@@ -193,6 +211,8 @@ async fn snapshot(State(proxy): State<Arc<Proxy>>, Path((number, what)): Path<(S
 }
 
 async fn recovered(State(proxy): State<Arc<Proxy>>) -> StatusCode {
+    // Before the held replies are dropped, so that a request sent after that uses a new connection.
+    *proxy.http.lock().unwrap_or_else(PoisonError::into_inner) = connections();
     let dropped = proxy.holds.recovered();
     tracing::info!(dropped, "another copy may have taken over: dropped every held reply");
     StatusCode::NO_CONTENT

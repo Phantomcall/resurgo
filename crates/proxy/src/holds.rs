@@ -28,6 +28,8 @@ pub enum Verdict {
 struct Inner {
     /// Goes up at each `recovered`.
     generation: u64,
+    /// The highest snapshot number since the last `recovered`.
+    newest: u64,
     next_id: u64,
     held: BTreeMap<u64, Held>,
 }
@@ -43,6 +45,8 @@ pub struct Holds {
     inner: Mutex<Inner>,
     /// Woken when a reply without a number arrives.
     arrived: Notify,
+    /// Woken at each `recovered`.
+    replaced: Notify,
 }
 
 /// How many replies are held, for the logs and the tests.
@@ -85,7 +89,13 @@ impl Holds {
 
     /// Snapshot `number` is about to begin. It covers every reply held now.
     pub fn starting(&self, number: u64) {
-        for held in self.inner().held.values_mut().filter(|held| held.number.is_none()) {
+        let mut inner = self.inner();
+        // A call that comes late, after a newer snapshot began, says nothing about the replies held now.
+        if number <= inner.newest {
+            return;
+        }
+        inner.newest = number;
+        for held in inner.held.values_mut().filter(|held| held.number.is_none()) {
             held.number = Some(number);
         }
     }
@@ -111,7 +121,9 @@ impl Holds {
     pub fn recovered(&self) -> usize {
         let mut inner = self.inner();
         inner.generation += 1;
+        inner.newest = 0;
         let held = std::mem::take(&mut inner.held);
+        self.replaced.notify_waiters();
         let dropped = held.len();
         for (_, held) in held {
             let _ = held.verdict.send(Verdict::Drop);
@@ -130,6 +142,19 @@ impl Holds {
                 return;
             }
             arrived.await;
+        }
+    }
+
+    /// Returns once a recovery has happened since `generation`.
+    pub async fn replaced(&self, generation: u64) {
+        loop {
+            let replaced = self.replaced.notified();
+            tokio::pin!(replaced);
+            replaced.as_mut().enable();
+            if self.generation() != generation {
+                return;
+            }
+            replaced.await;
         }
     }
 
@@ -195,6 +220,16 @@ mod tests {
         holds.starting(8);
         assert_eq!(holds.ready(7), 0, "snapshot 7 began before snapshot 8 gave it a number");
         assert_eq!(now(&mut early), None);
+    }
+
+    #[test]
+    fn a_starting_that_comes_late_covers_nothing() {
+        let holds = Holds::new();
+        holds.starting(8);
+        let mut during = holds.hold(holds.generation()).unwrap();
+        holds.starting(7);
+        assert_eq!(holds.ready(8), 0, "it arrived after snapshot 8 began");
+        assert_eq!(now(&mut during), None);
     }
 
     #[test]

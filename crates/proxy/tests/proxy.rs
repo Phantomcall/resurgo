@@ -1,5 +1,6 @@
 use std::net::SocketAddr;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 use axum::Router;
@@ -213,4 +214,47 @@ fn the_service_address_is_only_a_host_and_port() {
     assert!(Proxy::new(settings("http://10.77.0.100:30001/api")).is_err());
     assert!(Proxy::new(settings("https://10.77.0.100:30001")).is_err());
     assert!(Proxy::new(settings("10.77.0.100:30001")).is_err());
+}
+
+/// After a power cut the old server says nothing, not even that a connection is closed.
+#[tokio::test]
+async fn a_recovery_gives_up_the_connections_to_the_old_server() {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    let copy = Arc::new(AtomicUsize::new(0));
+    tokio::spawn({
+        let copy = copy.clone();
+        async move {
+            loop {
+                let (mut stream, _) = listener.accept().await.unwrap();
+                let (copy, born) = (copy.clone(), copy.load(Ordering::SeqCst));
+                tokio::spawn(async move {
+                    let mut buffer = [0; 4096];
+                    while stream.read(&mut buffer).await.is_ok_and(|read| read > 0) {
+                        if copy.load(Ordering::SeqCst) != born {
+                            std::future::pending::<()>().await;
+                        }
+                        stream.write_all(b"HTTP/1.1 200 OK\r\ncontent-length: 2\r\n\r\nok").await.unwrap();
+                    }
+                });
+            }
+        }
+    });
+    let running = proxy_to(address, Duration::from_secs(30)).await;
+    let first = [client(&running, "GET", "/", ""), client(&running, "GET", "/", ""), client(&running, "GET", "/", "")];
+    until_held(&running, 3).await;
+    lifeline(&running, "/v1/snapshot/1/starting").await;
+    lifeline(&running, "/v1/snapshot/1/ready").await;
+    for reply in first {
+        assert_eq!(reply.await.unwrap().0, 200);
+    }
+
+    copy.store(1, Ordering::SeqCst);
+    let stuck = client(&running, "GET", "/", "");
+    assert!(still_waiting(&stuck).await, "it went to the old server");
+    assert_eq!(lifeline(&running, "/v1/recovered").await, 204);
+    let quick = Duration::from_secs(2);
+    assert_eq!(tokio::time::timeout(quick, stuck).await.expect("given up at once").unwrap().0, 503);
+    let _next = client(&running, "GET", "/", "");
+    tokio::time::timeout(quick, until_held(&running, 1)).await.expect("the new copy answers");
 }
