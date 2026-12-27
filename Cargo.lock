@@ -1009,6 +1009,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "resurgo-quorum"
+version = "0.1.0"
+
+[[package]]
 name = "resurgo-report"
 version = "0.1.0"
 dependencies = [
