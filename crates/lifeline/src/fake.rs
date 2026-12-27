@@ -25,6 +25,12 @@ pub struct State {
     pub routes: BTreeMap<String, String>,
     /// The machines that really execute, with their worker.
     pub executing: BTreeMap<String, String>,
+    /// Which boot is in the memory of each machine and each point.
+    pub boots: BTreeMap<String, u32>,
+    /// Virtax cannot look inside the machines.
+    pub closed_machines: bool,
+    /// The machines do not say which boot they are in.
+    pub mute_machines: bool,
     pub powered_off: BTreeSet<String>,
     /// Points that no machine starts from.
     pub broken_points: BTreeSet<String>,
@@ -88,6 +94,7 @@ impl State {
         };
         self.machines.insert(id.clone(), machine);
         self.executing.insert(id.clone(), worker.into());
+        self.boots.insert(id.clone(), self.next);
         self.routes.insert(format!("port-{name}"), id.clone());
         id
     }
@@ -100,6 +107,7 @@ impl State {
         let point = Point { id: id.clone(), machine: of.name, of: of.id, made, state, disks, memory: of.memory };
         self.points.insert(id.clone(), point);
         self.writes.insert(id.clone(), self.writes.get(machine).cloned().unwrap_or_default());
+        self.boots.insert(id.clone(), self.boots.get(machine).copied().unwrap_or_default());
         id
     }
 
@@ -140,7 +148,20 @@ impl State {
         self.back_since.insert(worker.into(), Instant::now());
         self.workers.get_mut(worker).unwrap().alive = true;
         let has = |machine: &&Machine| machine.worker.as_deref() == Some(worker) && machine.phase == Phase::Running;
-        self.executing.extend(self.machines.values().filter(has).map(|machine| (machine.id.clone(), worker.into())));
+        for machine in self.machines.values().filter(has) {
+            if self.executing.insert(machine.id.clone(), worker.into()).is_none() {
+                self.next += 1;
+                self.boots.insert(machine.id.clone(), self.next);
+            }
+        }
+    }
+
+    /// The worker loses power and is back before virtax notices anything.
+    pub fn restart(&mut self, worker: &str) {
+        for (machine, _) in self.executing.extract_if(.., |_, on| on == worker) {
+            self.writes.remove(&machine);
+        }
+        self.power_on(worker);
     }
 
     pub fn lifeline_cut(&self, worker: &str) -> bool {
@@ -483,6 +504,7 @@ impl Cluster for Fake {
             };
             state.machines.insert(id.clone(), machine);
             state.writes.insert(id.clone(), state.writes[&restore.point].clone());
+            state.boots.insert(id.clone(), state.boots[&restore.point]);
             Ok(id)
         })
         .await
@@ -512,6 +534,15 @@ impl Cluster for Fake {
             }
             state.machines.remove(machine);
             Ok(())
+        })
+        .await
+    }
+
+    async fn boot(&self, machine: &str) -> Answer<Option<String>> {
+        self.ask(|state| match state.boots.get(machine) {
+            _ if state.closed_machines => Ok(None),
+            Some(boot) if state.reaches(machine) && !state.mute_machines => Ok(Some(boot.to_string())),
+            _ => Err(Failure::Later("the machine does not answer".into())),
         })
         .await
     }

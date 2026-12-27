@@ -16,7 +16,7 @@ use crate::detect::{AWAY, Detector};
 use crate::journal::{Outcome, Recovery, Step, StepAt};
 use crate::power::Power;
 use crate::recover::{self, Context};
-use crate::snapshots;
+use crate::snapshots::{self, Restarted};
 
 const LOOK_EVERY: Duration = Duration::from_millis(500);
 const LOOK_LIMIT: Duration = Duration::from_secs(3);
@@ -52,7 +52,7 @@ pub struct Engine<C, P> {
     before: BTreeMap<String, Recovery>,
     running: JoinSet<Recovery>,
     /// The snapshot loop of each machine, by name, with the machine's id and whether it is in strict mode.
-    snapshots: BTreeMap<String, (String, bool, JoinHandle<()>)>,
+    snapshots: BTreeMap<String, (String, bool, JoinHandle<Restarted>)>,
     warned: BTreeSet<String>,
 }
 
@@ -132,6 +132,8 @@ impl<C: Cluster, P: Power> Engine<C, P> {
             }
         }
 
+        self.restarted().await;
+
         let cluster = &self.context.cluster;
         let both = async { tokio::try_join!(cluster.workers(), cluster.machines()) };
         let (workers, machines) = tokio::time::timeout(LOOK_LIMIT, both)
@@ -145,7 +147,8 @@ impl<C: Cluster, P: Power> Engine<C, P> {
         for (worker, suspected) in dead {
             for machine in protected.iter().filter(|machine| machine.worker.as_deref() == Some(&worker)) {
                 let last = self.latest.get(&machine.name);
-                if last.is_none_or(|last| !last.is_running() && !last.blocks()) {
+                // One that only restarted has good points, and nothing was wrong with its recovery.
+                if last.is_none_or(|last| !last.is_running() && (!last.blocks() || last.restarted)) {
                     self.begin(new_recovery(&self.context, machine, suspected, last)).await;
                 }
             }
@@ -154,6 +157,30 @@ impl<C: Cluster, P: Power> Engine<C, P> {
         let labelled: Vec<_> = machines.iter().filter(|machine| machine.is_protected()).collect();
         self.snapshot(&workers, &protected, &labelled).await;
         Ok(())
+    }
+
+    /// Notes the machines that started again without their memory. Until a person decides, they get no new snapshots,
+    /// which would push out the good ones.
+    async fn restarted(&mut self) {
+        let ended: Vec<_> =
+            self.snapshots.iter().filter(|(_, (.., task))| task.is_finished()).map(|(name, _)| name.clone()).collect();
+        for name in ended {
+            let Some((.., task)) = self.snapshots.remove(&name) else { continue };
+            // One that crashed starts again.
+            let Ok(Restarted { machine, point }) = task.await else { continue };
+            let mut recovery = new_recovery(&self.context, &machine, Timestamp::now(), self.latest.get(&name));
+            let worker = machine.worker.as_deref().unwrap_or("its worker");
+            let why = format!(
+                "{name} started again on {worker} without its memory. Its last good snapshot, {point}, is kept, and no \
+                 new ones are taken"
+            );
+            recovery.result = Outcome::Failed;
+            recovery.restarted = true;
+            recovery.point = Some(point);
+            tracing::error!(recovery = recovery.id, machine = name, "ALERT: {why}. Next: {}", recovery.advice());
+            recovery.reason = Some(why);
+            self.begin(recovery).await;
+        }
     }
 
     /// The machines to protect: labelled, with a name that no other of them has.
@@ -189,7 +216,8 @@ impl<C: Cluster, P: Power> Engine<C, P> {
             if (last.point.is_none() && runs_again) || let_go {
                 tracing::info!(machine = last.machine, "the recovery that failed no longer stands in the way");
                 last.may_retry = true;
-                if let Err(error) = self.context.journal.save(last) {
+                let forgotten = if last.restarted { self.context.journal.forget_boot(&last.machine) } else { Ok(()) };
+                if let Err(error) = forgotten.and_then(|()| self.context.journal.save(last)) {
                     tracing::error!("ALERT: {error:#}");
                 }
             }
@@ -275,6 +303,12 @@ impl<C: Cluster, P: Power> Engine<C, P> {
             if machine.phase == Phase::Running && alive && free {
                 wanted.insert(machine.name.clone(), machine);
             }
+            // Virtax only says so when someone stopped it, or its command ended. It then starts without its memory.
+            if machine.phase == Phase::Stopped
+                && let Err(error) = self.context.journal.forget_boot(&machine.name)
+            {
+                tracing::error!("ALERT: {error:#}");
+            }
         }
         self.snapshots.retain(|name, (id, was_strict, task)| {
             let same = wanted.get(name).is_some_and(|machine| machine.id == *id) && *was_strict == strict;
@@ -340,6 +374,7 @@ pub fn new_recovery<C, P>(
         refused: false,
         called_off: false,
         cuts: BTreeMap::new(),
+        restarted: false,
         after_failure: false,
     }
 }

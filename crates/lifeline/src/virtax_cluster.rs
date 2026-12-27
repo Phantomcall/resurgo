@@ -5,10 +5,13 @@ use std::time::{Duration, SystemTime};
 use tokio_stream::StreamExt;
 use virtax::{
     Block, Client, Conflict, Device, DiskState, Error, Health, Member, Membership, Overcommit, Placement, PortProtocol,
-    Target, TunnelTo, Unavailable,
+    Read, Target, TunnelTo, Unavailable,
 };
 
 use crate::cluster::*;
+
+/// A new random id for every boot of a Linux kernel.
+const BOOT_ID: &str = "/proc/sys/kernel/random/boot_id";
 
 pub struct Virtax(Client);
 
@@ -237,6 +240,27 @@ impl Cluster for Virtax {
             Ok(None) | Ok(Some(Err(Error::Missing(virtax::Missing::NothingListens)))) => Ok(Some(false)),
             Ok(Some(Err(Error::Conflict(Conflict::NoInit { .. })))) => Ok(None),
             Ok(Some(Err(error))) => Err(failure(error)),
+        }
+    }
+
+    async fn boot(&self, machine: &str) -> Answer<Option<String>> {
+        let read = async {
+            let mut parts = self.0.machine(machine).fs().read(BOOT_ID, None, None).await?;
+            let mut text = Vec::new();
+            while let Some(part) = parts.next().await {
+                if let Read::Chunk(bytes) = part? {
+                    text.extend(bytes);
+                }
+            }
+            Ok(text)
+        };
+        match read.await {
+            Ok(text) if text.is_empty() => Err(Failure::Later("the machine did not say which boot this is".into())),
+            Ok(text) => Ok(Some(String::from_utf8_lossy(&text).trim().to_owned())),
+            Err(Error::Conflict(Conflict::NoInit { .. }) | Error::Missing(virtax::Missing::NotFound { .. })) => {
+                Ok(None)
+            }
+            Err(error) => Err(failure(error)),
         }
     }
 }

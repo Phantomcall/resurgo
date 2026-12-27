@@ -139,6 +139,7 @@ If a saved run is incomplete or contradicts itself, the report names the file an
 - Strict mode covers one protected machine, and it is slow. The [first measurements](results/manual-2026-12-26-lifeline/README.md#cost-of-strict-mode) say how slow.
 - Protected machines need different names.
 - After a recovery that failed, Resurgo takes no new snapshots of that machine until you act, so the good ones are kept. `resurgo status` says what to do.
+- If a worker restarts faster than virtax notices, its machines lose their memory. Resurgo raises an alert and keeps the last good snapshots, but it doesn't restore by itself: run `resurgo restore`. We saw this with virtax's default `dead_after` of 30 seconds, and not in [four tries with our 15](results/manual-2026-12-27-quick-restart/README.md). The alert came in [all six tests](results/manual-2026-12-27-restart-fix/README.md).
 - A recovery keeps the old machine's disks. Remove them by hand.
 - Public ports and internal names move with a machine. Virtax hosts and SSH gateways don't.
 - Open network connections break during a recovery. Clients have to reconnect.
