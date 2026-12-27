@@ -17,6 +17,7 @@ use crate::detect::{AWAY, Detector};
 use crate::journal::{Journal, Outcome, Recovery, Step, StepAt};
 use crate::power::{Power, PowerState};
 use crate::proxy::Proxy;
+use crate::snapshots::SPARE;
 
 /// For a machine to start or stop, and for a service to answer.
 const LONG: Duration = Duration::from_secs(60);
@@ -401,7 +402,7 @@ impl<C: Cluster, P: Power> Run<'_, C, P> {
         let mut points = usable(insist("read the points", FOREVER, || self.cluster().points(&recovery.machine)).await?);
         // Lifeline may not have got to check whether the machine had restarted before its newest point. Those come last.
         if let Some(good) = self.context.journal.boot(&recovery.machine) {
-            points.sort_by_key(|point| point.of == good.machine && point.made > good.made);
+            points.sort_by_key(|point| !good.knows(&point.id));
         }
         // A deleted machine may have had the same name. Its memory is used only when a person names the point.
         let own = |point: &Point| recovery.ids.as_ref().is_none_or(|ids| ids.contains(&point.of));
@@ -535,6 +536,7 @@ impl<C: Cluster, P: Power> Run<'_, C, P> {
             let why = match self.start().await {
                 Ok(id) => {
                     self.recovery.new_machine = Some(id.clone());
+                    self.expect_boot(&id).await?;
                     // An answer that was lost can leave a second one behind.
                     for extra in insist("read the machines", FOREVER, || self.made()).await? {
                         if extra.id != id {
@@ -573,6 +575,19 @@ impl<C: Cluster, P: Power> Run<'_, C, P> {
             self.choose().await?;
             self.save()?;
         }
+    }
+
+    /// Notes which boot the restored machine is in, before its first snapshot. If its worker restarts until then, that
+    /// snapshot shows it.
+    async fn expect_boot(&self, id: &str) -> Result<(), Stop> {
+        let Recovery { machine, point, .. } = &self.recovery;
+        let Some((known, chosen)) = self.context.journal.boot(machine).zip(point.as_ref()) else { return Ok(()) };
+        let Some(boot) = known.of(chosen) else { return Ok(()) };
+        let points = insist("read the points", FOREVER, || self.cluster().points(machine)).await?;
+        let Some(made) = points.iter().find(|one| one.id == *chosen).map(|one| one.made) else { return Ok(()) };
+        let keep = self.context.config.keep_ready + SPARE;
+        let saved = self.context.journal.save_boot(machine, id, boot, (chosen, made), keep);
+        saved.map_err(|error| format!("{error:#}").into())
     }
 
     /// Starts the machine from the chosen point, or finds the one that was started already, and waits until it runs.

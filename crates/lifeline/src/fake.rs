@@ -54,6 +54,10 @@ pub struct State {
     /// How many captures were asked for.
     pub captures: usize,
     pub capture_takes: Duration,
+    /// Virtax calls a restored machine stopped for this long, until it runs.
+    pub start_takes: Duration,
+    /// When each of those runs.
+    runs_at: BTreeMap<String, Instant>,
     /// The writes that each machine and each point has.
     pub writes: BTreeMap<String, BTreeSet<u32>>,
     /// The replies the strict proxy holds: the write, and the snapshot that covers it.
@@ -300,6 +304,15 @@ impl Fake {
         }
         let noticed: Vec<_> = state.dies_at.extract_if(.., |_, at| *at <= now).collect();
         noticed.iter().for_each(|(worker, _)| state.seem_dead(worker));
+        let started: Vec<_> = state.runs_at.extract_if(.., |_, at| *at <= now).collect();
+        for (id, _) in started {
+            if !state.executing.contains_key(&id) {
+                continue;
+            }
+            if let Some(machine) = state.machines.get_mut(&id) {
+                machine.phase = Phase::Running;
+            }
+        }
         let answer = act(&mut state);
         state.check_one_copy();
         Some(answer)
@@ -491,13 +504,17 @@ impl Cluster for Fake {
                 // It is cut off with the machine running: only power can stop that copy.
                 state.seem_dead(&restore.worker);
             }
+            let at_once = state.start_takes.is_zero();
+            if there && !broken && !trapped && !at_once {
+                state.runs_at.insert(id.clone(), Instant::now() + state.start_takes);
+            }
             let machine = Machine {
                 id: id.clone(),
                 name: restore.name,
                 labels: restore.labels,
                 tags: restore.tags,
                 worker: (!broken).then_some(restore.worker),
-                phase: if there && !broken && !trapped { Phase::Running } else { Phase::Stopped },
+                phase: if there && !broken && !trapped && at_once { Phase::Running } else { Phase::Stopped },
                 nets: vec![Net { name: "eth0".into(), names: Vec::new() }],
                 memory: point.memory,
                 called_off: broken.then(|| "the point is broken".to_owned()),

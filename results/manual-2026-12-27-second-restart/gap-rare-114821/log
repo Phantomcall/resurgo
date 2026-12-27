@@ -1,0 +1,15 @@
+[11:50:02.766] --- second 1. POWER CUT on worker-0, boot 126f8e4b
+[11:50:16.957] worker-1 loses power too, at the step rerouting
+[11:52:05.052] recoveries: [('failed', False, 'rerouting')] boot now 978b32ba points of before left: 0 of 3 in all 3
+[11:52:05.052] noticed: False
+[11:52:05.052] FAIL  second 1: the memory is there, or somebody is told and good points are left 
+[11:52:05.066] MACHINE              WORKER       STATE        LAST SNAPSHOT
+shop                 worker-1     protected    4 s ago, pnt_b903f7b98c75440360fb
+[11:53:21.702] --- second 2. POWER CUT on worker-0, boot 48323e0f
+[11:53:41.192] worker-1 loses power too, at the step rerouting
+[11:56:01.528] recoveries: [('failed', False, 'rerouting')] boot now 5133eec1 points of before left: 0 of 3 in all 3
+[11:56:01.528] noticed: False
+[11:56:01.528] FAIL  second 2: the memory is there, or somebody is told and good points are left 
+[11:56:01.555] MACHINE              WORKER       STATE        LAST SNAPSHOT
+shop                 worker-1     protected    4 s ago, pnt_8b749bc321022bd58360
+[11:56:01.817] 0 of 2 checks passed

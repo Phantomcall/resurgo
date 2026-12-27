@@ -1576,6 +1576,63 @@ fn a_restart_at_any_moment_keeps_a_good_point() {
     assert!(hits.contains(&true) && hits.contains(&false), "some hit a snapshot, some came between two");
 }
 
+/// `boots.json` as the first version wrote it, without the boot of each point. Only the last few points are remembered.
+#[test]
+fn the_boot_of_each_point_is_remembered() {
+    let dir = state_dir();
+    let old = r#"{"shop": {"machine": "mch_1", "boot": "a", "point": "pnt_1",
+        "made": {"secs_since_epoch": 1, "nanos_since_epoch": 0}}}"#;
+    std::fs::write(dir.path().join("boots.json"), old).unwrap();
+    let journal = Journal::open(dir.path()).unwrap();
+    let known = journal.boot("shop").unwrap();
+    assert_eq!((known.of("pnt_1"), known.of("pnt_2")), (Some("a"), None));
+    for (point, boot) in [("pnt_2", "a"), ("pnt_3", "b"), ("pnt_4", "b")] {
+        journal.save_boot("shop", "mch_1", boot, (point, SystemTime::now()), 2).unwrap();
+    }
+    let known = Journal::open(dir.path()).unwrap().boot("shop").unwrap();
+    assert_eq!(["pnt_2", "pnt_3", "pnt_4"].map(|point| known.knows(point)), [false, true, true]);
+    assert_eq!(known.of("pnt_3"), Some("b"));
+}
+
+/// The worker that gets the machine restarts at every moment of the recovery and of the seconds after it. Lifeline keeps
+/// running, or is started again at that moment. A snapshot of the machine without its memory must not count as good.
+#[test]
+fn a_restart_of_the_new_worker_does_not_cost_the_memory() {
+    let cases: Vec<_> = (0..120)
+        .flat_map(|at| [(at * 100, false, 0), (at * 100, true, 0), (at * 100, false, 1200), (at * 100, true, 1200)])
+        .collect();
+    let alerts = each(&cases, |&(at, lifeline_too, start_takes)| {
+        simulated(async {
+            let (fake, shop, _) = cluster();
+            let dir = state_dir();
+            let start = || tokio::spawn(Engine::start(setting(&fake, dir.path())).unwrap().run());
+            let mut running = start();
+            sleep(Duration::from_secs(20)).await;
+            let boot = fake.state().boots[&shop];
+            fake.state().start_takes = Duration::from_millis(start_takes);
+            fake.state().cut_power("w0");
+            sleep(Duration::from_millis(at)).await;
+            if lifeline_too {
+                running.abort();
+                let _ = (&mut running).await;
+            }
+            fake.state().restart("w1");
+            if lifeline_too {
+                running = start();
+            }
+            sleep(Duration::from_secs(90)).await;
+            running.abort();
+            let context = format!("{at} ms, Lifeline too: {lifeline_too}, a start takes {start_takes} ms");
+            assert!(good_points(&fake, boot) > 0, "{context}");
+            let last = recoveries(dir.path()).pop().unwrap();
+            assert!(boot_of_shop(&fake) == boot || last.restarted, "{context}: nobody noticed: {last:#?}");
+            last.restarted
+        })
+    });
+    let noticed = alerts.iter().filter(|restarted| **restarted).count();
+    assert!(noticed > 0 && noticed < cases.len(), "both before and after the machine was restored: {noticed}");
+}
+
 /// In strict mode, the writes that were confirmed are in the point that is kept. The machine restarts at every moment.
 #[test]
 fn a_restart_in_strict_mode_loses_no_confirmed_write() {
