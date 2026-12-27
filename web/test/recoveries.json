@@ -429,5 +429,58 @@
   "may_retry": true,
   "retired": false,
   "refused": false
+ },
+ "restarted": {
+  "id": "rec_1798364802567",
+  "machine": "shop",
+  "from": "w0",
+  "to": null,
+  "point": "pnt_9",
+  "result": "failed",
+  "reason": "shop started again on w0 without its memory. Its last good snapshot, pnt_9, is kept, and no new ones are taken",
+  "steps": [
+   {
+    "step": "suspected",
+    "at": "2026-12-27T09:46:42.567364173Z"
+   }
+  ],
+  "request": null,
+  "only_point": null,
+  "old": {
+   "id": "mch_1",
+   "name": "shop",
+   "labels": {
+    "resurgo/protect": "true",
+    "team": "shop"
+   },
+   "tags": [
+    "tag"
+   ],
+   "worker": "w0",
+   "phase": "Running",
+   "nets": [
+    {
+     "name": "eth0",
+     "names": [
+      "shop"
+     ]
+    }
+   ],
+   "memory": 536870912,
+   "called_off": null
+  },
+  "ids": [
+   "mch_1"
+  ],
+  "ports": [],
+  "tried": [],
+  "new_machine": null,
+  "may_retry": false,
+  "retired": false,
+  "refused": false,
+  "called_off": false,
+  "cuts": {},
+  "after_failure": false,
+  "restarted": true
  }
 }

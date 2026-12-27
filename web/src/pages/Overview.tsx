@@ -88,7 +88,7 @@ function Table({ live, now }: { live: Live; now: number }) {
             <tbody>
               {mine.length === 0 && <tr><td colSpan={3}>No machines here</td></tr>}
               {mine.map((m) => {
-                const state = lost ? unknown : machineWords(m, w, false), old = lost ? unknown : snapshotWords(m, now, w, live.recoveries);
+                const state = lost ? unknown : machineWords(m, w, false, live.recoveries), old = lost ? unknown : snapshotWords(m, now, w, live.recoveries);
                 return <tr key={m.name}><th scope="row">{m.name}</th><td data-mark={state.mark}><Mark kind={state.mark} />{state.text}</td><td>{old?.text ?? "No snapshot"}</td></tr>;
               })}
             </tbody>

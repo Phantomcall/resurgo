@@ -56,7 +56,7 @@ test("protected machines sit at different heights, so each finds its place free 
 
 test("a server that isn't confirmed off keeps an ember, and its machine never crosses", () => {
   const steps = [{ step: "suspected" as const, at: 1000 }, { step: "fencing" as const, at: 3000 }];
-  const failed: Recovery = { id: "r", machine: "a", from: "w0", to: null, point: null, result: "failed", reason: null, may_retry: false, refused: false, called_off: false, steps };
+  const failed: Recovery = { id: "r", machine: "a", from: "w0", to: null, point: null, result: "failed", reason: null, may_retry: false, refused: false, called_off: false, restarted: false, steps };
   const director = new Director();
   let last;
   for (let i = 0; i < 300; i++) {
@@ -66,6 +66,36 @@ test("a server that isn't confirmed off keeps an ember, and its machine never cr
   assert.equal(last!.frame.towers[0]!.ember, 1);
   assert.equal(last!.frame.still, 1);
   assert.deepEqual(lit(last!.frame.pool), ["0:0"], "its snapshot is still there");
+});
+
+test("a machine that restarted keeps running, with other windows than its reflection until it has its memory back", () => {
+  const lost: Recovery = { ...recorded[0]!, machine: "a", from: "w0", to: null, result: "failed", restarted: true, steps: [{ step: "suspected", at: 4000 }] };
+  const back = (to: string): Recovery => ({ ...recorded[0]!, id: "rec_2", machine: "a", from: "w0", to, steps: [{ step: "fencing", at: 5000 }, { step: "done", at: 6000 }] });
+  const servers = [alive("w0"), alive("w1")];
+  const see = (director: Director, change: Partial<Machine>, records: Recovery[]) => {
+    let last;
+    for (let i = 0; i < 300; i++) last = director.update(view([machine("a", "w0", change)], servers, { recoveries: records }), 1 / 60);
+    const { frame, labels } = last!, tower = change.worker === "w1" ? SLOTS : 0;
+    return { frame, text: labels.find((l) => l.name === "a")!.text, windows: frame.blocks[tower]![0], reflection: frame.pool[tower]![0] };
+  };
+  const begin = () => {
+    const director = new Director(), before = see(director, {}, []);
+    assert.equal(before.windows, before.reflection);
+    const after = see(director, { state: "failed" }, [lost]);
+    assert.equal(after.text, "Restarted, memory lost");
+    assert.equal(after.frame.still, 0, "it isn't down, so the rain falls");
+    assert.equal(after.frame.blocks[0]![2], 1, "its windows are lit");
+    assert.equal(after.reflection, before.windows, "the snapshot is the old memory");
+    assert.notEqual(after.windows, before.windows);
+    return { director, before, after };
+  };
+  for (const to of ["w1", "w0"]) {
+    const { director, before } = begin(), now = see(director, { worker: to }, [back(to), lost]);
+    assert.deepEqual([now.windows, now.reflection], [before.windows, before.windows], `back on ${to}`);
+  }
+  // Someone goes on without the old memory: the next snapshot is of the new one.
+  const { director, after } = begin(), on = see(director, { last_ready_at: 9000 }, [{ ...lost, may_retry: true }]);
+  assert.deepEqual([on.windows, on.reflection, on.text], [after.windows, after.windows, "Protected"]);
 });
 
 test("fog rolls in when contact is lost, and nothing is called running", () => {
@@ -120,6 +150,9 @@ test("a replay of a server that came back ends with everything where it was", ()
   const end = film.live(film.length).status!;
   assert.deepEqual([end.machines[0]!.state, end.machines[0]!.worker, end.workers[0]!.health, end.workers[0]!.power], ["protected", "worker-0", "alive", "on"]);
   assert.deepEqual(together([{ ...off, refused: true }], off.id), []);
+  // The machine's next snapshot shows that the server had restarted. That is no part of the replay, and has none of its own.
+  const lost: Recovery = { ...off, id: "lost", may_retry: false, restarted: true, steps: [{ step: "suspected", at: off.steps[0]!.at + 9000 }] };
+  assert.deepEqual([together([lost, off], off.id).map((r) => r.id), together([lost, off], "lost")], [[off.id], []]);
 });
 
 test("machines that lost the same server are replayed together", () => {
