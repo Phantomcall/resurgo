@@ -1,0 +1,16 @@
+2026-12-27T19:51:31.493593Z  INFO resurgo::snapshots: protecting machine="shop" id="mch_32e48d6aa1b2bb266824" every=60s strict=false
+2026-12-27T19:51:32.197404Z  INFO resurgo::snapshots: snapshot ready machine="shop" point="pnt_986226ceb5bab6b64005" ms=701
+2026-12-27T19:51:44.991236Z  WARN resurgo::detect: suspected: virtax reports the worker as dead worker="worker-0"
+2026-12-27T19:51:44.991304Z  INFO resurgo::engine: snapshots stopped machine="shop" id="mch_32e48d6aa1b2bb266824"
+2026-12-27T19:51:47.490033Z  INFO resurgo::recover: fencing recovery="rec_1798401107488" machine="shop"
+2026-12-27T19:51:47.537568Z  INFO resurgo::recover: power off confirmed worker="worker-0"
+2026-12-27T19:51:47.537594Z  INFO resurgo::recover: choosing recovery="rec_1798401107488" machine="shop"
+2026-12-27T19:51:47.542333Z  INFO resurgo::recover: retiring recovery="rec_1798401107488" machine="shop"
+2026-12-27T19:51:47.592309Z  INFO resurgo::recover: restoring recovery="rec_1798401107488" machine="shop"
+2026-12-27T19:51:47.835145Z  INFO resurgo::recover: rerouting recovery="rec_1798401107488" machine="shop"
+2026-12-27T19:51:50.066265Z  INFO resurgo::recover: done recovery="rec_1798401107488" machine="shop"
+2026-12-27T19:51:50.068603Z  INFO resurgo::recover: recovered recovery="rec_1798401107488" machine="shop" worker="worker-1" seconds=2.5785964630000002
+2026-12-27T19:51:50.493925Z  INFO resurgo::snapshots: protecting machine="shop" id="mch_6e96e362370d3ca815a6" every=60s strict=false
+2026-12-27T19:51:50.796898Z  INFO resurgo::snapshots: snapshot ready machine="shop" point="pnt_636f2b8709dbe9378916" ms=298
+2026-12-27T19:51:51.487473Z ERROR resurgo::engine: ALERT: shop started again on worker-1 without its memory. Its last good snapshot, pnt_986226ceb5bab6b64005, is kept, and no new ones are taken. Next: run `resurgo restore shop` to go back to that snapshot, without what shop did since. To go on without the old memory, take the label resurgo/protect off, and put it back 5 seconds later recovery="rec_1798401111487" machine="shop"
+2026-12-27T19:52:04.097018Z  INFO resurgo: stopped. A recovery under way carries on when Lifeline starts again

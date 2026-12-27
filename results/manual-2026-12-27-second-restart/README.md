@@ -19,7 +19,7 @@ It passed in the simulated cluster, but failed here twice (`gap-rare-114821`). W
 
 Please note when reading the logs:
 
-- `gap-rare-114821` was meant to test `main`. A Lifeline of the test before it, `gap-cut-114617`, was still running and did the work, so it shows the first version of the fix. Its log is in `gap-cut-114617/lifeline.log`.
+- `gap-rare-114821` was meant to test `main`. A Lifeline of the test before it, `gap-cut-114617`, was still running and did the work, so it shows the first version of the fix. Its log is in `gap-cut-114617/lifeline-log`.
 - In `main-rare-113656` and `gap-rare-114040`, `second` cut worker-1's power too early because of a mistake in the test, so those parts show nothing. The `quick` parts are fine.
 - `gap-cut-114617` failed after both recoveries were done: shop-0 did not answer another machine by its internal name within 3 s. The server was losing 32 to 41% of its CPU time during the test. The cause is not proven. It did not happen again in `fix-cut-122217`.
 
