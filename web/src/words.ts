@@ -253,7 +253,7 @@ export function tell(live: Live, now: number, thisComputer = Date.now()): Story 
     return {
       ...base, tone: "calm", head: "Nothing is protected yet.",
       detail: machines.length
-        ? `${list(machines.map((m) => m.name))} ${machines.length > 1 ? "have" : "has"} no reflection in the pool, so ${machines.length > 1 ? "they" : "it"} can’t be brought back. Add this label to a machine, and its first snapshot appears within 10 seconds:`
+        ? `${list(machines.map((m) => m.name))} ${machines.length > 1 ? "have" : "has"} no copy in the pool, so ${machines.length > 1 ? "they" : "it"} can’t be brought back. Add this label to a machine, and its first snapshot appears within 10 seconds:`
         : "Start a machine with this label, and its first snapshot appears within 10 seconds:",
       command: "resurgo/protect=true",
     };

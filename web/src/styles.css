@@ -5,7 +5,6 @@
   --bg: #061512; --surface: #0d2420; --raised: #17352e; --raised-hover: #234c42; --line: #7fa597; --edge: #2b5247;
   --text: #e6f7ef; --muted: #a5c4b8; --good: #6ff0b4; --bad: #ffa294;
   --doubt: #6d9185; --power: #ffa294; --move: #6ff0b4; --unseen: #2f4d45;
-  --display: "Big Shoulders Variable", "Arial Narrow", sans-serif; --body: "Overpass Variable", sans-serif;
   --out: cubic-bezier(.2, .7, .2, 1);
 }
 * { box-sizing: border-box; margin: 0; }
@@ -35,10 +34,6 @@ code { font: 500 .94em/1.4 ui-monospace, "Cascadia Mono", "DejaVu Sans Mono", mo
 .tag[data-mark="bad"] span { color: var(--bad); }
 .tag[data-mark="wait"] span { color: var(--text); }
 .tag.worker { display: flex; align-items: baseline; gap: 10px; }
-.tight .tag b { font-size: 22px; }
-.tight .tag:not(.snapshot):is([data-mark="good"], [data-mark="none"]) { display: flex; flex-direction: row-reverse; align-items: baseline; gap: 0; }
-.tight .tag:not(.snapshot):is([data-mark="good"], [data-mark="none"]) span span { display: none; }
-.tag[data-gone] { opacity: 0; }
 @keyframes appear { from { opacity: 0; } }
 
 /* the frame around it */
@@ -56,7 +51,7 @@ button { font: 600 16px/1 var(--body); cursor: pointer; }
 .button:hover { background: #fff; color: var(--bg); }
 .button:active { transform: translateY(1px); }
 
-/* words beside the towers */
+/* words beside the cube */
 .says { position: absolute; z-index: 1; left: 40px; top: clamp(104px, 15vh, 180px); width: min(37vw, 640px); }
 h1 { font: 500 clamp(52px, 5.4vw, 100px)/.95 var(--display); letter-spacing: -.005em; text-wrap: balance; }
 .says h1, .says h1 + .detail { animation: say .38s var(--out); }
@@ -155,12 +150,14 @@ h2 { font: 600 32px/1.1 var(--display); }
 [data-flat] .stage { display: none; }
 [data-flat] .table { position: absolute; left: 50vw; right: 40px; top: 15vh; width: auto; height: auto; overflow: visible; clip-path: none; }
 .table table { width: 100%; margin-bottom: 28px; border-collapse: collapse; table-layout: fixed; }
-.table tbody th { width: 30%; overflow-wrap: anywhere; }
-.table tbody td:last-child { width: 32%; }
+/* The heading row can't be seen, but its cells set the widths. */
+.table th:first-child { width: 30%; overflow-wrap: anywhere; }
+.table :is(th, td):last-child { width: 32%; }
 .table caption { text-align: left; padding-bottom: 6px; }
 .table caption b { font: 600 26px/1.1 var(--display); margin-right: 12px; }
 .table tbody tr { border-top: 1px solid var(--edge); }
 .table th, .table td { padding: 10px 12px 10px 0; text-align: left; }
+.table thead th { padding: 0; }
 
 @media (max-width: 1180px) {
   .wall { grid-template-columns: 1fr; }
@@ -192,7 +189,7 @@ h2 { font: 600 32px/1.1 var(--display); }
   .table tbody tr.none, .table tbody tr.none td { display: block; }
   .table tbody tr.none td { padding: 12px 0; }
   .table tbody tr > :nth-child(n + 3), .moves tbody tr > :nth-child(n + 3) { grid-column: 2; color: var(--muted); font-size: 16px; }
-  .moves thead { position: absolute; clip-path: inset(50%); }
+  .moves thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .moves tbody tr { padding: 12px 16px; }
   .moves .time { margin: 8px 0 4px; }
   .moves .stopped { padding: 4px 0 0; }

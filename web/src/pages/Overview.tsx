@@ -74,7 +74,7 @@ export function Overview({ live }: { live: Live }) {
   );
 }
 
-/** The same facts as the picture, for screen readers, small screens and browsers that can't draw it. */
+/** The list of servers. The cube shows how things are, and this says where. It is also all there is for screen readers and browsers that can't draw. */
 export function Table({ live, now }: { live: Live; now: number }) {
   const { machines, workers } = live.status!, lost = live.link !== "live";
   const unknown = { mark: "wait" as const, text: "Not known" };
@@ -88,7 +88,7 @@ export function Table({ live, now }: { live: Live; now: number }) {
         return (
           <table key={w?.name ?? ""}>
             <caption><b>{w?.name ?? "On no server"}</b>{words && <span data-mark={words.mark}><Mark kind={words.mark} />{words.text}</span>}</caption>
-            <thead className="unseen"><tr><th>Machine</th><th>State</th><th>Newest snapshot</th></tr></thead>
+            <thead><tr>{["Machine", "State", "Newest snapshot"].map((name) => <th key={name}><span className="unseen">{name}</span></th>)}</tr></thead>
             <tbody>
               {mine.length === 0 && <tr className="none"><td colSpan={3}>No machines here</td></tr>}
               {mine.map((m) => {

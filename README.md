@@ -11,9 +11,9 @@ Resurgo has two parts:
 
 It works with standard virtax 0.1.23, and nothing has to be installed inside the machines it protects.
 
-![Two servers drawn as towers standing in water. The left one is dead, with a red light on its roof. The lit floors that were its machines are crossing the water to the right one.](docs/control-room.webp)
+![A large puzzle cube, glowing red, lies half turned in dark water in front of an unlit city. Under the surface floats its copy, whole and in its own colours. The words beside it say: Bringing shop-0 and shop-1 back.](docs/control-room.webp)
 
-*The control room replaying a real power cut from 26 December. Each block of lit floors is a machine, and its reflection is its newest snapshot. The server on the left has just died, and its two machines are moving to the other one.*
+*The control room replaying a real power cut from 26 December. The cube is the memory of two machines, and its copy in the water is their newest snapshot. Their server has just died, so the cube is dark red and stuck. Resurgo is starting both machines from the copy, on the other server.*
 
 ## What is new
 

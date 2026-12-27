@@ -4,16 +4,18 @@ Shows what Resurgo is doing, as a scene and in words. It only reads: nothing her
 
 | In the scene | It means |
 |---|---|
-| A tower | A server (virtax calls it a worker) |
-| A block of lit floors | A machine. The windows are its memory, running. |
-| Its reflection in the pool | Its newest snapshot, in virtax's shared pool |
-| Lit floors that don't match their reflection | A machine that restarted and lost its memory. The reflection is its last good snapshot. |
-| Grey floors with no reflection | A machine that isn't protected |
-| A dark tower with a red light | A dead server. Faint light in the windows means its power isn't confirmed off. |
-| Rain that stops in mid-air | A machine is down |
-| Fog | No contact with Resurgo, so the picture may be out of date |
+| The cube | The memory of the machines that Resurgo protects. If something happens to some of them, it is about those. |
+| Its copy in the water | Their newest snapshot, in virtax's shared pool. With several machines, the oldest of their newest ones. |
+| The cube turns to a new pattern, and the copy follows | New snapshots are safe. There are 12 patterns, each with a name, and a new one every 15 seconds. |
+| The cube is red, half turned and lies in the water | Its machines are down. It keeps trying, but it can't get back by itself. |
+| The city is dark and the rain stops in mid-air | The same: there is no power |
+| It turns back to exactly the pattern in the water | The machines are back, with the memory from that snapshot |
+| A dim cube that isn't red | Nobody knows: no contact with Resurgo, a server that doesn't answer, or a restore by hand |
+| A solved cube with nothing in the water | No machine is protected |
 
-Every state is also written beside the tower, with its own mark, so nothing depends on colour.
+The pattern comes from the time of the snapshot, so everybody sees the same one, also after a reload and in a replay. Every state is also written beside the cube and in the list of servers, with its own mark, so nothing depends on colour.
+
+You can drag the cube to turn it. "Light mode" and "Less motion" are in the corner, and the page remembers them.
 
 ## Run it
 
@@ -36,7 +38,7 @@ npm run api -- stuck   # also: two, broken, back, restart, hand, stopped, calm, 
 
 `npm run build` writes `dist/`. Any web server can host it. The Evidence page and the recorded power cut work with no cluster at all. For the live pages, that server must also pass `/v1` on to the status API.
 
-`npm test` checks the connection, the words and the scene's logic.
+`npm test` checks the connection, the words, the replay and the cube. One test cuts the power 300 times at random moments, and the cube always has to come back exactly as the copy in the water.
 
 ## Where things are
 
@@ -45,8 +47,10 @@ npm run api -- stuck   # also: two, broken, back, restart, hand, stopped, calm, 
 | `src/live/` | Reads the status API and `evidence.json`, and checks every answer |
 | `src/words.ts` | Every headline and label, worked out from those answers |
 | `src/replay.ts` | Plays a finished recovery again, slowed down |
-| `src/scene/director.ts` | Decides what the scene shows, and how it moves there |
-| `src/scene/scene.ts`, `shaders.ts` | Draw it |
+| `src/cube/follow.ts` | Works out what the cube has to show |
+| `src/cube/director.ts` | Turns that into movement and light |
+| `src/cube/cube.ts`, `formations.ts` | A real cube, and the turns that lead from each pattern to the next |
+| `src/cube/scene.ts`, `shaders.ts`, `city.ts` | Draw it |
 | `src/pages/` | Overview, Recoveries, Replay and Evidence |
 
 The Evidence page reads `public/evidence.json`, which `cargo run -p resurgo-report` writes. To work on its design before there are runs, open `/?sample#/evidence` on the development server. Those runs are made up, and the page says so.
