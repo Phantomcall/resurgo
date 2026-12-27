@@ -29,7 +29,6 @@ pub struct Config {
     pub proxy: String,
     pub state_dir: PathBuf,
     /// Where the status API listens. Lifeline does not use it itself.
-    #[allow(dead_code)]
     pub status_listen: String,
     #[serde(default)]
     pub power: BTreeMap<String, PowerCommands>,
@@ -40,7 +39,6 @@ pub struct Config {
 pub struct PowerCommands {
     pub off: String,
     /// Used by Quorum. Lifeline never turns a worker on.
-    #[allow(dead_code)]
     pub on: String,
     pub status: String,
 }
