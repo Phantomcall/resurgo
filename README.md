@@ -33,10 +33,11 @@ Resurgo is being built for the virtax holiday hackathon. This is what exists tod
 |---|---|
 | Test cluster scripts | Working |
 | Lifeline | Working on the test cluster, with real power cuts. See [its first tests](results/manual-2026-12-26-lifeline/README.md), and [the bugs we found after them, acted out before and after the fix](results/manual-2026-12-26-restore-fixes/README.md). |
-| Strict mode | Lifeline's half works, tested with a stand-in for the proxy. The proxy isn't built yet. |
+| Strict mode | Lifeline's half works, tested with a stand-in for the proxy. The proxy is in review, so strict mode can't be used yet. |
+| Demo service and load clients | Working. The service stores numbered writes, and the clients send them and record every answer. See [the service](crates/kv-demo/README.md) and [the clients](crates/load/README.md). |
 | Report generator | Working |
-| Control room | Working on recorded and sample data. The status API that it reads live isn't built yet. |
-| Quorum, demo service | Not built yet. The text below describes the plan. |
+| Control room | Working on recorded and sample data. The status API that it reads live is in review, and doesn't read Lifeline yet. |
+| Quorum | Being built. The text below describes the plan. |
 
 ## What it promises
 
