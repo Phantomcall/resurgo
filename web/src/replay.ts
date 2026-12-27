@@ -79,7 +79,7 @@ export function script(group: Recovery[], options: { workers?: string[]; others?
       const machines = recoveries.map((r): Machine => {
         const moved = r.steps.some((s) => s.step === "rerouting" || s.step === "done") && r.to !== null;
         return {
-          name: r.machine, worker: moved ? r.to! : (r.from ?? ""), last_ready_point: r.point,
+          name: r.machine, worker: moved ? r.to : r.from, last_ready_point: r.point,
           state: r.steps.length === 0 || r.result === "done" || ending(r) === "called off" ? "protected" : r.result === "failed" ? "failed" : "recovering",
           last_ready_at: options.snapshot?.(r, clock) ?? start - 2000, strict: false, warning: null,
         };

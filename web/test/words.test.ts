@@ -196,6 +196,39 @@ test("other states: nothing protected, a warning, all servers dead, a machine st
   assert.match(say(live([machine("a", { last_ready_at: null })], two)).detail, /waiting for a first snapshot/);
 });
 
+test("a machine that someone stopped is no alarm, and hides nothing about the others", () => {
+  const off = machine("shop", { worker: null, state: "unprotected" }), mail = machine("mail", { worker: "worker-1" });
+  assert.deepEqual(machineWords(off, undefined, false, []), { mark: "none", text: "Not running" });
+  for (const machines of [[off, mail], [off]]) {
+    const s = say(live(machines, two));
+    assert.deepEqual([s.tone, s.head], ["calm", "shop is not running."]);
+    assert.equal(s.detail, "Someone stopped it, or its program ended. Resurgo doesn’t start it again, and takes no snapshots of it until it runs.");
+  }
+  const both = say(live([off, { ...off, name: "batch" }], two));
+  assert.deepEqual([both.head, both.detail], ["shop and batch are not running.", "Someone stopped them, or their programs ended. Resurgo doesn’t start them again, and takes no snapshots of them until they run."]);
+
+  assert.equal(say(live([off, { ...mail, last_ready_at: NOW - 60_000 }], two)).head, "mail’s next snapshot is late.");
+  const done = recovery([["suspected", 9000], ["done", 3000]], { result: "done" });
+  assert.equal(say(live([{ ...off, worker: "worker-1", state: "protected" }], two, [done])).head, "shop is back, with its memory.");
+  assert.equal(say(live([off], two, [done])).head, "shop is not running.", "it was stopped after it came back");
+});
+
+test("a machine that didn't start anywhere, or is gone after it lost its memory, is not said to run", () => {
+  const down = [worker("worker-0", { ...dead, power: "off" }), worker("worker-1")], gone = machine("shop", { worker: null, state: "failed" });
+  const failure = recovery([["suspected", 9000], ["fencing", 7000], ["choosing", 6000], ["retiring", 5900], ["restoring", 5800]], { result: "failed" });
+  const s = say(live([gone], down, [failure]));
+  assert.deepEqual([s.head, s.detail], ["shop was not restored.", "It didn’t start from the snapshots that Resurgo tried."]);
+  assert.equal(machineWords(gone, undefined, false, [failure]).text, "Not restored");
+  assert.equal(say(live([{ ...gone, state: "recovering" }], down, [{ ...failure, result: "running" }])).head, "Bringing shop back.");
+
+  const restart = recovery([["suspected", 4000]], { result: "failed", to: null, restarted: true });
+  const lost = say(live([gone], two, [restart]));
+  assert.equal(lost.head, "shop restarted and lost its memory.");
+  assert.match(lost.detail, /^It isn’t running now\. Its last good snapshot is kept/);
+  assert.match(lost.next!, /^To go back to that snapshot, /, "there is no label to take off");
+  assert.equal(machineWords(gone, two[0], false, [restart]).text, "Down");
+});
+
 test("lists and ages read naturally", () => {
   assert.equal(stepWords({ machine: "shop", from: null, to: null }).suspected, "virtax says the server is dead");
   assert.deepEqual([list(["a"]), list(["a", "b"]), list(["a", "b", "c"]), list(["a", "b", "c", "d"])], ["a", "a and b", "a, b and c", "4 machines"]);

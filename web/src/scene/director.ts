@@ -1,7 +1,7 @@
 /** Turns what the cluster says into what the scene shows, and moves from one to the other at a pace the eye can follow. */
 import type { Live } from "../live/connection.ts";
 import type { Machine, Worker } from "../live/contract.ts";
-import { lostMemory, newest } from "../live/view.ts";
+import { isOff, lostMemory, newest, serverOf } from "../live/view.ts";
 import { type Mark, machineWords, snapshotWords, workerWords } from "../words.ts";
 
 export const TOWERS = 4, SLOTS = 6, GHOSTS = 4;
@@ -68,7 +68,7 @@ export class Director {
     if (status && this.zero === null) this.zero = now;
     const clock = (at: number) => 100 + (at - (this.zero ?? now)) / 1000;
 
-    this.place(machines, workers);
+    this.place(machines, workers, live);
     const seen = new Set(machines.map((m) => m.name));
     for (const name of this.bodies.keys()) if (!seen.has(name)) this.bodies.delete(name);
 
@@ -96,7 +96,7 @@ export class Director {
       const b = this.bodies.get(m.name);
       if (!b) continue; // no room to draw it: the list still has it
       const home = workers[b.tower];
-      const kind = m.state === "unprotected" ? 2 : 1;
+      const kind = m.state === "unprotected" ? 2 : 1, off = isOff(m);
       if (m.last_ready_at !== b.snapAt) {
         if (m.last_ready_at !== null) {
           b.snapMem = b.offset + clock(m.last_ready_at);
@@ -120,8 +120,8 @@ export class Director {
           b.seed = b.kept;
           b.offset = b.snapMem - clock(now); // its memory goes on from the snapshot
         }
-      } else if (home?.health === "alive") b.mem = jump && b.snapAt !== null ? b.snapMem : b.offset + clock(jump ? this.zero! : now);
-      b.lit = this.fresh || jump ? 1 : Math.min(1, b.lit + dt / 1.2);
+      } else if (home?.health === "alive" && !off) b.mem = jump && b.snapAt !== null ? b.snapMem : b.offset + clock(jump ? this.zero! : now);
+      b.lit = this.fresh || jump ? Number(!off) : go(b.lit, Number(!off), 1.2);
 
       const copy: Block = [b.kept, b.snapMem, 1, 1];
       let at: Place = [b.tower, b.slot], starting = false, wet = b.snapAt !== null;
@@ -134,7 +134,7 @@ export class Director {
         } else {
           at = to; starting = true;
           pool[to[0] * SLOTS + to[1]] = copy;
-          blocks[to[0] * SLOTS + to[1]] = [b.kept, b.snapMem, clamp((b.path.at - ARRIVES) / (1 - ARRIVES)), kind];
+          blocks[to[0] * SLOTS + to[1]] = [b.kept, b.snapMem, off ? 0 : clamp((b.path.at - ARRIVES) / (1 - ARRIVES)), kind];
         }
       } else {
         blocks[b.tower * SLOTS + b.slot] = [b.seed, b.mem, b.lit, kind];
@@ -152,7 +152,7 @@ export class Director {
 
     const dead = new Set(workers.filter((w) => w.health === "dead").map((w) => w.name));
     const recovering = known && live.recoveries.some((r) => r.result === "running" && r.steps.length > 0);
-    const trouble = moving || recovering || (known && machines.some((m) => (m.state === "failed" && !lost.has(m.name)) || (m.state !== "unprotected" && dead.has(m.worker))));
+    const trouble = moving || recovering || (known && machines.some((m) => (m.state === "failed" && (isOff(m) || !lost.has(m.name))) || (m.state !== "unprotected" && m.worker !== null && dead.has(m.worker))));
     this.shown = this.fresh ? this.slots : go(this.shown, this.slots, 0.8);
     this.p.still = go(this.p.still, Number(trouble), 0.9, 1.4);
     this.p.dim = go(this.p.dim, Number(trouble), 1.4, 2.2);
@@ -174,7 +174,8 @@ export class Director {
   /** Where the machine is, or is being started. */
   private destination(m: Machine, live: Live, workers: Worker[]) {
     const r = live.recoveries.find((r) => r.machine === m.name && r.result === "running" && r.to && r.steps.some((s) => s.step === "restoring"));
-    return workers.findIndex((w) => w.name === (r?.to ?? m.worker));
+    const name = r?.to ?? serverOf(m, live.recoveries);
+    return workers.findIndex((w) => w.name === name);
   }
   private depart(b: Body, tower: number, now: boolean) {
     const taken = this.taken(tower, b);
@@ -192,8 +193,8 @@ export class Director {
    * Gives new machines their floors. Protected ones go low, where their reflection can be seen, and take
    * a height no other tower uses, so there is a gap waiting for them on the far side. The others go on top.
    */
-  private place(machines: Machine[], workers: Worker[]) {
-    const index = (m: Machine) => workers.findIndex((w) => w.name === m.worker);
+  private place(machines: Machine[], workers: Worker[], live: Live) {
+    const index = (m: Machine) => workers.findIndex((w) => w.name === serverOf(m, live.recoveries));
     const fresh = machines.filter((m) => !this.bodies.has(m.name) && index(m) !== -1);
     if (!fresh.length) return;
     const covered = machines.filter((m) => index(m) !== -1 && m.state !== "unprotected").length;

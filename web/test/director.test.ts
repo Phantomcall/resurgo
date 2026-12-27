@@ -5,7 +5,7 @@ import type { Machine, Recovery, Worker } from "../src/live/contract.ts";
 import { recorded, recording, script, together } from "../src/replay.ts";
 import { Director, SLOTS, type View } from "../src/scene/director.ts";
 
-const machine = (name: string, worker: string, change: Partial<Machine> = {}): Machine => ({
+const machine = (name: string, worker: string | null, change: Partial<Machine> = {}): Machine => ({
   name, worker, state: "protected", last_ready_point: "p", last_ready_at: 1000, strict: false, warning: null, ...change,
 });
 const alive = (name: string): Worker => ({ name, health: "alive", power: "on", last_heard_at: null });
@@ -96,6 +96,50 @@ test("a machine that restarted keeps running, with other windows than its reflec
   // Someone goes on without the old memory: the next snapshot is of the new one.
   const { director, after } = begin(), on = see(director, { last_ready_at: 9000 }, [{ ...lost, may_retry: true }]);
   assert.deepEqual([on.windows, on.reflection, on.text], [after.windows, after.windows, "Protected"]);
+});
+
+test("a machine that is on no server stays where it was, dark, with its snapshot in the pool", () => {
+  const steps = [{ step: "suspected" as const, at: 1000 }, { step: "retiring" as const, at: 3000 }];
+  const moving: Recovery = { ...recorded[0]!, machine: "a", from: "w0", to: "w1", result: "running", steps };
+  const servers: Worker[] = [{ ...alive("w0"), health: "dead", power: "off" }, alive("w1")];
+  const run = (director: Director, m: Machine, records: Recovery[], workers = servers, seconds = 5) => {
+    let last, crossed = 0, bright = 0;
+    for (let i = 0; i < seconds * 60; i++) {
+      last = director.update(view([m], workers, { recoveries: records }), 1 / 60);
+      crossed += last.frame.ghosts.length;
+      bright = Math.max(bright, last.frame.blocks[0]![2]);
+    }
+    return { ...last!, crossed, bright, says: last!.labels.find((l) => l.name === "a")?.text };
+  };
+  // In a normal recovery: between its old copy and its new one.
+  const director = new Director();
+  run(director, machine("a", "w0"), [], [alive("w0"), alive("w1")]);
+  const between = run(director, machine("a", null, { state: "recovering" }), [moving]);
+  assert.deepEqual([lit(between.frame.blocks), between.crossed], [["0:0"], 0]);
+  const restoring = { ...moving, steps: [...steps, { step: "restoring" as const, at: 3100 }] };
+  assert.deepEqual(lit(run(director, machine("a", null, { state: "recovering" }), [restoring]).frame.blocks), ["1:0"], "it crosses before the new copy is there");
+
+  // It doesn't start there. The page may be opened only now, and must show the machine all the same.
+  const failed: Recovery = { ...restoring, result: "failed" }, gone = machine("a", null, { state: "failed" });
+  for (const d of [director, new Director()]) for (const workers of [servers, [alive("w0"), alive("w1")]]) {
+    const { frame, says, bright } = run(d, gone, [failed], workers);
+    assert.deepEqual([lit(frame.blocks), lit(frame.pool), says], [["0:0"], ["0:0"], "Not restored"]);
+    assert.deepEqual([bright, frame.still], [0, 1], "nothing of it runs, also when its old server is back");
+  }
+
+  // It lost its memory, and then its record went too: that is down, not running without its memory.
+  const lost: Recovery = { ...moving, to: null, result: "failed", restarted: true };
+  const { frame, says } = run(new Director(), gone, [lost], [alive("w0"), alive("w1")]);
+  assert.deepEqual([frame.blocks[0]![2], frame.still, says], [0, 1, "Down"]);
+
+  // Someone stops it, and starts it again on the other server.
+  const calm = new Director(), up = [alive("w0"), alive("w1")];
+  run(calm, machine("a", "w0"), [], up);
+  const stopped = run(calm, machine("a", null, { state: "unprotected" }), [], up);
+  assert.deepEqual([stopped.frame.blocks[0]![2], lit(stopped.frame.pool), stopped.says, stopped.frame.still], [0, ["0:0"], "Not running", 0]);
+  const again = run(calm, machine("a", "w1"), [], up);
+  assert.deepEqual([lit(again.frame.blocks), again.frame.blocks[SLOTS]![2], again.says], [["1:0"], 1, "Protected"]);
+  assert.deepEqual(lit(run(new Director(), machine("a", null, { state: "unprotected" }), [], up, 1).frame.blocks), [], "nobody knows where it was");
 });
 
 test("fog rolls in when contact is lost, and nothing is called running", () => {

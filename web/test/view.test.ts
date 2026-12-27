@@ -4,7 +4,7 @@ import { test } from "node:test";
 import type { Live } from "../src/live/connection.ts";
 import { type Recovery, type StepTime, type Worker, recoveries, status } from "../src/live/contract.ts";
 import { parseEvidence, worstFirst } from "../src/live/evidence.ts";
-import { byHand, clusterNow, ending, lostMemory, needsPerson, showing, silentFor, snapshotAge, timings } from "../src/live/view.ts";
+import { byHand, clusterNow, ending, lostMemory, needsPerson, isOff, serverOf, showing, silentFor, snapshotAge, timings } from "../src/live/view.ts";
 
 const step = (name: StepTime["step"], at: number): StepTime => ({ step: name, at });
 const recovery = (change: Partial<Recovery>): Recovery => ({
@@ -117,6 +117,20 @@ test("shows every running recovery, or else the latest", () => {
   const b = recovery({ id: "b", result: "running", steps: [step("suspected", 6)] });
   assert.deepEqual(showing([old, last]).map((r) => r.id), ["last"]);
   assert.deepEqual(showing([old, a, last, b]).map((r) => r.id), ["b", "a"]);
+});
+
+test("a machine that is on no server is a normal answer, and its latest recovery says where it was", () => {
+  const read = status({ machines: [{ name: "shop", worker: null, state: "recovering", strict: false }], workers: [] }, "/v1/status");
+  const shop = read.machines[0]!;
+  assert.deepEqual([shop.worker, isOff(shop), isOff({ ...shop, state: "failed" })], [null, false, true]);
+  assert.throws(() => status({ machines: [{ ...shop, worker: 5 }], workers: [] }, "/v1/status"), /machines\[0\]\.worker should be text/);
+
+  const moving = recovery({ result: "running", steps: [step("suspected", 5), step("restoring", 8)] });
+  assert.equal(serverOf(shop, []), null);
+  assert.equal(serverOf(shop, [moving]), "worker-0", "it left there");
+  assert.equal(serverOf(shop, [{ ...moving, result: "failed" }]), "worker-0", "it never got away");
+  assert.equal(serverOf(shop, [{ ...moving, result: "done" }]), "worker-1", "it got there, and was stopped later");
+  assert.equal(serverOf({ ...shop, worker: "worker-2" }, [moving]), "worker-2");
 });
 
 test("ages stop when contact is lost, and are never negative", () => {

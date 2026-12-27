@@ -13,7 +13,8 @@ export const KINDS = ["snapshot_ready", "worker_health", "recovery_step", "alert
 /** All times are milliseconds since 1970, on the cluster's clock. */
 export type Machine = {
   name: string;
-  worker: string;
+  /** Null while it is on no server: when it is stopped, and between its old copy and its new one. */
+  worker: string | null;
   state: MachineState;
   last_ready_point: string | null;
   last_ready_at: number | null;
@@ -93,7 +94,7 @@ export const status: Read<Status> = shape<Status>({
   machines: list(
     shape<Machine>({
       name: text,
-      worker: text,
+      worker: maybe(text),
       state: oneOf(STATES),
       last_ready_point: maybe(text),
       last_ready_at: maybe(time),

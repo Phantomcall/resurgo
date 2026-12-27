@@ -1,7 +1,7 @@
 /** The words on the screen, worked out from the API's answers. No layout and no colour here. */
 import type { Live } from "./live/connection.ts";
 import type { Machine, Recovery, Step, Worker } from "./live/contract.ts";
-import { byHand, ending, lostMemory, showing, silentFor, snapshotAge, timings } from "./live/view.ts";
+import { byHand, ending, isOff, lostMemory, showing, silentFor, snapshotAge, timings } from "./live/view.ts";
 
 /** Snapshots come every 5 seconds and take under one to be ready. Later than this, something is wrong. */
 export const LATE = 8;
@@ -42,10 +42,11 @@ export function workerWords(w: Worker, live: Live): Said {
 }
 export function machineWords(m: Machine, worker: Worker | undefined, starting: boolean, recoveries: Recovery[]): Said {
   if (starting) return { mark: "wait", text: "Starting" };
-  const down = worker?.health === "dead";
+  const down = worker?.health === "dead" || isOff(m);
   if (lostMemory(m.name, recoveries)) return { mark: "bad", text: down ? "Down" : "Restarted, memory lost" };
   if (m.state === "failed") return { mark: "bad", text: "Not restored" };
   if (m.state === "recovering") return { mark: "wait", text: "Recovering" };
+  if (m.state === "unprotected" && isOff(m)) return { mark: "none", text: "Not running" };
   if (m.state === "unprotected") return down ? { mark: "bad", text: "Down, no snapshot" } : { mark: "none", text: "Not protected" };
   if (down) return { mark: "bad", text: "Down" };
   if (m.last_ready_at === null) return { mark: "wait", text: "No snapshot yet" };
@@ -131,7 +132,7 @@ export function tell(live: Live, now: number, thisComputer = Date.now()): Story 
   }
 
   const { machines, workers } = live.status;
-  const worker = (name: string) => workers.find((w) => w.name === name);
+  const worker = (name: string | null) => workers.find((w) => w.name === name);
   const dead = workers.filter((w) => w.health === "dead");
   const covered = machines.filter((m) => m.state !== "unprotected");
   const moving = showing(past).filter((r) => r.result === "running");
@@ -195,12 +196,13 @@ export function tell(live: Live, now: number, thisComputer = Date.now()): Story 
   }
 
   if (lost.length) {
-    const names = lost.map((m) => m.name), many = names.length > 1;
+    const names = lost.map((m) => m.name), many = names.length > 1, there = lost.every((m) => m.worker !== null);
     return {
       ...base, tone: "alarm", head: `${list(names)} restarted and lost ${many ? "their" : "its"} memory.`,
-      detail: `${many ? "They run" : "It runs"} on ${list([...new Set(lost.map((m) => m.worker))])}, but from the beginning. `
+      detail: (there ? `${many ? "They run" : "It runs"} on ${list([...new Set(lost.flatMap((m) => m.worker ?? []))])}, but from the beginning. `
+        : many ? "Not all of them are running now. " : "It isn’t running now. ")
         + `${many ? "Their last good snapshots are" : "Its last good snapshot is"} kept, and no new ones are taken until you choose.`,
-      next: `To go on like this, take the label \`resurgo/protect\` off, and put it back 5 seconds later. To go back to ${many ? "a" : "that"} snapshot, `
+      next: (there ? "To go on like this, take the label `resurgo/protect` off, and put it back 5 seconds later. " : "") + `To go back to ${many ? "a" : "that"} snapshot, `
         + `without what ${many ? "the machine" : names[0]} did since, run this ${many ? "for each of them " : ""}where Resurgo runs:`,
       command: `resurgo restore ${names[0]}`,
     };
@@ -219,7 +221,8 @@ export function tell(live: Live, now: number, thisComputer = Date.now()): Story 
     };
   }
 
-  if (last?.result === "done" && now - endOf(last) < (dead.length ? JUST_BACK : RECENT)) {
+  const off = machines.filter(isOff);
+  if (last?.result === "done" && !off.some((m) => m.name === last.machine) && now - endOf(last) < (dead.length ? JUST_BACK : RECENT)) {
     const hand = byHand(last);
     const near = hand ? [last] : past.filter((r) => r.result === "done" && !byHand(r) && r.from === last.from && Math.abs(endOf(r) - endOf(last)) < JUST_BACK);
     const names = [...new Set(near.map((r) => r.machine))].sort();
@@ -240,13 +243,13 @@ export function tell(live: Live, now: number, thisComputer = Date.now()): Story 
 
   const late = covered.filter((m) => isLate(m, now, past));
   if (late.length) {
-    const on = [...new Set(late.map((m) => m.worker))];
+    const on = [...new Set(late.flatMap((m) => m.worker ?? []))];
     return {
       ...base, tone: "calm", head: late.length > 1 ? `Snapshots of ${list(late.map((m) => m.name))} are late.` : `${late[0]!.name}’s next snapshot is late.`,
       detail: `They come every 5 seconds. virtax still calls ${list(on)} alive.`,
     };
   }
-  if (!covered.length) {
+  if (!covered.length && !off.length) {
     return {
       ...base, tone: "calm", head: "Nothing is protected yet.",
       detail: machines.length
@@ -265,6 +268,13 @@ export function tell(live: Live, now: number, thisComputer = Date.now()): Story 
       ...base, tone: "calm", head: `${last.from} is alive again.`,
       // Nobody can tell the two apart yet. If it restarted, Lifeline sees that at the next snapshot.
       detail: `${list(stayed)} stayed there, so nothing was moved. If only the network failed, nothing is lost. If ${last.from} restarted, ${list(stayed)} started again without ${stayed.length > 1 ? "their" : "its"} memory.`,
+    };
+  }
+  if (off.length) {
+    const many = off.length > 1;
+    return {
+      ...base, tone: "calm", head: `${list(off.map((m) => m.name))} ${many ? "are" : "is"} not running.`,
+      detail: `Someone stopped ${many ? "them, or their programs" : "it, or its program"} ended. Resurgo doesn’t start ${many ? "them" : "it"} again, and takes no snapshots of ${many ? "them" : "it"} until ${many ? "they run" : "it runs"}.`,
     };
   }
   const bare = machines.filter((m) => m.state === "unprotected").map((m) => m.name);

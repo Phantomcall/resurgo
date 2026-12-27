@@ -82,6 +82,15 @@ export function lostMemory(machine: string, recoveries: Recovery[]): Recovery | 
   return last && ending(last) === "restarted" && needsPerson(last) ? last : null;
 }
 
+/** Where to show the machine. While it is on no server, that is the one its latest recovery left it on, if there is one. */
+export function serverOf(m: Machine, recoveries: Recovery[]): string | null {
+  const last = m.worker === null ? newest(m.name, recoveries) : null;
+  return m.worker ?? (last?.result === "done" ? last.to : last?.from) ?? null;
+}
+
+/** It is on no server, and Resurgo isn't bringing it back. */
+export const isOff = (m: Machine) => m.worker === null && m.state !== "recovering";
+
 /** Recoveries to show now: all that are running, or the latest one if none is. */
 export function showing(recoveries: Recovery[]): Recovery[] {
   const started = recoveries.filter((r) => r.steps.length > 0).sort((a, b) => began(b) - began(a));
