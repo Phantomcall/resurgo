@@ -4,9 +4,11 @@
  *   npm run api            a power cut at its real speed, with Lifeline's times of 26 December (run cut-085751), every 40 seconds
  *   npm run api -- two     the same cut with both machines of that run
  *   npm run api -- stuck   the power-off can't be confirmed, so nothing is restored
+ *   npm run api -- broken  the machine doesn't start from its snapshot, so it is on no server until someone acts
  *   npm run api -- back    the server is alive again before its power is cut, so nothing is moved
  *   npm run api -- restart the server restarts before virtax notices, so its machine loses its memory
  *   npm run api -- hand    nothing breaks: someone runs `resurgo restore`, the first time with a typo
+ *   npm run api -- stopped someone stops a protected machine, and starts it again 20 seconds later
  *   npm run api -- calm    nothing goes wrong
  *   npm run api -- empty   nothing is protected yet
  *   npm run api -- many    four servers and ten machines
@@ -65,7 +67,7 @@ const RETURNS = 12.5;
 const BOOTED = 10, NOTICED = 13;
 const CALM = 6;
 const AGAIN = 40;
-const SCENES = ["cut", "two", "stuck", "back", "restart", "hand", "calm", "empty", "many"] as const;
+const SCENES = ["cut", "two", "stuck", "broken", "back", "restart", "hand", "stopped", "calm", "empty", "many"] as const;
 type Scene = (typeof SCENES)[number];
 type Recovery = { id: string; machine: string; from: string; to: string | null; point: string | null; result: string; reason: string | null; may_retry: boolean; refused: boolean; called_off: boolean; restarted: boolean; steps: { step: string; at: string }[] };
 
@@ -75,7 +77,7 @@ async function replay(scene: Scene) {
   const began = Date.now();
   const past: Recovery[] = [];
   const told = new Set<string>();
-  const machine = (name: string, worker: string, at: number | null, change = {}) =>
+  const machine = (name: string, worker: string | null, at: number | null, change = {}) =>
     ({ name, worker, state: at === null ? "unprotected" : "protected", last_ready_point: at === null ? null : `pnt_${at}`, last_ready_at: at === null ? null : iso(at), strict: false, warning: null, ...change });
   /** A snapshot every five seconds, ready a little later. Nothing new after `until`. */
   const every = (from: number, now: number, until = now) => from + Math.floor((Math.min(now, until) - from) / 5000) * 5000;
@@ -84,7 +86,7 @@ async function replay(scene: Scene) {
     const now = Date.now();
     const round = Math.floor((now - began) / 1000 / AGAIN);
     const cut = began + (round * AGAIN + CALM) * 1000;
-    const breaks = scene === "cut" || scene === "two" || scene === "stuck" || scene === "back" || scene === "restart" || scene === "hand";
+    const breaks = scene === "cut" || scene === "two" || scene === "stuck" || scene === "broken" || scene === "back" || scene === "restart" || scene === "hand";
     const victims = scene === "two" ? ["mail", "shop"] : ["shop"];
 
     const restart: Recovery = {
@@ -94,14 +96,16 @@ async function replay(scene: Scene) {
     };
     const running = !breaks ? [] : scene === "restart" ? (now >= cut + NOTICED * 1000 ? [restart] : []) : victims.map((name, n): Recovery & { reached?: string } => {
       const steps = (scene === "hand" ? HAND : CUT)[n]!.map((at, i) => ({ step: NAMES[i]!, ms: cut + at * 1000 }))
-        .filter((s, i) => now >= s.ms && ((scene !== "stuck" && scene !== "back") || i < 2));
+        .filter((s, i) => now >= s.ms && i < (scene === "stuck" || scene === "back" ? 2 : scene === "broken" ? 5 : 7));
       const alive = scene === "back" && now >= cut + RETURNS * 1000;
-      const gaveUp = alive || (scene === "stuck" && now >= cut + GIVES_UP * 1000), has = (step: string) => steps.some((s) => s.step === step);
+      const gaveUp = alive || ((scene === "stuck" || scene === "broken") && now >= cut + GIVES_UP * 1000), has = (step: string) => steps.some((s) => s.step === step);
       return {
         id: `rec_${cut + n}`, machine: name, from: "worker-0", to: has("choosing") ? "worker-1" : null,
         point: has("choosing") ? `pnt_${every(cut - 7000, now, cut)}` : null, result: has("done") ? "done" : gaveUp ? "failed" : "running",
         may_retry: alive, refused: false, called_off: alive, restarted: false,
-        reason: alive ? "worker-0 is alive again, so its power was not cut and nothing was restored" : gaveUp ? "cannot confirm that worker-0 is off, so nothing was restored: `scripts/power off worker-0` failed (exit status: 1): " : null,
+        reason: alive ? "worker-0 is alive again, so its power was not cut and nothing was restored" : !gaveUp ? null
+          : scene === "broken" ? `the machine did not start from pnt_${every(cut - 7000, now, cut)}: the snapshot is damaged`
+          : "cannot confirm that worker-0 is off, so nothing was restored: `scripts/power off worker-0` failed (exit status: 1): ",
         steps: steps.map((s) => ({ step: s.step, at: iso(s.ms) })),
       };
     }).filter((r) => r.steps.length > 0);
@@ -119,8 +123,15 @@ async function replay(scene: Scene) {
     const protectedOnes = victims.map((name) => {
       const r = running.find((r) => r.machine === name), done = r?.result === "done", moved = done || r?.steps.at(-1)?.step === "rerouting";
       const at = !breaks ? every(began - 3000, now) : returned && now > cut + 14_000 ? every(cut + 14_000, now) : done && now > cut + back ? every(cut + back, now) : every(cut - 7000, now, cut);
-      return machine(name, moved ? "worker-1" : "worker-0", at, { state: r?.result === "failed" ? (returned ? "protected" : "failed") : r?.result === "running" ? "recovering" : "protected" });
+      // The old copy's record is gone, and the new copy isn't there yet.
+      const nowhere = r?.steps.at(-1)?.step === "restoring";
+      return machine(name, moved ? "worker-1" : nowhere ? null : "worker-0", at, { state: r?.result === "failed" ? (returned ? "protected" : "failed") : r?.result === "running" ? "recovering" : "protected" });
     });
+    const stopped = scene === "stopped" && now >= cut && now < cut + 20_000;
+    if (scene === "stopped") {
+      const at = stopped ? every(cut - 7000, now, cut) : every(now < cut ? cut - 7000 : cut + 20_000, now);
+      protectedOnes[0] = machine("shop", stopped ? null : "worker-0", at, stopped ? { state: "unprotected" } : {});
+    }
     /** Resurgo's own check of each server, once a second. worker-0 answers none from the power cut on. */
     const heard = (until = now) => iso(began + Math.floor((Math.min(now, until) - began) / 1000) * 1000);
     const silent = breaks && scene !== "hand" && now >= cut && !returned && !(scene === "restart" && now >= cut + BOOTED * 1000);
