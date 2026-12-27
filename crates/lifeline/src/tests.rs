@@ -1598,6 +1598,35 @@ fn a_restart_in_strict_mode_loses_no_confirmed_write() {
     });
 }
 
+/// As above, but Lifeline keeps running through the restart, so the proxy still holds replies from before it.
+#[test]
+fn a_restart_in_strict_mode_with_lifeline_running_loses_no_confirmed_write() {
+    let cases: Vec<_> = (0..100).map(|at| at * 20).collect();
+    each(&cases, |&at| {
+        simulated(async {
+            let (fake, dir) = (strict_cluster(), state_dir());
+            let boot = boot_of_shop(&fake);
+            let mut before = 0;
+            let restart = async {
+                sleep(Duration::from_millis(3000 + at)).await;
+                before = fake.state().confirmed.len();
+                fake.state().restart("w0");
+                std::future::pending::<()>().await
+            };
+            tokio::select! {
+                _ = strictly(&fake, dir.path(), 0, Duration::from_secs(25)) => {}
+                () = restart => {}
+            }
+            assert!(before > 0 && good_points(&fake, boot) > 0, "{at}");
+            assert!(recoveries(dir.path())[0].restarted, "{at}");
+            let state = fake.state();
+            let newest = usable(state.points.values().cloned().collect()).remove(0);
+            let lost: Vec<_> = state.confirmed.difference(&state.writes[&newest.id]).collect();
+            assert!(lost.is_empty(), "{at}: confirmed, but not in the point that is kept: {lost:?}");
+        })
+    });
+}
+
 /// After a restart, points are taken, but the machine cannot say yet that it has restarted. Its worker dies then, or
 /// only much later.
 #[tokio::test(start_paused = true)]
