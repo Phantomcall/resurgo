@@ -79,7 +79,7 @@ Two details that are easy to get wrong:
 | Q1 | One script that builds the test cluster from nothing | A teammate runs it on another computer without help | Must | A first version is in `scripts/` |
 | Q2 | Power control for each worker: off, on, status | It says "off" only when the server's process is really gone | Must | `scripts/power` works on the test cluster |
 | Q3 | Three faults: power cut, network cut, paused worker program | Each runs from one command, and its exact time is logged | Must | Only the power cut has a command |
-| Q4 | A checker for promises 1 to 4, and 5 in strict mode | It catches a lost write, a hole, two copies and a late return | Must | Not started |
+| Q4 | A checker for promises 1 to 4, and 5 in strict mode | It catches a lost write, a hole, two copies and a late return | Must | Started: it reads the history and the stored log (`src/history.rs`) |
 | Q5 | Save every run, and replay one by its id | `quorum replay <id>` repeats the same faults at the same offsets | Must | Not started |
 | Q6 | One command for the judged scenario | `quorum demo` runs load, power cut, recovery and check, then prints pass or fail | Must | Not started |
 | Q7 | The cost of snapshots | Throughput with and without Resurgo is in `results/` | Should | Not started |
