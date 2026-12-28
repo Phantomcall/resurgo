@@ -27,6 +27,8 @@ use crate::model::{Health, Machine, MachineState, Outcome, Power, Recovery, Snap
 pub const CHECK_EVERY: Duration = Duration::from_secs(1);
 /// How long one check of a worker may take. Less than [`CHECK_EVERY`], so that checks never pile up.
 const CHECK_LIMIT: Duration = Duration::from_millis(800);
+/// How long virtax may take for one read. Less than [`crate::READ_LIMIT`], so that the reason shown names virtax.
+const VIRTAX_LIMIT: Duration = Duration::from_millis(900);
 
 /// A worker as virtax lists it, with the address that Lifeline's own `Worker` doesn't have.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -96,16 +98,18 @@ impl<C: Cluster, M: Members> Live<C, M> {
 }
 
 async fn check_power(power: impl PowerCommands, workers: Vec<String>, found: Arc<Mutex<Found>>) {
-    let power = &power;
-    let mut every = tokio::time::interval(CHECK_EVERY);
-    every.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
-    loop {
-        every.tick().await;
-        // All at once: one command can take up to 10 s.
-        let asked = workers.iter().map(|worker| async move { (worker.clone(), power.status(worker).await) });
-        let states = futures_util::future::join_all(asked).await;
-        lock(&found).power.extend(states);
-    }
+    let (power, found) = (&power, &found);
+    // Each worker at its own pace: one command can take up to 10 s, and the others shouldn't wait for it.
+    let checks = workers.into_iter().map(|worker| async move {
+        let mut every = tokio::time::interval(CHECK_EVERY);
+        every.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+        loop {
+            every.tick().await;
+            let state = power.status(&worker).await;
+            lock(found).power.insert(worker.clone(), state);
+        }
+    });
+    futures_util::future::join_all(checks).await;
 }
 
 async fn check_workers(port: u16, found: Arc<Mutex<Found>>) {
@@ -114,27 +118,32 @@ async fn check_workers(port: u16, found: Arc<Mutex<Found>>) {
     loop {
         every.tick().await;
         let addresses = lock(&found).addresses.clone();
-        let checked = addresses.into_iter().map(|(worker, at)| async move {
+        let found = &found;
+        let checks = addresses.into_iter().map(|(worker, at)| async move {
             let address = if at.contains(':') { at } else { format!("{at}:{port}") };
             let connect = tokio::net::TcpStream::connect(address);
-            let answered = matches!(tokio::time::timeout(CHECK_LIMIT, connect).await, Ok(Ok(_)));
-            (worker, answered.then(Timestamp::now))
-        });
-        let results = futures_util::future::join_all(checked).await;
-        let mut found = lock(&found);
-        for (worker, heard) in results {
-            if let Some(heard) = heard {
-                found.heard.insert(worker, heard);
+            // Saved at once, so that a server that is gone holds up no other.
+            if matches!(tokio::time::timeout(CHECK_LIMIT, connect).await, Ok(Ok(_))) {
+                lock(found).heard.insert(worker, Timestamp::now());
             }
-        }
+        });
+        futures_util::future::join_all(checks).await;
     }
 }
 
 impl<C: Cluster, M: Members> Source for Live<C, M> {
     async fn read(&mut self, _: Timestamp) -> Result<Snapshot, String> {
-        let status = LifelineStatus::read(&self.cluster, &self.config).await.map_err(|error| format!("{error:#}"))?;
-        let all = self.cluster.machines().await.map_err(|why| format!("cannot list the machines: {why}"))?;
-        let members = self.members.members().await?;
+        // All at once: one after the other, they would pass the 1 s of a read as soon as virtax takes 200 ms for each.
+        let answers = async {
+            tokio::try_join!(
+                async { LifelineStatus::read(&self.cluster, &self.config).await.map_err(|error| format!("{error:#}")) },
+                async { self.cluster.machines().await.map_err(|why| format!("cannot list the machines: {why}")) },
+                self.members.members(),
+            )
+        };
+        let (status, all, members) = tokio::time::timeout(VIRTAX_LIMIT, answers)
+            .await
+            .map_err(|_| "virtax gives no answer in time. Check that its control server runs".to_owned())??;
         let found = {
             let mut found = lock(&self.found);
             found.addresses = members.iter().map(|member| (member.name.clone(), member.at.clone())).collect();
@@ -217,11 +226,11 @@ fn protected(machine: &MachineStatus, strict: Option<&str>) -> Machine {
 /// In the words of `resurgo status`: what is wrong, then what to do.
 fn warning(machine: &MachineStatus) -> Option<String> {
     if let Some(problem) = &machine.problem {
-        return Some(format!("{}. Next: {}", problem.reason, problem.advice));
+        return Some(format!("{}. Next: {}.", problem.reason, problem.advice));
     }
     let problem = machine.no_room.as_ref()?;
     let worker = machine.worker.as_deref().unwrap_or("its worker");
-    Some(format!("it would not come back if {worker} died: {}. Next: {}", problem.reason, problem.advice))
+    Some(format!("It would not come back if {worker} died: {}. Next: {}.", problem.reason, problem.advice))
 }
 
 fn time(at: SystemTime) -> Option<Timestamp> {

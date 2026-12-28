@@ -23,14 +23,18 @@ struct World {
     members: Vec<Member>,
     /// When set, listing the machines fails with this.
     broken: Option<String>,
+    /// How long each answer takes.
+    slow: Duration,
 }
 
 #[derive(Clone, Default)]
 struct Fake(Arc<Mutex<World>>);
 
 impl Fake {
-    fn world(&self) -> World {
-        self.0.lock().unwrap().clone()
+    async fn world(&self) -> World {
+        let world = self.0.lock().unwrap().clone();
+        tokio::time::sleep(world.slow).await;
+        world
     }
 }
 
@@ -40,7 +44,7 @@ fn no<T>() -> Answer<T> {
 
 impl Cluster for Fake {
     async fn workers(&self) -> Answer<Vec<Worker>> {
-        let world = self.world();
+        let world = self.world().await;
         let worker = |member: &Member| Worker {
             name: member.name.clone(),
             alive: member.alive,
@@ -50,7 +54,7 @@ impl Cluster for Fake {
         Ok(world.members.iter().map(worker).collect())
     }
     async fn machines(&self) -> Answer<Vec<Machine>> {
-        let world = self.world();
+        let world = self.world().await;
         match world.broken {
             Some(why) => Err(Failure::Unreachable(why)),
             None => Ok(world.machines),
@@ -60,7 +64,7 @@ impl Cluster for Fake {
         no()
     }
     async fn points(&self, machine: &str) -> Answer<Vec<Point>> {
-        Ok(self.world().points.into_iter().filter(|point| point.machine == machine).collect())
+        Ok(self.world().await.points.into_iter().filter(|point| point.machine == machine).collect())
     }
     async fn capture(&self, _: &Machine) -> Answer<String> {
         no()
@@ -111,7 +115,7 @@ impl Cluster for Fake {
 
 impl Members for Fake {
     async fn members(&self) -> Result<Vec<Member>, String> {
-        Ok(self.world().members)
+        Ok(self.world().await.members)
     }
 }
 
@@ -208,9 +212,11 @@ async fn read(live: &mut Live<Fake, Fake>) -> Snapshot {
     live.read(Timestamp::now()).await.unwrap()
 }
 
+/// An address that is kept for examples, so no server has it.
+const NOBODY: &str = "192.0.2.1:22";
+
 fn two_workers() -> Vec<Member> {
-    // Port 1 on 127.0.0.1 refuses at once, so these never answer the check.
-    vec![member("worker-0", true, "127.0.0.1:1"), member("worker-1", true, "127.0.0.1:1")]
+    vec![member("worker-0", true, NOBODY), member("worker-1", true, NOBODY)]
 }
 
 #[tokio::test]
@@ -221,7 +227,7 @@ async fn machines_without_the_label_are_listed_as_not_protected() {
         points: vec![point("pnt_new", &shop, made), point("pnt_old", &shop, made - Duration::from_secs(5))],
         machines: vec![shop, machine("scratch", "worker-1", false)],
         members: two_workers(),
-        broken: None,
+        ..World::default()
     };
     let mut setup = setup(world, false, &[]);
     let snapshot = read(&mut setup.live).await;
@@ -332,7 +338,7 @@ async fn each_worker_is_checked_once_a_second_and_its_power_read_outside_the_rea
     });
     let world = World {
         machines: vec![machine("shop", "worker-0", true)],
-        members: vec![member("worker-0", true, &at), member("worker-1", false, "127.0.0.1:1")],
+        members: vec![member("worker-0", true, &at), member("worker-1", false, NOBODY)],
         ..World::default()
     };
     let mut setup = setup(world, false, &[]);
@@ -378,4 +384,82 @@ async fn when_virtax_cant_be_asked_the_read_says_why() {
     let mut setup = setup(world, false, &[]);
     let error = setup.live.read(Timestamp::now()).await.unwrap_err();
     assert!(error.contains("cannot list the machines") && error.contains("no leader"), "{error}");
+}
+
+/// The power of worker-0 is never known, because its command hangs.
+struct Hangs;
+
+impl PowerTrait for Hangs {
+    async fn off(&self, _: &str) -> Result<(), String> {
+        Err("never in these tests".into())
+    }
+    async fn status(&self, worker: &str) -> PowerState {
+        if worker == "worker-0" {
+            std::future::pending::<()>().await;
+        }
+        PowerState::Off
+    }
+}
+
+#[tokio::test]
+async fn a_power_command_that_hangs_holds_up_no_other_worker() {
+    let state = tempfile::tempdir().unwrap();
+    let fake = Fake(Arc::new(Mutex::new(World { members: two_workers(), ..World::default() })));
+    let mut live = Live::start(fake.clone(), fake, Hangs, config(state.path(), false, &["worker-0", "worker-1"]), 22);
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    let power: Vec<_> = read(&mut live).await.status.workers.iter().map(|worker| worker.power).collect();
+    assert_eq!(power, [Power::Unknown, Power::Off]);
+}
+
+#[tokio::test]
+async fn slow_answers_from_virtax_still_make_a_read_and_a_silent_virtax_is_named() {
+    let slow = |slow| World {
+        machines: vec![machine("shop", "worker-0", true)],
+        members: two_workers(),
+        slow,
+        ..World::default()
+    };
+    let mut slowly = setup(slow(Duration::from_millis(250)), false, &[]);
+    let answer = tokio::time::timeout(resurgo_api::READ_LIMIT, slowly.live.read(Timestamp::now())).await;
+    assert!(answer.expect("a read may take 1 s").is_ok());
+
+    let mut silent = setup(slow(Duration::from_secs(60)), false, &[]);
+    let answer = tokio::time::timeout(resurgo_api::READ_LIMIT, silent.live.read(Timestamp::now())).await;
+    let why = answer.expect("it gives up by itself").unwrap_err();
+    assert!(why.contains("virtax"), "{why}");
+}
+
+#[tokio::test]
+async fn each_state_and_warning_reaches_the_control_room() {
+    use journal::Step::*;
+    let [failed, moving, big] = ["failed", "moving", "big"].map(|name| machine(name, "worker-0", true));
+    let big = Machine { memory: 1 << 50, ..big };
+    let recoveries = [
+        saved("rec_0001", &failed, 1_798_400_000, &[Suspected, Fencing], journal::Outcome::Failed),
+        saved(
+            "rec_0002",
+            &moving,
+            1_798_400_100,
+            &[Suspected, Fencing, Choosing, Retiring, Restoring, Rerouting],
+            journal::Outcome::Running,
+        ),
+    ];
+    let made = SystemTime::now();
+    let points = [&failed, &moving, &big].map(|of| point(&format!("pnt_{}", of.name), of, made)).to_vec();
+    let world = World { machines: vec![failed, moving, big], points, members: two_workers(), ..World::default() };
+    let mut setup = setup(world, false, &recoveries);
+    let snapshot = read(&mut setup.live).await;
+    let [big, failed, moving] = &snapshot.status.machines[..] else { panic!("{:?}", snapshot.status.machines) };
+
+    assert_eq!(
+        (big.state, failed.state, moving.state),
+        (MachineState::Protected, MachineState::Failed, MachineState::Recovering)
+    );
+    let warning = big.warning.as_deref().expect("no other worker has room for it");
+    assert!(warning.contains("would not come back if worker-0 died") && warning.contains("Next: "), "{warning}");
+    let warning = failed.warning.as_deref().expect("its recovery failed");
+    assert!(warning.contains("cannot confirm that worker-0 is off") && warning.contains("Next: "), "{warning}");
+
+    let steps: Vec<_> = snapshot.recoveries[0].steps.iter().map(|step| step.step.name()).collect();
+    assert_eq!(steps, ["suspected", "fencing", "choosing", "retiring", "restoring", "rerouting"]);
 }

@@ -4,7 +4,7 @@
 //! - `GET /v1/recoveries`: every recovery, newest first.
 //! - `GET /v1/events`: server-sent events, one per change, named by their kind.
 //!
-//! The answers come from a [`Source`]: sample data for now, Lifeline's own state later. The API asks its source
+//! The answers come from a [`Source`]: [`live`], what Lifeline and virtax say now, or [`sample`]. The API asks its source
 //! several times a second and works out the events by comparing each answer with the one before, so every source
 //! gives the same events, and a new one shows within a second.
 
