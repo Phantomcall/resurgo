@@ -31,7 +31,7 @@ Resurgo is being built for the virtax holiday hackathon. This is what exists tod
 
 | Part | State |
 |---|---|
-| Test cluster scripts | Working |
+| Test cluster scripts | Working. [One command](#build-the-test-cluster) builds the cluster and tests it with a power cut. |
 | Lifeline | Working on the test cluster, with real power cuts. See [its first tests](results/manual-2026-12-26-lifeline/README.md), and [the bugs we found after them, acted out before and after the fix](results/manual-2026-12-26-restore-fixes/README.md). |
 | Strict mode | Working on the test cluster. In [ten power cuts](results/manual-2026-12-27-gate-4/README.md), 0 of 2,803 confirmed writes were lost, and a write was confirmed again after 18.5 s (median). The clients of that test had no pause between writes, which can hide a mistake. The final runs will have one. See [the proxy](crates/proxy/README.md). |
 | Demo service and load clients | Working. The service stores numbered writes, and the clients send them and record every answer. See [the service](crates/kv-demo/README.md) and [the clients](crates/load/README.md). |
@@ -83,12 +83,12 @@ You need an Ubuntu 24.04 host on x86-64 with `/dev/kvm`, nested virtualization, 
 
 ```bash
 cp -r scripts ~/scripts && cd ~/scripts
-./1-servers.sh   # three virtual servers, a network and disks: under a minute
-./2-virtax.sh    # shared storage and virtax: about 5 minutes
-./3-gate1.sh     # one power cut and one recovery: about 90 seconds
+./build.sh       # everything, in 6 to 8 minutes
 ```
 
-[scripts/README.md](scripts/README.md) explains each script and what hasn't been tested.
+It checks the host before it changes anything. Then it builds three virtual servers, installs virtax on them, cuts the power of one and brings its machine back on the other. The last line says `BUILT` or `STOPPED`. [Our last build](results/manual-2026-12-28-build/README.md) took 6 min 22 s from nothing.
+
+[scripts/README.md](scripts/README.md) says how to do it over SSH, what each script does, and how to clean up after a test.
 
 ### Protect a machine
 
@@ -104,7 +104,7 @@ target/release/resurgo run
 Then, in another terminal, in the same folder and after the same `export` line:
 
 ```bash
-vx machine list                          # 3-gate1.sh left one called shop-... on worker-1. Use its ID below
+vx machine list                          # build.sh left one called shop-... on worker-1. Use its ID below
 vx machine update mch_... --label resurgo/protect=true
 target/release/resurgo status            # the first snapshot shows within 10 seconds
 ~/scripts/power off worker-1             # pull the plug on the worker it runs on
@@ -133,6 +133,7 @@ cargo run -p resurgo-report              # rewrite the results above and the evi
 cargo run -p resurgo-report -- --check   # change nothing, fail if they are out of date
 cargo run -p resurgo-report -- --run ID  # one saved run: what happened, and which promises held
 cargo test
+scripts/tests/checks.sh                  # the scripts' own tests. They need jq and bc, and no cluster
 ```
 
 If a saved run is incomplete or contradicts itself, the report names the file and the problem, and writes nothing.
