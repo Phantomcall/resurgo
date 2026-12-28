@@ -17,9 +17,10 @@ pub fn spread(values: impl IntoIterator<Item = Option<u64>>) -> Option<Spread> {
     Some(Spread { median, worst })
 }
 
-/// `11170` becomes `11.2 s`.
+/// `11110` becomes `11.2 s`. Rounded up, as Quorum does in its reasons: no time looks shorter than it was, and one over a
+/// limit never looks like one within it.
 pub fn seconds(ms: u64) -> String {
-    let tenths = (ms + 50) / 100;
+    let tenths = ms.div_ceil(100);
     format!("{}.{} s", tenths / 10, tenths % 10)
 }
 
@@ -44,10 +45,11 @@ mod tests {
     }
 
     #[test]
-    fn seconds_round_to_a_tenth() {
+    fn seconds_round_up_to_a_tenth() {
         assert_eq!(seconds(0), "0.0 s");
-        assert_eq!(seconds(11_149), "11.1 s");
-        assert_eq!(seconds(11_170), "11.2 s");
+        assert_eq!(seconds(11_100), "11.1 s");
+        assert_eq!(seconds(11_101), "11.2 s");
         assert_eq!(seconds(9_950), "10.0 s");
+        assert_eq!(seconds(30_001), "30.1 s");
     }
 }
