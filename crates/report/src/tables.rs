@@ -108,7 +108,9 @@ pub fn section(all: &[Run], counted_from: Timestamp) -> String {
     }
     out.push_str(
         "\n“Back after” is the time from the fault to the first good answer. “Data lost” is the time from the last \
-         surviving confirmed write to the fault. Each worst time links to its run.\n\n",
+         confirmed write that survived to the fault. After a pause, the old copy can go on confirming writes, and then \
+         it is the time to the last of those. It is 0 if no confirmed write was lost. Each worst time links to its \
+         run.\n\n",
     );
     out.push_str(&strict_writes(&runs));
 
@@ -182,12 +184,20 @@ pub fn short(commit: &str) -> &str {
 }
 
 fn why(run: &Run) -> String {
-    let broken: Vec<_> = (1..=5).filter(|n| run.promises[n - 1] == Outcome::Fail).map(|n| n.to_string()).collect();
-    match broken.as_slice() {
-        [] => "no promise was broken, but the run did not finish properly".into(),
+    let broken = run.with(Outcome::Fail);
+    let names: Vec<_> = broken.iter().map(usize::to_string).collect();
+    let mut why = match names.as_slice() {
+        [] => run.other_cause().into(),
         [one] => format!("promise {one} was broken"),
         [most @ .., last] => format!("promises {} and {last} were broken", most.join(", ")),
+    };
+    // What was not checked is only worth telling when nothing was broken.
+    let told = if broken.is_empty() { run.with(Outcome::NotRun) } else { broken };
+    let reasons = told.iter().filter_map(|n| run.reasons[n - 1].as_deref());
+    for reason in reasons.chain(run.strange.iter().map(String::as_str)) {
+        let _ = write!(why, ". {}", reason.trim_end_matches('.'));
     }
+    why
 }
 
 /// Puts the section between its two markers, and leaves the rest of the README alone.

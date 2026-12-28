@@ -12,13 +12,23 @@ export function snapshotAge(machine: Machine, clusterTime: number): number | nul
   return machine.last_ready_at === null ? null : Math.max(0, clusterTime - machine.last_ready_at) / 1000;
 }
 
+/** Seconds since the server last answered Resurgo's check. Null when nobody knows. */
+const unheardFor = (w: Worker, live: Live) =>
+  w.last_heard_at === null || live.heardAt === null ? null : ((live.saidAt ?? live.heardAt + live.clockAhead) - w.last_heard_at) / 1000;
+
+/** The power is asked for every second, so it says more, and sooner, than silence. But a server that has only just answered isn't off, whatever its power control says. */
+const QUIET = 2;
+/** The server has no power, and virtax hasn't noticed: it still calls it alive for 7 to 15 seconds. */
+export const lostPower = (w: Worker, live: Live) => w.health === "alive" && w.power === "off" && (unheardFor(w, live) ?? QUIET) >= QUIET;
+/** The server as it is. Without power it is down, even while virtax calls it alive. */
+export const asItIs = (w: Worker, live: Live): Worker => (lostPower(w, live) ? { ...w, health: "dead" } : w);
+
 /** Checks come every second. This leaves room for one that got lost. */
 export const SILENT = 4;
 /** Seconds since a server that virtax still calls alive last answered. Null while it answers, or when nobody knows. */
 export function silentFor(w: Worker, live: Live): number | null {
-  if (w.health !== "alive" || w.last_heard_at === null || live.heardAt === null) return null;
-  const silent = ((live.saidAt ?? live.heardAt + live.clockAhead) - w.last_heard_at) / 1000;
-  return silent >= SILENT ? silent : null;
+  const silent = unheardFor(w, live);
+  return w.health === "alive" && !lostPower(w, live) && silent !== null && silent >= SILENT ? silent : null;
 }
 
 /** Someone ran `resurgo restore`. No server had to die for it, so it starts at the second step. */
@@ -72,6 +82,17 @@ export function timings(recovery: Recovery, clusterTime: number): RecoveryView {
 
 const began = (r: Recovery) => Math.min(...r.steps.map((s) => s.at));
 
+/**
+ * Someone has switched the server on again, but virtax doesn't call it alive yet. Lifeline made sure that it was off, and
+ * now it has power. If it has answered since then and stopped again, that is a new fault.
+ */
+export function switchedOn(w: Worker, live: Live): boolean {
+  if (w.health !== "dead" || w.power !== "on") return false;
+  const last = live.recoveries.filter((r) => r.from === w.name && r.steps.length > 0 && !byHand(r)).sort((a, b) => began(b) - began(a))[0];
+  const off = last?.steps.find((s) => s.step === "choosing")?.at;
+  return off !== undefined && (w.last_heard_at === null || w.last_heard_at < off || unheardFor(w, live)! < SILENT);
+}
+
 /** The machine's latest record. A refused request changed nothing, so it doesn't count. */
 export const newest = (machine: string, recoveries: Recovery[]): Recovery | null =>
   recoveries.filter((r) => r.machine === machine && r.steps.length > 0 && ending(r) !== "refused").sort((a, b) => began(b) - began(a))[0] ?? null;
@@ -88,8 +109,11 @@ export function serverOf(m: Machine, recoveries: Recovery[]): string | null {
   return m.worker ?? (last?.result === "done" ? last.to : last?.from) ?? null;
 }
 
+/** It has the label, but Lifeline can't protect it: two machines share the name. Both may run, so it has no server here. The warning says why. */
+export const blocked = (m: Machine) => m.state === "unprotected" && m.warning !== null;
+
 /** It is on no server, and Resurgo isn't bringing it back. */
-export const isOff = (m: Machine) => m.worker === null && m.state !== "recovering";
+export const isOff = (m: Machine) => m.worker === null && m.state !== "recovering" && !blocked(m);
 
 /** Recoveries to show now: all that are running, or the latest one if none is. */
 export function showing(recoveries: Recovery[]): Recovery[] {

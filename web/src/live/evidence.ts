@@ -21,6 +21,10 @@ export type Run = {
   writes_confirmed: number;
   /** Promises 1 to 5, in order. */
   promises: Outcome[];
+  /** Quorum's reason for each of them. Null in a run that was saved without. */
+  reasons: (string | null)[];
+  /** Damage in the service's log that no promise is about. Any of it fails the run. */
+  strange: string[];
   result: Outcome;
   recovery: string | null;
   timeline: Timeline | null;
@@ -43,6 +47,8 @@ const read = shape<Evidence>({
       data_lost_ms: maybe(number),
       writes_confirmed: number,
       promises: list(oneOf(OUTCOMES)),
+      reasons: list(maybe(text)),
+      strange: list(text),
       result: oneOf(OUTCOMES),
       recovery: maybe(text),
       timeline: maybe(

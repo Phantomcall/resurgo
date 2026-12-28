@@ -1,0 +1,114 @@
+[10:54:37] === 1-servers.sh
+[10:54:37] packages
+[10:54:37] ubuntu image
+ubuntu-26.04-server-cloudimg-amd64.img: OK
+[10:54:37] network
+[10:54:37] disks
+[10:54:37] done
+[10:54:37] === 2-virtax.sh
+[10:54:37] start servers
+7.0.0-56-generic
+7.0.0-56-generic
+status: done
+status: done
+7.0.0-56-generic
+status: done
+Mem:            7934         763        7069           4         344        7171
+Mem:            7934        1066        5703          16        1448        6868
+[10:54:39] restart into the newest kernel
+7.0.0-56-generic
+7.0.0-56-generic
+7.0.0-56-generic
+status: done
+status: done
+status: done
+[10:54:42] shared storage
+[  296.494811] nvmet: ctrl 4 fatal error occurred!
+[  296.494906] nvmet: ctrl 2 fatal error occurred!
+[  296.494927] nvmet: ctrl 3 fatal error occurred!
+[10:54:43] cluster file
+[10:54:43] dry run
+virtax-install: the cluster file is cluster.toml, and its state is in ./.virtax-state
+virtax-install: pool volume 'storage-1': its size is known once the first worker has opened it, so whether it has a piece of 64 GiB for each worker that shares it is not judged before this run; a run asks a running cluster for it
+virtax-install dry run succeeded!
+  release: https://storage.googleapis.com/virtax-releases (0.1.23)
+  state:   ./.virtax-state
+  control: 1 node(s)
+  worker:  2 node(s)
+  ingress: 1 node(s)
+  firewall: ubuntu@10.77.0.10 (ctl-0, ingress-0): not looked at in a dry run; a run warns if one drops the API's callers and the other nodes, what reaches the public ports and hosts, and the other nodes. Should firewalld run there: firewall-cmd --permanent --add-port=1-65535/tcp --add-port=7400/tcp --add-port=7480/tcp --add-port=1-65535/udp; firewall-cmd --permanent --zone=trusted --add-source=10.77.0.20/32; firewall-cmd --permanent --zone=trusted --add-source=10.77.0.21/32; firewall-cmd --reload. Should ufw be on: ufw allow 1:65535/tcp; ufw allow 7400/tcp; ufw allow 7480/tcp; ufw allow 1:65535/udp; ufw allow from 10.77.0.20/32; ufw allow from 10.77.0.21/32
+  firewall: ubuntu@10.77.0.20 (worker-0): not looked at in a dry run; a run warns if one drops what machines send out and what the other nodes send it. Should firewalld run there: firewall-cmd --permanent --zone=trusted --add-source=10.77.0.10/32; firewall-cmd --permanent --zone=trusted --add-source=10.77.0.11/32; firewall-cmd --permanent --zone=trusted --add-source=10.77.0.21/32; firewall-cmd --permanent --zone=trusted --add-interface=virtax-net-tun; firewall-cmd --permanent --zone=trusted --add-source=10.128.0.0/12; firewall-cmd --reload. Should ufw be on: ufw allow from 10.77.0.10/32; ufw allow from 10.77.0.11/32; ufw allow from 10.77.0.21/32; ufw route allow in on virtax-net-tun; ufw route allow from 10.128.0.0/12; ufw route allow to 10.128.0.0/12
+  firewall: ubuntu@10.77.0.21 (worker-1): not looked at in a dry run; a run warns if one drops what machines send out and what the other nodes send it. Should firewalld run there: firewall-cmd --permanent --zone=trusted --add-source=10.77.0.10/32; firewall-cmd --permanent --zone=trusted --add-source=10.77.0.11/32; firewall-cmd --permanent --zone=trusted --add-source=10.77.0.20/32; firewall-cmd --permanent --zone=trusted --add-interface=virtax-net-tun; firewall-cmd --permanent --zone=trusted --add-source=10.128.0.0/12; firewall-cmd --reload. Should ufw be on: ufw allow from 10.77.0.10/32; ufw allow from 10.77.0.11/32; ufw allow from 10.77.0.20/32; ufw route allow in on virtax-net-tun; ufw route allow from 10.128.0.0/12; ufw route allow to 10.128.0.0/12
+  forward path: not looked at in a dry run; a worker's host whose iptables FORWARD policy is DROP (as Docker or ufw leaves it) forwards nothing machines send out until a rule lets it, which the run warns of and the worker says in its log; the lines, in DOCKER-USER where Docker is (else FORWARD): iptables -I DOCKER-USER -s 10.128.0.0/12 -j ACCEPT; iptables -I DOCKER-USER -d 10.128.0.0/12 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT
+  forwarding: turned on where it is off on each worker's and ingress node's host (net.ipv4.ip_forward = 1, kept by /etc/sysctl.d/60-virtax-forward.conf); a host that forwards already is left as it is
+virtax-install: a dry run reaches no host: the hosts were not looked at, nor whether each service runs its file's program, and the cluster's rules were not asked, so whether the release can follow them is not known
+[10:54:43] install
+virtax-install: the cluster file is cluster.toml, and its state is in ./.virtax-state
+virtax-install: target release 0.1.23 (the host module built on each worker from virtax-host-dkms_0.1.23_all.deb)
+virtax-install: running preflight checks over SSH...
+  ok: ctl-0 (ubuntu@10.77.0.10)
+  ok: ingress-0 (ubuntu@10.77.0.10)
+  ok: worker-1 (ubuntu@10.77.0.21)
+  ok: worker-0 (ubuntu@10.77.0.20)
+virtax-install: control node 'ctl-0' is already up to date (release 0.1.23)
+virtax-install: connected to control plane leader ctl-0
+virtax-install: worker 'worker-0' is already up to date (release 0.1.23)
+virtax-install: worker 'worker-1' is already up to date (release 0.1.23)
+virtax-install: ingress 'ingress-0' is already up to date (release 0.1.23)
+
+Virtax 0.1.23 is up!
+  control nodes: 1
+  joined learners: 3
+  state directory: ./.virtax-state
+  operator API key: ./.virtax-state/api-key
+  control API for callers: 10.77.0.10:7400
+  web console: http://10.77.0.10:7480
+NAME       KIND     ARCHITECTURE  ADDRESS     MEMBERSHIP  PLACEMENT  HEALTH  BUILD             RULES
+ctl-0      control  x86-64        10.77.0.10                                 517bf4dd52412aa4  5-12
+ingress-0  ingress  x86-64        10.77.0.11  serving                alive   517bf4dd52412aa4  5-12
+worker-0   worker   x86-64        10.77.0.20  serving     included   alive   517bf4dd52412aa4  5-12
+worker-1   worker   x86-64        10.77.0.21  serving     included   alive   517bf4dd52412aa4  5-12
+[10:54:46] done
+[10:54:46] === 3-gate1.sh
+[10:55:07.941] false alarms in 20+ quiet seconds: 0 of 100 checks
+[10:55:07.943] making the machine on worker-0
+│ Waiting for the disk dsk_d5c705cc4a8519f32488…
+│ Creating machine mch_a12b622585b5a58a559f
+     ID: prt_859bbafd1082f71daf28
+   Name: shop-105446
+Address: 10.77.0.100:44211/tcp
+  Range: ports
+     To: mch_a12b622585b5a58a559f:eth0:8080
+   From: everyone
+
+[10:55:13.844] watching http://10.77.0.100:44211
+│ Waiting for the point pnt_df786f68774539d03432…
+[10:55:15.746] snapshot 1 ready after .385083112s
+│ Waiting for the point pnt_8ed329595b47cc3417a8…
+[10:55:17.954] snapshot 2 ready after .201927301s
+│ Waiting for the point pnt_a48f5ce037fc503d49e6…
+[10:55:20.167] snapshot 3 ready after .207203465s
+[10:55:22.171] last answer before: 1798455322.106611877 {"counter": 71, "boot": "b05974cd"}
+[10:55:22.275] POWER CUT on worker-0
+[10:55:28.689] virtax says dead after 6.514220905s
+[10:55:30.740] power off confirmed
+[10:55:30.759] disk copied
+Stopping machine mch_a12b622585b5a58a559f
+Removed the machine mch_a12b622585b5a58a559f.
+Its disks stay: dsk_d5c705cc4a8519f32488.
+[10:55:30.780] old record removed
+│ Creating machine mch_4c1da54bccf651cf354a
+[10:55:30.969] restored on worker-1 as mch_4c1da54bccf651cf354a
+[10:55:30.980] port moved
+[10:55:31.807] ANSWERS AGAIN after 8.838019929s: 1798455331.011703588 {"counter": 54, "boot": "b05974cd"}
+[10:55:31.830] same memory: boot is still b05974cd. The counter went from 71 back to 54
+[10:55:33.834] turning worker-0 back on
+[10:55:50.178] worker-0 is alive
+[10:56:02.025] worker-0 itself runs 0, as virtax says. worker-1 itself runs 2, as virtax says. 
+ID                        NAME         KIND  PHASE    CPUS  MEMORY   WORKER
+mch_d4bbdb92fa47b8b6ac2f  shop-104749  oci   running  1     512 MiB  worker-1
+mch_4c1da54bccf651cf354a  shop-105446  oci   running  1     512 MiB  worker-1
+[10:56:02.035] now: 1798455361.818436327 {"counter": 355, "boot": "b05974cd"}
+[10:56:02.042] one copy: shop-105446 runs on worker-1 and nowhere else
+[10:56:02.044] GATE 1 PASSED: it answers again, with the same memory, and there is one copy
+[10:56:02] BUILT: virtax 0.1.23 runs in /home/boxd/cluster, and it survived a power cut. The log is /home/boxd/cluster/build-1228-105437.log

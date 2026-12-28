@@ -43,6 +43,12 @@ struct Summary {
     data_lost_ms: Option<u64>,
     writes_confirmed: u64,
     promises: BTreeMap<String, Outcome>,
+    /// Quorum's reason for each promise's outcome. A run that was saved without them can still be shown.
+    #[serde(default)]
+    reasons: BTreeMap<String, String>,
+    /// Damage in the service's log that no promise is about. Any of it fails the run.
+    #[serde(default)]
+    strange: Vec<String>,
     /// `null` when Lifeline never started a recovery.
     #[serde(deserialize_with = "nullable")]
     recovery: Option<String>,
@@ -98,6 +104,10 @@ pub struct Run {
     pub writes_confirmed: u64,
     /// Promises 1 to 5, in order.
     pub promises: [Outcome; 5],
+    /// Why, for each of them, in Quorum's words.
+    pub reasons: [Option<String>; 5],
+    /// Damage in the service's log that no promise is about.
+    pub strange: Vec<String>,
     pub result: Outcome,
     pub recovery: Option<String>,
     pub timeline: Option<Timeline>,
@@ -106,6 +116,22 @@ pub struct Run {
 impl Run {
     pub fn passed(&self) -> bool {
         self.result == Outcome::Pass
+    }
+
+    /// The numbers of the promises with this outcome. Promise 5 only counts in strict mode.
+    pub(crate) fn with(&self, outcome: Outcome) -> Vec<usize> {
+        (1..=5).filter(|n| (*n < 5 || self.strict) && self.promises[n - 1] == outcome).collect()
+    }
+
+    /// Why a run failed although it broke no promise. A run with broken ones needs no other cause.
+    pub(crate) fn other_cause(&self) -> &'static str {
+        if !self.strange.is_empty() {
+            "no promise was broken, but the service's log is damaged"
+        } else if !self.with(Outcome::NotRun).is_empty() {
+            "no promise was broken, but not all of them could be checked"
+        } else {
+            "no promise was broken, but the run did not finish properly"
+        }
     }
 }
 
@@ -190,6 +216,8 @@ fn run(folder: &Path, name: &str, counted_from: Timestamp) -> Result<Run, Vec<Pr
         wrong.push(what);
         [Outcome::NotRun; 5]
     });
+    let mut reasons = summary.reasons.clone();
+    let reasons = std::array::from_fn(|n| reasons.remove(&(n + 1).to_string()));
     let mut problems: Vec<_> = wrong.into_iter().map(|what| Problem::new(&place, what)).collect();
 
     let timeline = match timeline(folder, &summary) {
@@ -215,6 +243,8 @@ fn run(folder: &Path, name: &str, counted_from: Timestamp) -> Result<Run, Vec<Pr
         data_lost_ms: summary.data_lost_ms,
         writes_confirmed: summary.writes_confirmed,
         promises,
+        reasons,
+        strange: summary.strange,
         result: summary.result,
         recovery: summary.recovery,
         timeline,
@@ -259,6 +289,12 @@ fn contradictions(s: &Summary, folder: &str) -> Vec<String> {
                 wrong.push(format!("`result` is pass, but promise {number} {state}."));
             }
         }
+    }
+    if let (Outcome::Pass, Some(first)) = (s.result, s.strange.first()) {
+        wrong.push(format!("`result` is pass, but the service's log is damaged: {first}"));
+    }
+    if let Some(key) = s.reasons.keys().find(|key| !s.promises.contains_key(*key)) {
+        wrong.push(format!("`reasons` has one for promise {key}, but there is no such promise."));
     }
     if s.result == Outcome::Pass && s.first_confirmed_write_ms.is_none() {
         wrong.push(
