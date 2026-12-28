@@ -1,5 +1,5 @@
-//! Reads a good log of the service, then damaged ones, which have to be refused, and ones with a wrong text, which have
-//! to be marked.
+//! Reads a good log of the service, then damaged files, which have to be refused, and good files of a service that did
+//! something wrong, which have to be read as they are.
 
 use resurgo_quorum::stored::{self, Stored};
 
@@ -35,11 +35,18 @@ fn a_write_with_the_wrong_text_is_marked() {
     assert!(stored::read("stored.json", 4, &short).unwrap().iter().all(|write| write.intact));
 }
 
+/// An index that is missing and a write that is stored twice are the service's doing, so the judge has to see them.
+#[test]
+fn what_the_service_did_wrong_is_read() {
+    let read = |text: &str| stored::read("stored.json", 8, text).unwrap();
+    let gap = read(&LOG.replace(r#""index":1"#, r#""index":2"#));
+    assert_eq!(gap.iter().map(|write| write.index).collect::<Vec<_>>(), [0, 2]);
+    let twice = read(&LOG.replace("c2", "c1"));
+    assert_eq!((&twice[1].client, twice[1].seq, twice[1].intact), (&twice[0].client, twice[0].seq, true));
+}
+
 #[test]
 fn a_damaged_log_is_refused() {
-    assert_eq!(log_refused(r#""index":1"#, r#""index":2"#), "stored.json, write 1: it has index 2");
-    assert_eq!(log_refused(r#""index":0"#, r#""index":1"#), "stored.json, write 0: it has index 1");
-    assert_eq!(log_refused("c2", "c1"), "stored.json, write 1: write 1 of c1 is stored twice");
     assert!(log_refused(r#","seq":1"#, "").ends_with("not in the agreed format: missing field `seq`"));
     assert!(log_refused(r#","value":"c1-1-xxx""#, "").ends_with("not in the agreed format: missing field `value`"));
     assert!(log_refused("]", "").starts_with("stored.json, column "));

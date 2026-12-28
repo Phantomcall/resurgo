@@ -1,0 +1,49 @@
+//! Measures the times that the report publishes. When in doubt, a time comes out longer and never shorter.
+
+use super::answers;
+use super::writes::Write;
+use crate::evidence::Evidence;
+use crate::history::Answer;
+
+/// The numbers of `summary.json`, as section 8 of the PRD names them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Numbers {
+    /// From the fault to the first good answer, measured as promise 4 says. `None` if there was none.
+    pub first_good_answer_ms: Option<u64>,
+    /// From the fault to the first write that the new copy confirmed. `None` if there was none.
+    pub first_confirmed_write_ms: Option<u64>,
+    /// How much confirmed work was lost. `None` if it can't be measured.
+    pub data_lost_ms: Option<u64>,
+    pub writes_confirmed: u64,
+}
+
+pub(super) fn measure(evidence: &Evidence, writes: Option<&[Write]>) -> Numbers {
+    let confirmed = || evidence.calls.iter().filter(|call| matches!(call.answer, Answer::Confirmed { .. }));
+    // A write that was sent earlier and confirmed later may still be the old copy's.
+    let of_new = confirmed().filter(|call| evidence.power_off_ns.is_some_and(|off| call.start_ns > off));
+    let first = of_new.map(|call| call.end_ns).min().map(|end| end.saturating_sub(evidence.fault_ns));
+    Numbers {
+        first_good_answer_ms: answers::first_good_ns(evidence).map(ms),
+        first_confirmed_write_ms: first.map(ms),
+        data_lost_ms: writes.and_then(|writes| data_lost_ns(evidence, writes)).map(ms),
+        writes_confirmed: confirmed().count() as u64,
+    }
+}
+
+/// From the last confirmed write that survived to the fault. After a pause, the old copy goes on confirming writes, and
+/// then it is to the last of those: they are lost too.
+fn data_lost_ns(evidence: &Evidence, writes: &[Write]) -> Option<u64> {
+    let last = |lost: bool| {
+        let of_old = writes.iter().filter(|write| write.from_old && write.lost() == lost);
+        of_old.map(|write| write.confirmed_ns).max()
+    };
+    match (last(false), last(true)) {
+        (Some(_), None) => Some(0),
+        (Some(kept), Some(lost)) => Some(lost.max(evidence.fault_ns).saturating_sub(kept)),
+        (None, _) => None,
+    }
+}
+
+fn ms(ns: u64) -> u64 {
+    ns.div_ceil(1_000_000)
+}

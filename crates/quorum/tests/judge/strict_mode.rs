@@ -4,10 +4,10 @@ use resurgo_quorum::evidence::Evidence;
 use resurgo_quorum::history::Answer;
 use resurgo_quorum::judge::judge;
 
-use crate::run::{failed, garble, lose, normal, strict};
+use crate::run::{at, failed, garble, lose, normal, strict};
 
 fn said(run: &Evidence) -> String {
-    judge(run).strict_mode.to_string()
+    judge(run).promises[4].to_string()
 }
 
 /// Confirmed after the snapshot began, so promise 1 allows its loss. Strict mode does not.
@@ -47,17 +47,17 @@ fn a_proxy_that_holds_nothing_back_fails() {
 fn a_run_that_could_not_fail_is_no_pass() {
     let nobody = "not_run: No write was sent between the restored snapshot and the fault, so none was at risk.";
     let mut run = strict();
-    run.snapshot_ns = Some(141);
+    run.snapshot_ns = Some(at(140) + 1);
     assert_eq!(said(&run), nobody);
-    run.snapshot_ns = Some(140);
+    run.snapshot_ns = Some(at(140));
     assert!(said(&run).starts_with("pass"), "sent at the moment the snapshot began");
     // What was sent after the fault reached no service, so it proves nothing.
     let mut run = strict();
-    run.fault_ns = 120;
+    run.fault_ns = at(120);
     assert_eq!(said(&run), nobody);
 
     let mut run = strict();
-    run.calls.iter_mut().filter(|call| call.end_ns < 200).for_each(|call| call.answer = Answer::Unknown);
+    run.calls.iter_mut().filter(|call| call.end_ns < at(200)).for_each(|call| call.answer = Answer::Unknown);
     assert_eq!(said(&run), "not_run: No write was confirmed before the fault, so none could be lost.");
 }
 
