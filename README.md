@@ -37,7 +37,7 @@ Resurgo is being built for the virtax holiday hackathon. This is what exists tod
 | Demo service and load clients | Working. The service stores numbered writes, and the clients send them and record every answer. See [the service](crates/kv-demo/README.md) and [the clients](crates/load/README.md). |
 | Report generator | Working |
 | Control room | Working on recorded and sample data. [The status API](crates/api/README.md) that it reads works too, but serves only sample data: it doesn't read Lifeline yet. |
-| Quorum | Being built. [Its reader](crates/quorum/README.md) works: it reads what the clients were told and what the service still has, and refuses records with missing lines. The checker, and the commands that cause the faults, come next. The text below describes the plan. |
+| Quorum | Being built. [Its judge](crates/quorum/README.md#the-five-promises) works: it reads what the clients were told and what the service still has, checks the five promises, and says why each one held or broke. The commands that cause the faults and save the runs come next. The text below describes the plan. |
 
 ## What it promises
 
