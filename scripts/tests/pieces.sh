@@ -3,11 +3,11 @@
 piece(){ (
   set -euo pipefail; . "$SCRIPTS/lib/common.sh"
   OUT=$(mktemp -d -p "$DIR"); T=1 M=mch_1 PT=pnt_1 NET=net_1 PORT=prt_1 DEAD_LIMIT=1; echo '99.5 {"counter": 68, "boot": "aa"}' > $OUT/probe
-  P=power; says=${3:-off}; power(){ [ $1 = status ] && echo $says || echo off; }; eval "vx(){ $2; }"; sleep(){ command sleep 0.01; }
+  P=power; says=${3:-off}; power(){ [ $1 = status ] && echo $says || echo off; }; eval "vx(){ $2; }"; sleep(){ command sleep 0.001; }
   for p in say end workers $1 verdict; do . "$SCRIPTS/gate1/$p.sh"; done
 ) | last_line; }
 restored='case "$1 $2" in "point get") echo "{\"disks\":[{\"name\":\"boot\",\"disk\":\"d\"}]}";; *) echo "{\"id\":\"x\"}";; esac'
-both(){ for w in "worker-0 $1" "worker-1 $2"; do echo '{"kind":"worker","name":"'${w% *}'","health":"'${w#* }'"}'; done | jq -s '{members: .}'; }      # <worker-0's health> <worker-1's>
+both(){ printf '{"members":[{"kind":"worker","name":"worker-0","health":"%s"},{"kind":"worker","name":"worker-1","health":"%s"}]}' $1 $2; }      # <worker-0's health> <worker-1's>
 nth(){ echo >> $OUT/asked; [ $(wc -l < $OUT/asked) = $1 ]; }      # <n>: is this the nth question?
 expect passes "0 of 100"                 "a quiet cluster" piece quiet 'both alive alive'
 expect fails  "worker-0 is dead. If it is off, turn it on with: power on worker-0"  "a worker that an earlier test left off" piece quiet 'both dead alive'
