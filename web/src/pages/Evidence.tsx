@@ -1,6 +1,7 @@
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
 import { STEPS } from "../live/contract.ts";
 import { type Evidence as Saved, type Outcome, type Run, loadEvidence, worstFirst } from "../live/evidence.ts";
+import { ONLINE, REPOSITORY } from "../online.ts";
 import { Mark } from "../parts/Mark.tsx";
 import { to } from "../route.ts";
 import { list, stepWords } from "../words.ts";
@@ -160,7 +161,7 @@ function Detail({ run }: { run: Run }) {
         <div><dt>Recent data lost</dt><dd>{run.data_lost_ms === null ? "Not known" : secs(run.data_lost_ms)}</dd></div>
         <div><dt>Writes confirmed</dt><dd>{run.writes_confirmed.toLocaleString("en-GB")}</dd></div>
         <div><dt>Seed and commit</dt><dd>{run.seed}, <code>{run.commit.slice(0, 7)}</code></dd></div>
-        <div><dt>Saved in</dt><dd><code>results/{run.run}/</code></dd></div>
+        <div><dt>Saved in</dt><dd>{ONLINE ? <a href={`${REPOSITORY}/tree/main/results/${run.run}`}><code>results/{run.run}/</code></a> : <code>results/{run.run}/</code>}</dd></div>
       </dl>
       <Timeline run={run} />
     </section>
