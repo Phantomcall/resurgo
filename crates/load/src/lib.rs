@@ -13,6 +13,7 @@
 //! - `start_ns` and `end_ns` are nanoseconds since 1970 on this computer's clock, so that they line up with the faults
 //!   Quorum logs on the same host.
 
+use std::hash::{BuildHasher, RandomState};
 use std::io::Write;
 use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -72,6 +73,9 @@ pub struct Plan {
     pub timeout: Duration,
     /// How long each written value is.
     pub value_bytes: usize,
+    /// The longest wait after a confirmed write. Each wait is random. Without one, strict mode makes every client write at
+    /// the same moment, just before a snapshot, and a proxy that releases replies too early goes unnoticed.
+    pub pause: Duration,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -145,6 +149,11 @@ fn keep(history: impl Write, mut written: mpsc::UnboundedReceiver<Call>) -> std:
     out.flush()
 }
 
+/// A random number from 0 to 1. The standard library gives each `RandomState` other keys.
+fn chance() -> f64 {
+    RandomState::new().hash_one(0) as f64 / u64::MAX as f64
+}
+
 fn stopped(stop: &watch::Receiver<bool>) -> bool {
     *stop.borrow() || stop.has_changed().is_err()
 }
@@ -180,8 +189,11 @@ async fn client(
             pause = Duration::ZERO;
         } else {
             pause = (pause * 2).clamp(FIRST_PAUSE, MOST_PAUSE);
+        }
+        let wait = if result == Outcome::Ok { plan.pause.mul_f64(chance()) } else { pause };
+        if !wait.is_zero() {
             tokio::select! {
-                () = tokio::time::sleep(pause) => {}
+                () = tokio::time::sleep(wait) => {}
                 _ = stop.changed() => {}
             }
         }

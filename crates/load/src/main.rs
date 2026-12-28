@@ -36,6 +36,10 @@ struct Args {
     /// How many bytes each written value has.
     #[arg(long, default_value_t = 32)]
     value_bytes: usize,
+    /// The longest wait after a confirmed write. Each wait is random. Use about 1s in strict mode: without it, every
+    /// client writes just before a snapshot, and a proxy that releases replies too early goes unnoticed.
+    #[arg(long, default_value = "0s", value_parser = humantime::parse_duration)]
+    pause: Duration,
     /// The history file. New lines are added at its end.
     #[arg(long, default_value = "history.jsonl")]
     out: PathBuf,
@@ -88,6 +92,7 @@ async fn main() -> Result<()> {
         prefix: args.prefix,
         timeout: args.timeout,
         value_bytes: args.value_bytes,
+        pause: args.pause,
     };
     let totals = run(plan, history, stop).await?;
     println!(
