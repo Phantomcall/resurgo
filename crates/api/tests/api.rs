@@ -73,8 +73,20 @@ async fn the_answers_have_exactly_the_fields_the_control_room_reads() {
     assert_eq!(code, 200);
     let recoveries: serde_json::Value = serde_json::from_str(&body).unwrap();
     let recovery = &recoveries[0];
-    let fields =
-        ["id", "machine", "from", "to", "point", "result", "reason", "may_retry", "refused", "called_off", "steps"];
+    let fields = [
+        "id",
+        "machine",
+        "from",
+        "to",
+        "point",
+        "result",
+        "reason",
+        "may_retry",
+        "refused",
+        "called_off",
+        "restarted",
+        "steps",
+    ];
     assert_eq!(keys(recovery), set(&fields));
     assert_eq!(recovery["result"], "running");
     assert_eq!(recovery["reason"], serde_json::Value::Null);
@@ -168,4 +180,86 @@ fn the_sample_recovery_is_complete_by_the_end_of_its_round() {
     let recovery = &snapshot.recoveries[0];
     assert_eq!(recovery.result, Outcome::Done);
     assert_eq!(recovery.steps.iter().map(|step| step.step).collect::<Vec<_>>(), Step::ALL);
+}
+
+/// Answers once, then never again, like a Lifeline or virtax that hangs.
+struct Hangs {
+    answered: bool,
+}
+
+impl Source for Hangs {
+    async fn read(&mut self, _: Timestamp) -> Result<Snapshot, String> {
+        if std::mem::replace(&mut self.answered, true) {
+            std::future::pending().await
+        }
+        Ok(Snapshot::default())
+    }
+}
+
+#[tokio::test]
+async fn a_source_that_hangs_is_never_shown_as_live() {
+    let hub = Hub::new();
+    tokio::spawn(follow(Hangs { answered: false }, hub.clone()));
+    let address = serve(hub).await;
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    assert_eq!(get(address, "/v1/status").await.0, 200, "its first answer is fresh");
+
+    // Each read gives up after a second, and the last good answer is too old after two.
+    tokio::time::sleep(Duration::from_millis(2_200)).await;
+    let (code, _, body) = get(address, "/v1/status").await;
+    assert_eq!(code, 503, "{body}");
+    assert!(body.starts_with("no fresh answer for ") && body.contains("did not answer within 1 s"), "{body}");
+    assert_eq!(get(address, "/v1/recoveries").await.0, 503);
+}
+
+#[tokio::test]
+async fn one_slow_read_is_no_outage() {
+    let hub = Hub::new();
+    hub.update(Ok(Snapshot::default()), Timestamp::now());
+    hub.update(Err("the source did not answer within 1 s".into()), Timestamp::now());
+    assert_eq!(get(serve(hub).await, "/v1/status").await.0, 200, "the last answer is still fresh");
+}
+
+#[tokio::test]
+async fn ctrl_c_stops_it_while_an_event_stream_is_open() {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    drop(listener);
+    let mut api = std::process::Command::new(env!("CARGO_BIN_EXE_resurgo-api"))
+        .args(["--sample", "calm", "--listen", &address.to_string()])
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .unwrap();
+    let mut stream = None;
+    for _ in 0..100 {
+        if let Ok(connected) = TcpStream::connect(address).await {
+            stream = Some(connected);
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    let mut stream = stream.expect("the API never listened");
+    stream.write_all(b"GET /v1/events HTTP/1.1\r\nhost: test\r\n\r\n").await.unwrap();
+    let mut chunk = [0; 4096];
+    let length = stream.read(&mut chunk).await.unwrap();
+    assert!(String::from_utf8_lossy(&chunk[..length]).contains("text/event-stream"));
+
+    let sent = std::process::Command::new("kill").args(["-INT", &api.id().to_string()]).status().unwrap();
+    assert!(sent.success());
+    let ended = tokio::task::spawn_blocking(move || {
+        let deadline = std::time::Instant::now() + Duration::from_secs(3);
+        while std::time::Instant::now() < deadline {
+            if let Some(ended) = api.try_wait().unwrap() {
+                return Some(ended);
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        let _ = api.kill();
+        let _ = api.wait();
+        None
+    })
+    .await
+    .unwrap();
+    let ended = ended.expect("it still ran 3 seconds after Ctrl-C, with an event stream open");
+    assert!(ended.success(), "it stops cleanly: {ended}");
 }

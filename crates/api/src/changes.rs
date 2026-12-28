@@ -41,7 +41,8 @@ pub fn changes(before: &Snapshot, after: &Snapshot, at: Timestamp) -> Vec<Event>
     for machine in &after.status.machines {
         let was = machines.get(machine.name.as_str()).and_then(|was| was.last_ready_point.as_deref());
         if let Some(point) = machine.last_ready_point.as_deref().filter(|point| Some(*point) != was) {
-            events.push(event(Kind::SnapshotReady, Some(&machine.name), Some(&machine.worker), None, point.to_owned()));
+            let (name, worker) = (Some(machine.name.as_str()), machine.worker.as_deref());
+            events.push(event(Kind::SnapshotReady, name, worker, None, point.to_owned()));
         }
     }
 
@@ -81,7 +82,7 @@ mod tests {
     fn machine(point: Option<&str>) -> Machine {
         Machine {
             name: "shop".into(),
-            worker: "worker-0".into(),
+            worker: Some("worker-0".into()),
             state: MachineState::Protected,
             last_ready_point: point.map(str::to_owned),
             last_ready_at: point.map(|_| at(0)),
@@ -102,6 +103,7 @@ mod tests {
             may_retry: false,
             refused: false,
             called_off: false,
+            restarted: false,
             steps: steps.iter().map(|&step| StepAt { step, at: at(1) }).collect(),
         }
     }
