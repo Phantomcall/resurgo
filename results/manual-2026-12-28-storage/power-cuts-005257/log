@@ -1,0 +1,22 @@
+[00:53:25.601] POWER CUT 1 on worker-0
+[00:53:43.553] ok    cut 1: rec_1798419222093 is done None
+[00:53:43.553] ok    cut 1: promise 4, a good answer within 30 s 17.2 s
+[00:53:43.553] ok    cut 1: the memory survived {'counter': 215, 'started_at': '2026-12-28T00:53:03.286486408Z'} then {'counter': 215, 'started_at': '2026-12-28T00:53:03.286486408Z'}
+[00:54:21.183] ok    cut 1: one copy after worker-0 is back [('mch_a497d1592029b6fa9ec8', 'worker-1')]
+[00:54:25.882] POWER CUT 2 on worker-1
+[00:54:44.865] ok    cut 2: rec_1798419283593 is done None
+[00:54:44.865] ok    cut 2: promise 4, a good answer within 30 s 18.5 s
+[00:54:44.865] ok    cut 2: the memory survived {'counter': 633, 'started_at': '2026-12-28T00:53:03.286486408Z'} then {'counter': 629, 'started_at': '2026-12-28T00:53:03.286486408Z'}
+[00:55:23.578] ok    cut 2: one copy after worker-1 is back [('mch_16a332a3c65acbca973b', 'worker-0')]
+[00:55:25.194] ok    resurgo-load ended without an error 0.0.1:7701. History in /home/boxd/lab/results/stack-strict-005257/history.jsonl.
+Stopping: each client finishes its call. Press Ctrl-C or send SIGTERM again to quit at once.
+Run r-strict-005304: 767 confirmed, 0 failed, 30 unknown. History in /home/boxd/lab/results/stack-strict-005257/history.jsonl.
+[00:55:25.228] calls: {'unknown': 30, 'ok': 767} stored 767, confirmed and lost 0
+[00:55:25.228] cut 1: writes are confirmed again 18.9 s after the cut
+[00:55:25.228] cut 1: point pnt_49735592e7c9439a7f76: {"disks": [{"disk": "dsk_626f9064aadf2ff6b818", "name": "boot"}], "id": "pnt_49735592e7c9439a7f76", "inside": {"args": ["sh", "-c", "wget -q http://10.77.0.1:8099/kv-demo -O /usr/local/bin/kv-demo && chmod +x /usr/local/bin/kv-demo && exec /usr/local/bin/kv-demo"], "command": [], "env": {"GPG_KEY": "7169605F62C751356D054A26A821E680E5FA6305", "LANG": "C.UTF-8", "PATH": "/usr/local/bin:/usr/local/sb
+[00:55:25.229] cut 2: writes are confirmed again 20.0 s after the cut
+[00:55:25.229] cut 2: point pnt_d9cab57d7188cdd39ee0: {"disks": [{"disk": "dsk_400bdd25cb4e0598f8fd", "name": "boot"}], "id": "pnt_d9cab57d7188cdd39ee0", "inside": {"args": ["sh", "-c", "wget -q http://10.77.0.1:8099/kv-demo -O /usr/local/bin/kv-demo && chmod +x /usr/local/bin/kv-demo && exec /usr/local/bin/kv-demo"], "command": [], "env": {"GPG_KEY": "7169605F62C751356D054A26A821E680E5FA6305", "LANG": "C.UTF-8", "PATH": "/usr/local/bin:/usr/local/sb
+[00:55:25.230] ok    promise 2, no holes []
+[00:55:25.230] ok    stored values and numbers match what clients were told 
+[00:55:25.230] ok    promise 5, no confirmed write is lost 0 of 767
+[00:55:25.241] 12 of 12 checks passed
