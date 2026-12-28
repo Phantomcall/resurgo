@@ -194,8 +194,12 @@ fn why(run: &Run) -> String {
     // What was not checked is only worth telling when nothing was broken.
     let told = if broken.is_empty() { run.with(Outcome::NotRun) } else { broken };
     let reasons = told.iter().filter_map(|n| run.reasons[n - 1].as_deref());
-    for reason in reasons.chain(run.strange.iter().map(String::as_str)) {
+    let reasons: Vec<_> = reasons.chain(run.strange.iter().map(String::as_str)).collect();
+    for reason in &reasons {
         let _ = write!(why, ". {}", reason.trim_end_matches('.'));
+    }
+    if !reasons.is_empty() {
+        why.push('.');
     }
     why
 }

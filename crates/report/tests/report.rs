@@ -440,9 +440,9 @@ fn quorums_reasons_are_shown() {
     let readme = read(&repo, README);
     for words in [
         "(power cut): promise 1 was broken. Lost 2 of the 40 writes confirmed before the snapshot. The first: write 41 \
-         of c3 is missing\n",
-        "(power cut): no promise was broken, but the service's log is damaged. Stored twice: write 3 of c1 at index 17\n",
-        "(power cut): no promise was broken, but not all of them could be checked. The old worker was never on again\n",
+         of c3 is missing.\n",
+        "(power cut): no promise was broken, but the service's log is damaged. Stored twice: write 3 of c1 at index 17.\n",
+        "(power cut): no promise was broken, but not all of them could be checked. The old worker was never on again.\n",
     ] {
         assert!(readme.contains(words), "{words}: {readme}");
     }
