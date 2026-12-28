@@ -1107,6 +1107,7 @@ dependencies = [
  "resurgo-kv-demo",
  "resurgo-lifeline",
  "resurgo-load",
+ "resurgo-proxy",
  "resurgo-report",
  "serde",
  "serde_json",

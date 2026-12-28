@@ -1,18 +1,19 @@
 //! Looks whether the cluster is fit for a run. A run on a sick cluster says nothing about Resurgo.
 
-use std::path::Path;
+use std::net::TcpListener;
 
 use anyhow::{Result, ensure};
 use serde::Deserialize;
 
-use super::earlier;
 use super::limits::Limits;
 use super::plan::Plan;
+use super::{Quorum, earlier};
 use crate::lab::{Lab, State};
+use crate::watch::ProxyPlace;
 
-/// Changes nothing. The error has everything that is wrong, each with what to do about it. `notes` is where each run has a
-/// folder for Lifeline's notes.
-pub async fn check(lab: &Lab, plan: &Plan, notes: &Path, limits: &Limits) -> Result<()> {
+/// Changes nothing. The error has everything that is wrong, each with what to do about it.
+pub async fn check(quorum: &Quorum, plan: &Plan) -> Result<()> {
+    let Quorum { lab, proxy, notes, limits, .. } = quorum;
     let mut wrong = Vec::new();
     for other in lab.host.others()? {
         wrong.push(format!("this is still running, and has to end first: {other}"));
@@ -32,9 +33,21 @@ pub async fn check(lab: &Lab, plan: &Plan, notes: &Path, limits: &Limits) -> Res
         for run in earlier::runs(lab, notes).await? {
             wrong.push(format!("run {run} left something in the cluster. Remove it with: quorum clean {run}"));
         }
+        if plan.strict {
+            ports(proxy, &mut wrong);
+        }
     }
     ensure!(wrong.is_empty(), "the cluster isn't ready for a run:\n- {}", wrong.join("\n- "));
     Ok(())
+}
+
+/// If another program listens there, the clients would write through that one.
+fn ports(proxy: &ProxyPlace, wrong: &mut Vec<String>) {
+    for address in [proxy.clients, proxy.control] {
+        if let Err(error) = TcpListener::bind(address) {
+            wrong.push(format!("the strict proxy can't listen on {address}: {error}. See who does: ss -ltnp"));
+        }
+    }
 }
 
 async fn cluster(lab: &Lab, plan: &Plan, limits: &Limits, wrong: &mut Vec<String>) -> Result<()> {

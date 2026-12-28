@@ -20,18 +20,25 @@ pub struct Host {
     cluster: PathBuf,
 }
 
-/// Another Lifeline or Quorum that is running.
+/// Another Lifeline, strict proxy or Quorum that is running.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Other {
     pub process: u32,
     /// Its command line.
     words: Vec<String>,
+    /// The folder of the run that it is the strict proxy of.
+    proxy_of: Option<PathBuf>,
 }
 
 impl Other {
     /// Whether it is the Lifeline that was started with this settings file. Each run has its own.
     pub fn has_settings(&self, file: &Path) -> bool {
         self.words.windows(2).any(|two| two[0] == "--config" && Path::new(&two[1]) == file)
+    }
+
+    /// Whether it is the strict proxy that was started for the run with this folder.
+    pub fn is_proxy_of(&self, run: &Path) -> bool {
+        self.proxy_of.as_deref() == Some(run)
     }
 }
 
@@ -46,8 +53,8 @@ impl Host {
         Self { processes: processes.into(), cluster: cluster.into() }
     }
 
-    /// Every other Lifeline and Quorum that is running. A second Lifeline would work on the same machine, and a second
-    /// Quorum would cut the power under this one's run.
+    /// Every other Lifeline, strict proxy and Quorum that is running. A second Lifeline would work on the same machine, and
+    /// a second Quorum would cut the power under this one's run.
     pub fn others(&self) -> Result<Vec<Other>> {
         let list = fs::read_dir(&self.processes);
         let list = list.with_context(|| format!("cannot read {}", self.processes.display()))?;
@@ -61,10 +68,12 @@ impl Host {
             let Ok(line) = fs::read_to_string(entry.path().join("cmdline")) else { continue };
             let words: Vec<_> = line.split_terminator('\0').map(str::to_owned).collect();
             let program = words.first().and_then(|first| Path::new(first).file_name()?.to_str());
-            if matches!(program, Some("resurgo" | "quorum"))
-                && words.iter().any(|word| WORKING.contains(&word.as_str()))
-            {
-                others.push(Other { process, words });
+            let is_proxy = program == Some("resurgo-proxy");
+            let works = || words.iter().any(|word| WORKING.contains(&word.as_str()));
+            if is_proxy || matches!(program, Some("resurgo" | "quorum")) && works() {
+                // Quorum starts it in the run's folder.
+                let proxy_of = fs::read_link(entry.path().join("cwd")).ok().filter(|_| is_proxy);
+                others.push(Other { process, words, proxy_of });
             }
         }
         Ok(others)

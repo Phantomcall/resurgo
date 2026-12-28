@@ -2,8 +2,10 @@
 
 use std::collections::BTreeMap;
 use std::fs;
+use std::net::SocketAddr;
 use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU8, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
@@ -19,13 +21,14 @@ use resurgo_quorum::run::ended::Ended;
 use resurgo_quorum::run::limits::Limits;
 use resurgo_quorum::run::plan::{Fault, Load, Plan};
 use resurgo_quorum::time::now_ns;
+use resurgo_quorum::watch::ProxyPlace;
 use serde_json::Value;
 use tempfile::TempDir;
 use tokio::net::TcpListener;
 use tokio::runtime::Runtime;
 
 use crate::demo::Demo;
-use crate::{lifeline, virtax};
+use crate::{lifeline, proxy, virtax};
 
 pub const KEY: &str = "vx_the-key-of-the-cluster";
 pub const RUN: &str = "r-20261228-150000";
@@ -54,6 +57,10 @@ pub enum Flaw {
     SnapshotsAreNeverReady,
     /// Our snapshots can't be removed.
     SnapshotsStay,
+    /// The strict proxy gives each reply to its client at once.
+    ProxyHoldsNothing,
+    /// It ends as soon as it is started.
+    ProxyDoesNotStart,
 }
 
 /// Something that virtax has, as it answers it.
@@ -86,6 +93,7 @@ pub struct Now {
 pub struct Cluster {
     pub now: Arc<Mutex<Now>>,
     pub quorum: Quorum,
+    pub plan: Plan,
     folder: TempDir,
     /// The programs' questions are answered in here.
     _answers: Runtime,
@@ -96,7 +104,7 @@ impl Cluster {
         let folder = tempfile::tempdir().unwrap();
         let path = |name: &str| folder.path().join(name);
         let bin = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/run/bin");
-        for program in ["vx", "power", "ssh", "resurgo"] {
+        for program in ["vx", "power", "ssh", "resurgo", "resurgo-proxy"] {
             symlink(bin.join(program), path(program)).unwrap();
         }
         for name in ["files", "processes"] {
@@ -122,6 +130,9 @@ impl Cluster {
         fs::write(path("address"), listener.local_addr().unwrap().to_string()).unwrap();
         let router = Router::new().route("/{program}", post(answer)).with_state(now.clone());
         answers.spawn(async { axum::serve(listener, router).await.unwrap() });
+        // The ports are always the same, so each cluster has an address of this computer for itself.
+        static NEXT: AtomicU8 = AtomicU8::new(0);
+        let here = [127, 1 + (std::process::id() % 250) as u8, 0, 1 + NEXT.fetch_add(1, Ordering::Relaxed)];
         let quorum = Quorum {
             lab: Lab {
                 vx: Vx::new(&path("vx"), &path("key")).unwrap(),
@@ -131,6 +142,11 @@ impl Cluster {
             },
             root: path("repository"),
             lifeline: path("resurgo"),
+            proxy: ProxyPlace {
+                program: path("resurgo-proxy"),
+                clients: SocketAddr::new(here.into(), 7701),
+                control: SocketAddr::new(here.into(), 7700),
+            },
             notes: path("notes"),
             limits: Limits {
                 service: Duration::from_secs(20),
@@ -146,15 +162,22 @@ impl Cluster {
                 pool_bytes: 20 << 30,
             },
         };
-        Self { now, quorum, folder, _answers: answers }
+        Self { now, quorum, plan: Self::plan(), folder, _answers: answers }
     }
 
     pub fn plan() -> Plan {
         Plan {
             fault_after_ms: 1_500,
             load: Load { clients: 4, timeout_ms: 500, pause_ms: 60, value_bytes: 64 },
-            ..Plan::new(RUN.into(), Fault::Power, 7, "332681c0a1b2".into())
+            ..Plan::new(RUN.into(), Fault::Power, false, 7, "332681c0a1b2".into())
         }
+    }
+
+    /// Each client waits much longer than a snapshot takes. Otherwise, they would all write during every second one, and
+    /// if the cut comes after one without writes, nothing is at risk. So many of them, because the cut can also be slow.
+    pub fn strict_plan() -> Plan {
+        let load = Load { clients: 40, timeout_ms: 5_000, pause_ms: 1_500, value_bytes: 64 };
+        Plan { strict: true, fault_after_ms: 4_000, load, ..Self::plan() }
     }
 
     pub fn run(&self) -> anyhow::Result<Judgement> {
@@ -169,7 +192,7 @@ impl Cluster {
     }
 
     pub fn end(&self, stop: impl Future<Output = ()>) -> anyhow::Result<Ended> {
-        Runtime::new().unwrap().block_on(self.quorum.run(&Self::plan(), stop))
+        Runtime::new().unwrap().block_on(self.quorum.run(&self.plan, stop))
     }
 
     pub fn now(&self) -> MutexGuard<'_, Now> {
@@ -232,6 +255,11 @@ async fn answer(
                 false => Err("no route to host".into()),
             },
             ("kernel", [server]) => Ok(kernel(&state, name_of(server))),
+            ("proxy", _) if state.flaw == Flaw::ProxyDoesNotStart => Err("error: cannot listen".into()),
+            ("proxy", [process, words @ ..]) => {
+                proxy::start(state.flaw, process, words);
+                Ok(String::new())
+            }
             ("lifeline", [process, settings]) => {
                 lifeline::start(now.clone(), process, Path::new(settings));
                 Ok(String::new())

@@ -52,19 +52,26 @@ pub struct Load {
 }
 
 impl Plan {
-    /// A normal run, not a strict one.
-    pub fn new(run: String, fault: Fault, seed: u64, commit: String) -> Self {
+    pub fn new(run: String, fault: Fault, strict: bool, seed: u64, commit: String) -> Self {
         Self {
             run,
             fault,
-            strict: false,
+            strict,
             seed,
             commit,
             worker: "worker-0".into(),
             fault_after_ms: fault_after_ms(seed),
             // About 16 writes a second. That is enough to see a loss, and keeps a run's files small enough for git.
-            // After a cut, a client waits for an answer that never comes, so the time limit is short.
-            load: Load { clients: 8, timeout_ms: 2_000, pause_ms: 1_000, value_bytes: 64 },
+            // After a cut, a client waits for an answer that never comes, so the time limit is short. The strict proxy
+            // does answer: it holds a reply on purpose, and drops it once there is a new copy. That makes each client
+            // slower, and there is a new snapshot every half second. So it takes more of them, or in some runs no write
+            // is at risk at the moment of the fault, and then nobody knows whether the proxy is any good.
+            load: Load {
+                clients: if strict { 24 } else { 8 },
+                timeout_ms: if strict { 60_000 } else { 2_000 },
+                pause_ms: 1_000,
+                value_bytes: 64,
+            },
             replay_of: None,
         }
     }

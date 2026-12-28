@@ -16,7 +16,7 @@ use crate::history::Answer;
 use crate::http::Http;
 use crate::keep::{Counted, Folder, Moments};
 use crate::time::now_ns;
-use crate::watch::{self, Lifeline};
+use crate::watch::{self, Lifeline, Proxy};
 
 impl Quorum {
     pub(super) async fn carry_out(&self, plan: &Plan, folder: &Folder) -> Result<()> {
@@ -26,7 +26,13 @@ impl Quorum {
 
         say(&format!("run {}: making a machine on {}", plan.run, plan.worker));
         let service = service::make(lab, plan, limits).await?;
-        let mut lifeline = Lifeline::start(lab, &self.lifeline, &self.notes(plan), plan.strict, folder)?;
+        // Before Lifeline, which looks for it at once.
+        let proxy = match plan.strict {
+            true => Some(self.strict_proxy(&service, folder).await?),
+            false => None,
+        };
+        let control = proxy.as_ref().map(|_| self.proxy.control);
+        let lifeline = Lifeline::start(lab, &self.lifeline, &self.notes(plan), control, folder)?;
         let protected = service::protected(lab, plan, limits).await;
         protected.with_context(|| format!("see {}", folder.path(Folder::LIFELINE_LOG).display()))?;
         moments.clock = Some(lab.servers.clock("ctl-0").await?);
@@ -37,8 +43,10 @@ impl Quorum {
         let label = service::snapshots(plan);
         let snapshots = watch::snapshots(&lab.vx, label.clone());
         let host = watch::host(folder.lines(Folder::HOST)?);
+        // Past the strict proxy, because it asks whether the service is back, and not whether a write is safe.
         let probe = watch::probe(&service.public, folder.lines(Folder::PROBE)?)?;
-        let load = watch::load(plan, &service.public, folder.lines(Folder::HISTORY)?);
+        let entrance = proxy.as_ref().map_or(service.public.clone(), |_| self.proxy.clients.to_string());
+        let load = watch::load(plan, &entrance, folder.lines(Folder::HISTORY)?);
         let after = Duration::from_millis(plan.fault_after_ms);
         say(&format!("it is protected. The clients write, and the fault comes in {:.1} s", after.as_secs_f32()));
         sleep(after).await;
@@ -63,15 +71,24 @@ impl Quorum {
         let (clients, probes) = (load.stop().await?, probe.stop().await?);
         host.stop().await?;
         // Neither is an error of the run: the judge decides whether the promises were kept all the same.
-        if let Some(status) = lifeline.ended()? {
-            say(&format!("Lifeline ended by itself ({status}). See {}", folder.path(Folder::LIFELINE_LOG).display()));
-        } else if let Err(error) = lifeline.stop(limits.stopping).await {
-            say(&format!("{error:#}"));
+        if let Err(error) = lifeline.stop(limits.stopping).await {
+            say(&format!("{error:#}. See {}", folder.path(Folder::LIFELINE_LOG).display()));
+        }
+        if let Some(proxy) = proxy
+            && let Err(error) = proxy.stop(limits.stopping).await
+        {
+            say(&format!("{error:#}. See {}", folder.path(Folder::PROXY_LOG).display()));
         }
         // Only now, because this has to come after the last write of all.
         self.read_log(&service, folder).await?;
         moments.counted = Some(Counted { clients, direct: direct.counted, probes });
         save(&moments)
+    }
+
+    async fn strict_proxy(&self, service: &Service, folder: &Folder) -> Result<Proxy> {
+        say("strict mode: no write is confirmed before a snapshot has it");
+        let proxy = Proxy::start(&self.proxy, &service.public, folder).await;
+        proxy.with_context(|| format!("see {}", folder.path(Folder::PROXY_LOG).display()))
     }
 
     /// Where Lifeline keeps its notes about this run.

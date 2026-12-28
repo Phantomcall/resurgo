@@ -48,9 +48,10 @@ fn everything_that_is_wrong_is_told_at_once() {
     );
 }
 
-/// A second Lifeline would work on the same machine, and a second Quorum would cut the same worker.
+/// A second Lifeline would work on the same machine, and a second Quorum would cut the same worker. A strict proxy is
+/// there only for a run.
 #[test]
-fn another_lifeline_or_quorum_has_to_end_first() {
+fn whoever_works_on_the_cluster_has_to_end_first() {
     let cluster = Cluster::new(Flaw::None);
     let process = |number: &str, line: &str| {
         let folder = cluster.path("processes").join(number);
@@ -61,6 +62,7 @@ fn another_lifeline_or_quorum_has_to_end_first() {
     process("102", "/home/boxd/resurgo/target/release/quorum\0run\0--fault\0power\0");
     process("106", "quorum\0replay\0r-20261228-175805\0");
     process("107", "target/release/quorum\0demo\0");
+    process("109", "target/release/resurgo-proxy\0--target\x0010.77.0.100:30001\0");
     // None of these does anything to the cluster.
     process("108", "quorum\0clean\0r-20261228-175805\0");
     process("103", "target/release/resurgo\0status\0");
@@ -80,6 +82,7 @@ fn another_lifeline_or_quorum_has_to_end_first() {
             "- this is still running, and has to end first: quorum replay r-20261228-175805",
             "- this is still running, and has to end first: target/release/quorum demo",
             "- this is still running, and has to end first: target/release/resurgo --config /tmp/x.toml run",
+            "- this is still running, and has to end first: target/release/resurgo-proxy --target 10.77.0.100:30001",
         ]
     );
 }

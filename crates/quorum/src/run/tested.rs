@@ -5,15 +5,16 @@ use std::process::Command;
 
 use anyhow::{Context, Result, ensure};
 
-/// Builds Lifeline, which is quick when nothing changed. An old program under the name of a new version would make the
-/// whole run worthless.
+/// Builds Lifeline and the strict proxy, which is quick when nothing changed. An old program under the name of a new
+/// version would make the whole run worthless.
 pub fn build(root: &Path) -> Result<()> {
     // `cargo run` says where it is. It isn't always in the PATH.
     let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
     let mut command = Command::new(cargo);
-    command.args(["build", "--release", "--locked", "--quiet", "--package", "resurgo-lifeline"]).current_dir(root);
+    command.args(["build", "--release", "--locked", "--quiet"]);
+    command.args(["--package", "resurgo-lifeline", "--package", "resurgo-proxy"]).current_dir(root);
     let built = command.status().context("cannot start cargo")?;
-    ensure!(built.success(), "cannot build Lifeline");
+    ensure!(built.success(), "cannot build Lifeline and the strict proxy");
     Ok(())
 }
 

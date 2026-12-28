@@ -9,9 +9,9 @@ use super::Stop;
 use crate::history::Totals;
 use crate::run::plan::Plan;
 
-pub(super) fn plan(plan: &Plan, service: &str) -> resurgo_load::Plan {
+pub(super) fn plan(plan: &Plan, target: &str) -> resurgo_load::Plan {
     resurgo_load::Plan {
-        target: format!("http://{service}"),
+        target: format!("http://{target}"),
         run: plan.run.clone(),
         clients: plan.load.clients,
         prefix: "c".into(),

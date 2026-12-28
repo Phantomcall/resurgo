@@ -20,7 +20,7 @@ pub mod replay;
 mod say;
 mod service;
 pub mod tested;
-mod wait;
+pub(crate) mod wait;
 mod worker;
 
 use std::path::PathBuf;
@@ -30,6 +30,7 @@ use anyhow::{Context, Result, anyhow};
 use crate::judge::Judgement;
 use crate::keep::{Folder, conclude};
 use crate::lab::Lab;
+use crate::watch::ProxyPlace;
 use ended::Ended;
 use limits::Limits;
 use plan::Plan;
@@ -42,6 +43,8 @@ pub struct Quorum {
     pub root: PathBuf,
     /// The program under test.
     pub lifeline: PathBuf,
+    /// In strict mode, this one is tested too.
+    pub proxy: ProxyPlace,
     /// Where each run gets a folder for Lifeline's own notes.
     pub notes: PathBuf,
     pub limits: Limits,
@@ -52,7 +55,7 @@ impl Quorum {
     ///
     /// An error means that the run didn't begin, and that nothing in the cluster was touched.
     pub async fn run(&self, plan: &Plan, stop: impl Future<Output = ()>) -> Result<Ended> {
-        ready::check(&self.lab, plan, &self.notes, &self.limits).await?;
+        ready::check(self, plan).await?;
         let folder = Folder::create(&self.root, &plan.run)?;
         folder.write_json(Folder::PLAN, plan)?;
         let went = tokio::select! {

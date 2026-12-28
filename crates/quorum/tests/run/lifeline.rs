@@ -9,7 +9,9 @@ use std::time::Duration;
 
 use jiff::Timestamp;
 use resurgo_lifeline::config::Config;
+use resurgo_lifeline::proxy::{Call, Http, Proxy};
 use serde_json::{Value, json};
+use tokio::runtime::Runtime;
 
 use crate::cluster::{Flaw, Now, RUN};
 use crate::demo::{Demo, copy_files};
@@ -25,56 +27,110 @@ const ID: &str = "rec_1798470000000";
 pub fn start(now: Arc<Mutex<Now>>, process: &str, settings: &Path) {
     let process = Path::new("/proc").join(process);
     // The real one's own code reads the settings.
-    let recoveries = Config::read(settings).unwrap().state_dir.join("recoveries");
+    let config = Config::read(settings).unwrap();
+    let recoveries = config.state_dir.join("recoveries");
+    let mut strict = config.strict.then(|| Strict::new(&config.proxy));
     std::thread::spawn(move || {
         let flaw = now.lock().unwrap().flaw;
+        strict.iter().for_each(|strict| strict.tell(Call::Recovered));
         while process.exists() {
-            let dead = {
+            strict.iter_mut().for_each(Strict::starting);
+            let (taken, dead) = {
                 let mut now = now.lock().unwrap();
-                if now.service.is_some() {
-                    snapshot(&mut now);
-                }
-                !now.is_on("worker-0") && now.flaw != Flaw::LifelineSleeps && !recoveries.exists()
+                let taken = now.service.is_some().then(|| snapshot(&mut now, strict.is_none()));
+                (taken, !now.is_on("worker-0") && now.flaw != Flaw::LifelineSleeps && !recoveries.exists())
             };
-            // Before it acts, it has to be sure that the worker is dead.
-            sleep(Duration::from_millis(400));
+            // Before it acts, it has to be sure that the worker is dead. In strict mode, this is also how long a snapshot
+            // takes. If one could begin and end while the power is being cut, no write would be at risk.
+            sleep(Duration::from_millis(if strict.is_some() { 1_000 } else { 400 }));
+            if let (Some(strict), Some(id)) = (&strict, taken)
+                && finish(&mut now.lock().unwrap(), &id)
+            {
+                strict.tell(Call::Ready(strict.number));
+            }
             if dead && flaw == Flaw::LifelineCrashes {
                 Command::new("kill").args(["-9", process.file_name().unwrap().to_str().unwrap()]).status().unwrap();
                 return;
             }
             if dead && process.exists() {
-                recover(&now, &recoveries);
+                recover(&now, &recoveries, strict.is_some());
+                strict.iter().for_each(|strict| strict.tell(Call::Recovered));
             }
         }
     });
 }
 
-/// Takes one, and removes all but the newest three.
-fn snapshot(now: &mut Now) {
+/// What it tells the strict proxy, with the real one's own code.
+struct Strict {
+    proxy: Http,
+    runtime: Runtime,
+    number: u64,
+}
+
+impl Strict {
+    fn new(address: &str) -> Self {
+        Self { proxy: Http::new(address).unwrap(), runtime: Runtime::new().unwrap(), number: 0 }
+    }
+
+    /// Without an answer, no reply is released. Then the test fails.
+    fn tell(&self, call: Call) {
+        let _ = self.runtime.block_on(self.proxy.send(call));
+    }
+
+    fn starting(&mut self) {
+        self.number += 1;
+        self.tell(Call::Starting(self.number));
+    }
+}
+
+/// Takes one, and removes all but the newest three. The real one needs a moment until it is `ready`. That only matters in
+/// strict mode, where nearly every write is made during a snapshot.
+fn snapshot(now: &mut Now, ready: bool) -> String {
     now.count += 1;
     let (id, made) = (format!("pnt_{}", now.count), Timestamp::now().to_string());
     copy_files(&now.service.as_ref().unwrap().2, &now.files.join(&id));
     let labels = json!({ "resurgo/machine": RUN });
-    let ready = now.flaw != Flaw::SnapshotsAreNeverReady;
+    let ready = ready && now.flaw != Flaw::SnapshotsAreNeverReady;
     virtax::add(now, "point", json!({ "id": id, "name": "resurgo", "labels": labels, "made": made, "ready": ready }));
+    remove_old(now);
+    id
+}
+
+fn remove_old(now: &mut Now) {
     let kept = if now.flaw == Flaw::VirtaxIsSilentEarly && now.cut_ns > 0 { usize::MAX } else { 3 };
-    let points = points(now);
-    for old in points.iter().rev().skip(kept) {
+    for old in points(now).iter().rev().skip(kept) {
         virtax::remove(now, old).unwrap();
     }
 }
 
-/// The ids of our machine's snapshots, the newest last.
+/// Makes it ready, unless its worker has died since it began. Then it never will be.
+fn finish(now: &mut Now, id: &str) -> bool {
+    let point = now.things.iter_mut().find(|thing| thing.json["id"] == *id);
+    let (Some(point), true) = (point, now.service.is_some()) else { return false };
+    point.json["ready"] = true.into();
+    remove_old(now);
+    true
+}
+
+/// The ids of our machine's snapshots that are ready, the newest last.
 fn points(now: &Now) -> Vec<String> {
-    let ours =
-        now.things.iter().filter(|thing| thing.kind == "point" && thing.json["labels"]["resurgo/machine"] == RUN);
+    let ours = now.things.iter().filter(|thing| {
+        thing.kind == "point" && thing.json["labels"]["resurgo/machine"] == RUN && thing.json["ready"] != false
+    });
     ours.map(|thing| thing.json["id"].as_str().unwrap().to_owned()).collect()
 }
 
-fn recover(now: &Mutex<Now>, recoveries: &Path) {
-    // The first try is with the newest one, and the second with the oldest one. So something is always lost.
-    let points = points(&now.lock().unwrap());
-    let [point, _, newest] = &points[..] else { panic!("too few snapshots: {points:?}") };
+fn recover(now: &Mutex<Now>, recoveries: &Path, strict: bool) {
+    let points = {
+        let mut now = now.lock().unwrap();
+        // The newest one is needed now, and it can be too new to be noted already. The real one takes much longer.
+        now.silent &= !strict;
+        points(&now)
+    };
+    // The first try is with the newest one, and the second with the oldest one. So something is always lost. In strict
+    // mode, that may not happen, so it is the newest one again.
+    let [oldest, _, newest] = &points[..] else { panic!("too few snapshots: {points:?}") };
+    let point = if strict { newest } else { oldest };
     fs::create_dir_all(recoveries).unwrap();
     let mut record: Value = serde_json::from_str(REAL).unwrap();
     for (key, value) in [("id", ID), ("machine", RUN), ("point", point), ("result", "running")] {
@@ -118,8 +174,9 @@ fn recover(now: &Mutex<Now>, recoveries: &Path) {
     sleep(Duration::from_millis(300));
     let mut now = now.lock().unwrap();
     now.silent = false;
-    if now.flaw != Flaw::VirtaxIsSilentEarly {
-        // It is old, so Lifeline removes it as soon as nobody needs it. Then nobody can ask about it any more.
+    if !strict && now.flaw != Flaw::VirtaxIsSilentEarly {
+        // It is old, so Lifeline removes it as soon as nobody needs it. Then nobody can ask about it any more. In strict
+        // mode it is the newest one, and goes when there are three newer ones.
         virtax::remove(&mut now, point).unwrap();
     }
 }

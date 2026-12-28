@@ -12,7 +12,8 @@ use super::Stop;
 use crate::keep::Snapshot;
 use crate::lab::Vx;
 
-/// Lifeline keeps each snapshot for at least 10 seconds.
+/// Lifeline keeps the newest three. In strict mode, that is only a second or two each, and some are never noted. But
+/// the worker's death ends that, and the last three then stay until the recovery is done.
 const EVERY: Duration = Duration::from_millis(500);
 
 pub(super) async fn note(vx: Vx, label: String, mut stop: Stop) -> Result<Vec<Snapshot>> {

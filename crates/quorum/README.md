@@ -4,7 +4,7 @@
 
 Lifeline claims that it can save machines from a dead server. Quorum tries to prove that false. When it honestly can't, that is our proof.
 
-Isaac owns it, together with [`scripts/`](../../scripts/README.md) (Q1 to Q8 in the [PRD](../../docs/Resurgo-PRD.pdf)). **It is being built now.** It makes and judges whole runs with a power cut. The other two faults, strict mode and `quorum demo` come next. This page says what we are building and why.
+Isaac owns it, together with [`scripts/`](../../scripts/README.md) (Q1 to Q8 in the [PRD](../../docs/Resurgo-PRD.pdf)). **It is being built now.** It makes and judges whole runs with a power cut. Strict mode works with a pretend cluster, and comes to the real one next. Then come `quorum demo` and the other two faults. This page says what we are building and why.
 
 ## What it is not
 
@@ -32,7 +32,7 @@ Isaac owns it, together with [`scripts/`](../../scripts/README.md) (Q1 to Q8 in 
 ## One run
 
 1. **Prepare.** Both workers are healthy. The demo service runs, is protected, and has ready snapshots.
-2. **Load.** Clients write numbered records and log every call. A probe asks the service for `GET /memory` every 200 ms, and waits 1 second at most. In strict mode, each client waits a random moment between writes (`--pause 1s`). Without it they all write at once, just before a snapshot, and a broken proxy goes unnoticed.
+2. **Load.** Clients write numbered records and log every call. A probe asks the service for `GET /memory` every 200 ms, and waits 1 second at most. In strict mode, the clients write through the proxy, but the probe goes past it. There are 24 clients and not 8, and each waits a random moment between writes (`--pause 1s`). Without that they all write at once, just before a snapshot, and a broken proxy goes unnoticed.
 3. **Break.** Quorum causes one fault, at the moment that the seed gives.
 4. **Wait.** Lifeline recovers with no help, or a time limit ends the run.
 5. **Bring the old worker back.** The old copy must not come back with it. So Quorum asks that worker's kernel how many machines it runs, and writes straight to the old copy's address.
@@ -103,11 +103,12 @@ quorum demo
 quorum clean <run-id>
 ```
 
-So far, `quorum run --fault power [--seed N]`, `quorum replay` and `quorum clean` work.
+So far, `quorum run --fault power [--strict] [--seed N]`, `quorum replay` and `quorum clean` work.
 
 - **`quorum run`** first checks that the cluster is healthy, has enough free space, that nobody else works on it, and that no earlier run left anything in it. If not, it says what is wrong and changes nothing. It removes what it made, however it ends. It exits with 0 if every promise was kept, 1 if not, 2 if there is no verdict, and 3 if cleaning up failed, whatever the verdict is. Then the last line says what to do.
+- **`--strict`** also tests [the strict proxy](../proxy/README.md). Quorum builds it, starts it on ports 7700 and 7701 of `127.0.0.1`, and stops it at the end. What it said is in the run's `proxy.log`. If it doesn't start, the run breaks off before the fault.
 - **`quorum replay`** makes a new run from a saved one's plan. The old run isn't changed. The code can be newer than the old run's, and then Quorum says so.
-- **`quorum clean`** is only for a run whose Quorum was killed, or failed to clean up. It also stops that run's Lifeline, which works on without Quorum. It refuses while any other Quorum or Lifeline runs.
+- **`quorum clean`** is only for a run whose Quorum was killed, or failed to clean up. It also stops that run's Lifeline and strict proxy, which work on without Quorum. It refuses while any other Quorum, Lifeline or strict proxy runs.
 
 A run that broke off has no `summary.json`, but a `broke-off.txt` that says why. We [stopped three real runs](../../results/manual-2026-12-28-stopped-runs/README.md) in the middle of a recovery, and nothing was left in the cluster after any of them.
 
@@ -179,6 +180,8 @@ From virtax 0.1.21's docs and source and our own scripts, read on 27 December. T
 **The new copy takes over the old one's address.** In [`names-195654`](../../results/manual-2026-12-26-review-fixes/names-195654/log), `shop-0` stayed at `10.128.0.4` with the same memory through every power cut. Only the cluster's own servers may open a connection to a machine's own address. The host is not one of them, so we ask from ctl-0. That worked in all five runs of 28 December.
 
 **A history compresses to a ninth.** One minute at 1,900 writes a second is 17 MB, or 1.9 MB compressed (measured on made-up lines in the same format). Over 40 runs that is still 76 MB. At 200 writes a second it would be about 8 MB. With `--pause 1s`, 8 clients write at most about 16 times a second, so size is no problem there: a whole saved run is about 240 kB, or 10 MB for 40 of them.
+
+**Strict mode needs more clients.** Promise 5 is only checked if a write was sent between the restored snapshot and the fault. But a client in strict mode mostly waits. We calculated how often no write comes in time, for snapshots that take 0.4 to 6 s: in 1 to 4 % of the runs with 8 clients, and in at most 1.5 % with 24. Such a run doesn't pass. **This is not measured on a cluster yet.**
 
 **Others judge as we plan to.** [Jepsen](https://github.com/jepsen-io/jepsen), the best-known tool of this kind, also tells confirmed, failed and unknown calls apart, and answers "unknown" when the data was never read back. It also reports writes that nobody sent. We do that too.
 

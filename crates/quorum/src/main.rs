@@ -16,6 +16,7 @@ use resurgo_quorum::run::ended::{self, Ended};
 use resurgo_quorum::run::limits::Limits;
 use resurgo_quorum::run::plan::{Fault, Plan};
 use resurgo_quorum::run::{Quorum, fault, name, replay, say, tested};
+use resurgo_quorum::watch::ProxyPlace;
 
 #[derive(Parser)]
 #[command(
@@ -46,6 +47,9 @@ enum Command {
     Run {
         #[arg(long)]
         fault: Fault,
+        /// Confirm no write before a snapshot has it. Then none that was confirmed may be lost.
+        #[arg(long)]
+        strict: bool,
         /// Decides when the fault comes. The same seed always gives the same moment. Any if not given.
         #[arg(long)]
         seed: Option<u64>,
@@ -60,7 +64,7 @@ enum Command {
 async fn main() -> ExitCode {
     let Arguments { places, command } = Arguments::parse();
     let done = match command {
-        Command::Run { fault, seed } => run(places, fault, seed).await,
+        Command::Run { fault, strict, seed } => run(places, fault, strict, seed).await,
         Command::Replay { run } => replay(places, &run).await,
         Command::Clean { run } => places.clean(&run).await.map(|()| 0),
     };
@@ -71,13 +75,13 @@ async fn main() -> ExitCode {
     code.into()
 }
 
-async fn run(places: Places, fault: Fault, seed: Option<u64>) -> Result<u8> {
+async fn run(places: Places, fault: Fault, strict: bool, seed: Option<u64>) -> Result<u8> {
     fault::known(fault)?;
     let quorum = places.quorum()?;
     // Small enough to type, and for programs that keep numbers as fractions.
     let seed = seed.unwrap_or_else(|| RandomState::new().hash_one(0) % 1_000_000);
     let commit = version(&quorum)?;
-    let plan = Plan::new(name::new(), fault, seed, commit);
+    let plan = Plan::new(name::new(), fault, strict, seed, commit);
     make(&quorum, &plan).await
 }
 
@@ -134,6 +138,12 @@ impl Places {
         Ok(Quorum {
             lab: Lab::find(&root, &cluster, &home.join(".local/bin/vx"))?,
             lifeline: root.join("target/release/resurgo"),
+            // The clients run on this host too, so nobody else has to reach it.
+            proxy: ProxyPlace {
+                program: root.join("target/release/resurgo-proxy"),
+                clients: ([127, 0, 0, 1], 7701).into(),
+                control: ([127, 0, 0, 1], 7700).into(),
+            },
             root,
             notes: cluster.join("quorum"),
             limits: Limits::default(),

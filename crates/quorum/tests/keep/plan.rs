@@ -22,8 +22,13 @@ fn the_moments_are_spread_over_the_whole_time() {
 /// The report counts normal and strict runs apart, so a plan has to say the truth about itself.
 #[test]
 fn a_new_plan_follows_from_its_seed() {
-    let plan = Plan::new("r-1".into(), Fault::Power, 7, "abc".into());
-    assert_eq!((plan.seed, plan.fault_after_ms, plan.strict), (7, 10_888, false));
+    let plan = |strict| Plan::new("r-1".into(), Fault::Power, strict, 7, "abc".into());
+    let (normal, strict) = (plan(false), plan(true));
+    assert_eq!((normal.seed, normal.fault_after_ms, normal.strict), (7, 10_888, false));
+    assert_eq!((strict.seed, strict.fault_after_ms, strict.strict), (7, 10_888, true));
+    // The strict proxy holds a reply for up to a whole recovery. A client that gives up sooner is told nothing.
+    assert_eq!((normal.load.timeout_ms, strict.load.timeout_ms), (2_000, 60_000));
+    assert_eq!((normal.load.clients, strict.load.clients), (8, 24));
 }
 
 #[test]

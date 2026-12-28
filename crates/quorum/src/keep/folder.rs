@@ -30,6 +30,8 @@ impl Folder {
     /// The settings that Lifeline ran with, and what it said.
     pub const LIFELINE: &str = "lifeline.toml";
     pub const LIFELINE_LOG: &str = "lifeline.log";
+    /// What the strict proxy said. Only a run in strict mode has one.
+    pub const PROXY_LOG: &str = "proxy.log";
     /// The service's whole log, exactly as it answered.
     pub const STORED: &str = "stored.json";
     /// Lifeline's own record of the recovery. The report makes the run's timeline from it.

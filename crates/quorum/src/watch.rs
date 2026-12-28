@@ -4,9 +4,12 @@ mod host;
 mod lifeline;
 mod load;
 mod probe;
+mod program;
+mod proxy;
 mod snapshots;
 
 pub use lifeline::{Lifeline, Recovery};
+pub use proxy::{Proxy, ProxyPlace};
 
 use std::fs::File;
 
@@ -57,9 +60,9 @@ impl Stop {
     }
 }
 
-/// Starts the load clients. They write to `service`, such as 10.77.0.100:30001, and say what they counted themselves.
-pub fn load(plan: &Plan, service: &str, history: File) -> Watch<Totals> {
-    let plan = load::plan(plan, service);
+/// Starts the load clients. They write to `target`, such as 10.77.0.100:30001, and say what they counted themselves.
+pub fn load(plan: &Plan, target: &str, history: File) -> Watch<Totals> {
+    let plan = load::plan(plan, target);
     Watch::start(|stop| load::write(plan, history, stop))
 }
 
