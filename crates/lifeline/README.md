@@ -59,7 +59,7 @@ It fits in 80 columns, and says the same without colour. Set `NO_COLOR=1` to tur
 With `strict = true`, no client gets a reply before a snapshot covers it. A proxy holds the replies, and Lifeline tells it when each snapshot starts and is ready.
 
 - Lifeline calls the proxy at `proxy`, an optional setting in `resurgo.toml`. The default is `http://127.0.0.1:7700`.
-- It covers one protected machine, because the proxy's calls do not say which machine a snapshot is of. With more than one, Lifeline logs an ALERT and releases no reply.
+- It covers one protected machine, because the proxy's calls do not say which machine a snapshot is of. With more than one, Lifeline logs an ALERT and releases no reply, and `status` says so first.
 - If the proxy does not answer within a second, snapshots continue and no reply is released.
 - The newest point that released replies is saved in `state_dir/released.json`. While strict mode is on, no older point is restored. To restore one anyway, set `strict = false`. That loses confirmed writes.
 - It is slow. See the measurements in [results/](../../results/manual-2026-12-26-lifeline/README.md).
