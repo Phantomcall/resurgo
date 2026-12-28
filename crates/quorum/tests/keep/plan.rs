@@ -1,0 +1,28 @@
+//! The seed decides when the fault begins.
+
+use resurgo_quorum::run::plan::{Plan, fault_after_ms};
+
+/// If one of these ever changes, `quorum replay` no longer repeats the runs that were saved before.
+#[test]
+fn a_seed_always_gives_the_same_moment() {
+    assert_eq!([0, 1, 7, u64::MAX].map(fault_after_ms), [13_262, 16_004, 10_888, 11_074]);
+}
+
+#[test]
+fn the_moments_are_spread_over_the_whole_time() {
+    let moments: Vec<_> = (0..1_000).map(fault_after_ms).collect();
+    assert!(moments.iter().all(|ms| (10_000..=20_000).contains(ms)));
+    // Every second of the ten gets its share. Exactly even would be 100 for each.
+    for second in 10..20 {
+        let share = moments.iter().filter(|ms| *ms / 1_000 == second).count();
+        assert!((60..=140).contains(&share), "{share} of 1000 between second {second} and the next");
+    }
+}
+
+#[test]
+fn a_plan_is_read_back_as_it_was() {
+    let plan = crate::saved::plan(true);
+    let text = serde_json::to_string(&plan).unwrap();
+    assert!(text.contains(r#""fault":"power""#), "{text}");
+    assert_eq!(serde_json::from_str::<Plan>(&text).unwrap(), plan);
+}

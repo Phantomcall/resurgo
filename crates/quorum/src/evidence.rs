@@ -1,5 +1,7 @@
 //! What one run recorded. The judge sees this and nothing else.
 
+use serde::{Deserialize, Serialize};
+
 use crate::history::Call;
 use crate::stored::Stored;
 
@@ -7,7 +9,7 @@ use crate::stored::Stored;
 /// needs it.
 ///
 /// Every time is in nanoseconds since 1970 on the host's clock, as in the history.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Evidence {
     /// Whether the run was in strict mode.
     pub strict: bool,
@@ -31,7 +33,7 @@ pub struct Evidence {
 }
 
 /// One request of the probe.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Probe {
     pub start_ns: u64,
     pub end_ns: u64,
@@ -40,7 +42,7 @@ pub struct Probe {
 }
 
 /// The old worker after its power was on again. By then, virtax sees it as healthy and had time to start a machine.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Returned {
     pub back_ns: u64,
     /// How many machines its kernel runs. Virtax's own list isn't proof: it says what should be there.

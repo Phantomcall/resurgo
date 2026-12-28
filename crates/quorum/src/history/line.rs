@@ -1,6 +1,7 @@
-//! Turns one line of the history into a call, or says why it can't be one.
+//! Turns one line of the history into a call, or says why it can't be one. And makes such a line from a call.
 
 use serde::{Deserialize, Deserializer};
+use serde_json::json;
 
 use super::call::{Answer, Call};
 use crate::damage::not_agreed;
@@ -56,4 +57,17 @@ pub(super) fn parse(line: &str, run: &str) -> Result<Call, String> {
         (Outcome::Unknown, None) => Answer::Unknown,
     };
     Ok(Call { client: line.client, seq: line.seq, start_ns: line.start_ns, end_ns: line.end_ns, answer })
+}
+
+/// The line for a call, without its newline.
+pub fn line(call: &Call, run: &str) -> String {
+    let (result, index) = match call.answer {
+        Answer::Confirmed { index } => ("ok", Some(index)),
+        Answer::Failed => ("failed", None),
+        Answer::Unknown => ("unknown", None),
+    };
+    let Call { client, seq, start_ns, end_ns, .. } = call;
+    json!({ "run": run, "client": client, "seq": seq, "op": "write", "start_ns": start_ns, "end_ns": end_ns,
+            "result": result, "index": index })
+    .to_string()
 }

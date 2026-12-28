@@ -1,0 +1,59 @@
+//! What a run is going to do. It is worked out before anything starts, so that `quorum replay` can do the same again.
+
+use serde::{Deserialize, Serialize};
+
+/// The fault begins this long after the load, at the earliest and at the latest. Snapshots are 5 seconds apart, so over
+/// many seeds the cuts fall anywhere between two of them.
+const EARLIEST_MS: u64 = 10_000;
+const LATEST_MS: u64 = 20_000;
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Plan {
+    /// The run's name, and its folder's.
+    pub run: String,
+    pub fault: Fault,
+    pub strict: bool,
+    pub seed: u64,
+    /// The version of Resurgo that is tested.
+    pub commit: String,
+    /// The worker that the machine starts on, and that the fault hits.
+    pub worker: String,
+    /// How long after the load began the fault begins. It follows from the seed.
+    pub fault_after_ms: u64,
+    pub load: Load,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Fault {
+    Power,
+    Network,
+    Pause,
+}
+
+/// What the load clients do.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Load {
+    pub clients: usize,
+    /// How long a client waits for an answer.
+    pub timeout_ms: u64,
+    /// The longest wait after a confirmed write.
+    pub pause_ms: u64,
+    pub value_bytes: usize,
+}
+
+/// When the fault begins, in milliseconds after the load. The same seed always gives the same moment.
+pub fn fault_after_ms(seed: u64) -> u64 {
+    EARLIEST_MS + mix(seed) % (LATEST_MS - EARLIEST_MS + 1)
+}
+
+/// Turns seeds that are close, such as 7 and 8, into numbers that are not. This is SplitMix64, written out because a
+/// library may change what it gives for a seed, and then an old run could not be repeated.
+fn mix(seed: u64) -> u64 {
+    let mut z = seed.wrapping_add(0x9e37_79b9_7f4a_7c15);
+    z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+    z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+    z ^ (z >> 31)
+}
