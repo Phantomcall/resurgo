@@ -1,0 +1,116 @@
+{
+  "machines": [
+    {
+      "id": "mch_d4bbdb92fa47b8b6ac2f",
+      "inside": {
+        "args": [
+          "python3",
+          "-c",
+          "\"\"\"The machine that the test protects. It counts in memory, so its answers show whether the memory survived.\"\"\"\nimport http.server,json,threading,time,os\nn=0; boot=os.urandom(4).hex()\ndef tick():\n    global n\n    while True: time.sleep(.1); n+=1\nthreading.Thread(target=tick,daemon=True).start()\nclass H(http.server.BaseHTTPRequestHandler):\n    def do_GET(s):\n        b=json.dumps({\"counter\":n,\"boot\":boot}).encode()\n        s.send_response(200); s.send_header(\"Content-Length\",str(len(b))); s.end_headers(); s.wfile.write(b)\n    def log_message(*a): pass\nhttp.server.ThreadingHTTPServer((\"\",8080),H).serve_forever()"
+        ],
+        "command": [],
+        "env": {
+          "GPG_KEY": "7169605F62C751356D054A26A821E680E5FA6305",
+          "LANG": "C.UTF-8",
+          "PATH": "/usr/local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+          "PYTHON_SHA256": "abb0102e6d4ae027509bcb82327d9dd85515b44a3ba8ad538cfc5e9847029f68",
+          "PYTHON_VERSION": "3.13.18"
+        },
+        "envFrom": [],
+        "files": [],
+        "services": [],
+        "workdir": "/"
+      },
+      "labels": {},
+      "made": "2026-12-28T10:48:45.122791651Z",
+      "name": "shop-104749",
+      "needs": {
+        "architecture": "x86-64"
+      },
+      "on": "worker-1",
+      "phase": "running",
+      "shape": {
+        "cpus": 1,
+        "devices": [
+          {
+            "disk": "dsk_1254f141a1f4fb3536ca",
+            "kind": "block",
+            "name": "boot"
+          },
+          {
+            "address": "10.128.0.2",
+            "egress": true,
+            "kind": "net",
+            "name": "eth0",
+            "names": [],
+            "network": "net_d6b1a1f5a1100c420f84"
+          }
+        ],
+        "kind": "oci",
+        "memory": 536870912,
+        "most": {
+          "cpus": 1,
+          "memory": 536870912
+        }
+      },
+      "tags": [],
+      "wanted": "running"
+    },
+    {
+      "id": "mch_4c1da54bccf651cf354a",
+      "inside": {
+        "args": [
+          "python3",
+          "-c",
+          "\"\"\"The machine that the test protects. It counts in memory, so its answers show whether the memory survived.\"\"\"\nimport http.server,json,threading,time,os\nn=0; boot=os.urandom(4).hex()\ndef tick():\n    global n\n    while True: time.sleep(.1); n+=1\nthreading.Thread(target=tick,daemon=True).start()\nclass H(http.server.BaseHTTPRequestHandler):\n    def do_GET(s):\n        b=json.dumps({\"counter\":n,\"boot\":boot}).encode()\n        s.send_response(200); s.send_header(\"Content-Length\",str(len(b))); s.end_headers(); s.wfile.write(b)\n    def log_message(*a): pass\nhttp.server.ThreadingHTTPServer((\"\",8080),H).serve_forever()"
+        ],
+        "command": [],
+        "env": {
+          "GPG_KEY": "7169605F62C751356D054A26A821E680E5FA6305",
+          "LANG": "C.UTF-8",
+          "PATH": "/usr/local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+          "PYTHON_SHA256": "abb0102e6d4ae027509bcb82327d9dd85515b44a3ba8ad538cfc5e9847029f68",
+          "PYTHON_VERSION": "3.13.18"
+        },
+        "envFrom": [],
+        "files": [],
+        "services": [],
+        "workdir": "/"
+      },
+      "labels": {},
+      "made": "2026-12-28T10:55:30.783202728Z",
+      "name": "shop-105446",
+      "needs": {
+        "architecture": "x86-64"
+      },
+      "on": "worker-1",
+      "phase": "running",
+      "shape": {
+        "cpus": 1,
+        "devices": [
+          {
+            "disk": "dsk_9917b80a1c25ee19abdc",
+            "kind": "block",
+            "name": "boot"
+          },
+          {
+            "address": "10.128.0.3",
+            "egress": true,
+            "kind": "net",
+            "name": "eth0",
+            "names": [],
+            "network": "net_953dcc64a50eb4324acc"
+          }
+        ],
+        "kind": "oci",
+        "memory": 536870912,
+        "most": {
+          "cpus": 1,
+          "memory": 536870912
+        }
+      },
+      "tags": [],
+      "wanted": "running"
+    }
+  ]
+}

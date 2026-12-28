@@ -1,0 +1,17 @@
+{
+  "address": "10.77.0.100",
+  "from": [],
+  "id": "prt_c6ed74a6599cdcc37e2c",
+  "labels": {},
+  "made": "2026-12-28T11:09:29.843871457Z",
+  "name": "shop-110901",
+  "port": 37968,
+  "protocol": "tcp",
+  "range": "ports",
+  "tags": [],
+  "to": {
+    "machine": "mch_9c2430029b9fc17bfe40",
+    "net": "eth0",
+    "port": 8080
+  }
+}

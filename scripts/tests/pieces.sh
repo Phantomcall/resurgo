@@ -9,9 +9,10 @@ piece(){ (
 restored='case "$1 $2" in "point get") echo "{\"disks\":[{\"name\":\"boot\",\"disk\":\"d\"}]}";; *) echo "{\"id\":\"x\"}";; esac'
 both(){ printf '{"members":[{"kind":"worker","name":"worker-0","health":"%s"},{"kind":"worker","name":"worker-1","health":"%s"}]}' $1 $2; }      # <worker-0's health> <worker-1's>
 nth(){ echo >> $OUT/asked; [ $(wc -l < $OUT/asked) = $1 ]; }      # <n>: is this the nth question?
-expect passes "0 of 100"                 "a quiet cluster" piece quiet 'both alive alive'
-expect fails  "worker-0 is dead. If it is off, turn it on with: power on worker-0"  "a worker that an earlier test left off" piece quiet 'both dead alive'
-expect fails  "1 of 100"                 "one false alarm" piece quiet 'if nth 50; then both dead alive; else both alive alive; fi'
+expect passes "0 of 100"                 "a quiet cluster" piece quiet 'both alive alive' on
+expect fails  "worker-0 is off. Turn it on with: power on worker-0"  "a worker that an earlier test left off a moment ago" piece quiet 'both alive alive' off
+expect fails  "virtax says that worker-0 is dead"  "a worker that is on, but dead to virtax" piece quiet 'both dead alive' on
+expect fails  "1 of 100"                 "one false alarm" piece quiet 'if nth 50; then both dead alive; else both alive alive; fi' on
 expect fails  "still doesn't say"        "virtax never says that worker-0 is dead" piece power-cut 'both alive alive'
 expect passes "power off confirmed"      "virtax says that worker-0 is dead" piece power-cut 'both dead alive'
 expect fails  "worker-0 is back again"   "worker-0 is dead only for a moment" piece power-cut 'if nth 1; then both dead alive; else both alive alive; fi'
