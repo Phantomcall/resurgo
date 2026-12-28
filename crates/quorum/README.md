@@ -105,9 +105,9 @@ quorum clean <run-id>
 
 So far, `quorum run --fault power [--seed N]`, `quorum replay` and `quorum clean` work.
 
-- **`quorum run`** first checks that the cluster is healthy, has enough free space, and that nobody else works on it. If not, it says what is wrong and changes nothing. It removes what it made, however it ends. It exits with 0 if every promise was kept, 1 if not, and 2 if there is no verdict.
+- **`quorum run`** first checks that the cluster is healthy, has enough free space, that nobody else works on it, and that no earlier run left anything in it. If not, it says what is wrong and changes nothing. It removes what it made, however it ends. It exits with 0 if every promise was kept, 1 if not, 2 if there is no verdict, and 3 if cleaning up failed, whatever the verdict is. Then the last line says what to do.
 - **`quorum replay`** makes a new run from a saved one's plan. The old run isn't changed. The code can be newer than the old run's, and then Quorum says so.
-- **`quorum clean`** is only for a run whose Quorum was killed. It also stops that run's Lifeline, which works on without Quorum. It refuses while any other Quorum or Lifeline runs.
+- **`quorum clean`** is only for a run whose Quorum was killed, or failed to clean up. It also stops that run's Lifeline, which works on without Quorum. It refuses while any other Quorum or Lifeline runs.
 
 A run that broke off has no `summary.json`, but a `broke-off.txt` that says why. We [stopped three real runs](../../results/manual-2026-12-28-stopped-runs/README.md) in the middle of a recovery, and nothing was left in the cluster after any of them.
 

@@ -6,7 +6,7 @@ use std::time::Duration;
 use resurgo_quorum::time::now_ns;
 use serde_json::{Value, json};
 
-use crate::cluster::{Now, Thing};
+use crate::cluster::{Flaw, Now, Thing};
 use crate::demo::Demo;
 
 pub const STARTED_AT: &str = "2026-12-28T15:00:05.1Z";
@@ -52,8 +52,8 @@ pub fn answer(now: &mut Now, words: &[&str]) -> Result<String, String> {
             };
             let found: Vec<_> = now.things.iter().filter(wanted).map(|thing| &thing.json).collect();
             let kinds = format!("{kind}s");
-            // One good answer is enough to begin the run, but it is the only one.
-            let last = *kind == "point" && !found.is_empty() && now.cut_ns == 0;
+            // One good answer about our snapshots is enough to begin the run, but it is the only one.
+            let last = *kind == "point" && key.is_some() && !found.is_empty() && now.cut_ns == 0;
             let answer = json!({ kinds: found }).to_string();
             now.silent |= last && now.flaw.is_silent_early();
             Ok(answer)
@@ -81,6 +81,7 @@ pub fn answer(now: &mut Now, words: &[&str]) -> Result<String, String> {
             Ok(String::new())
         }
         ["machine", "remove", id, "--disks", "all"] => remove_machine(now, id),
+        ["point", "remove", _] if now.flaw == Flaw::SnapshotsStay => Err("error: the storage does not answer".into()),
         ["port", "release", id] | ["point" | "disk" | "network", "remove", id] => {
             let used =
                 |thing: &Thing| thing.json["disk"] == *id || (*id == "net_1" && thing.json["name"] == name_of(now, id));

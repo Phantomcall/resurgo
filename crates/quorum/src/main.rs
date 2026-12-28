@@ -7,14 +7,15 @@ use std::process::ExitCode;
 
 use anyhow::{Context, Result, anyhow};
 use clap::{Args, Parser, Subcommand};
-use jiff::Timestamp;
 use tokio::signal::unix::{SignalKind, signal};
 
+use resurgo_quorum::judge::Judgement;
 use resurgo_quorum::keep::Folder;
 use resurgo_quorum::lab::Lab;
+use resurgo_quorum::run::ended::{self, Ended};
 use resurgo_quorum::run::limits::Limits;
 use resurgo_quorum::run::plan::{Fault, Plan};
-use resurgo_quorum::run::{Quorum, fault, replay, say, tested};
+use resurgo_quorum::run::{Quorum, fault, name, replay, say, tested};
 
 #[derive(Parser)]
 #[command(
@@ -51,7 +52,7 @@ enum Command {
     },
     /// Make a saved run again: the same fault at the same moment, as a new run.
     Replay { run: String },
-    /// Remove what a run left in the cluster, if Quorum was killed before it could.
+    /// Remove what a run left in the cluster, if Quorum was killed before it could, or if it failed to.
     Clean { run: String },
 }
 
@@ -61,43 +62,33 @@ async fn main() -> ExitCode {
     let done = match command {
         Command::Run { fault, seed } => run(places, fault, seed).await,
         Command::Replay { run } => replay(places, &run).await,
-        Command::Clean { run } => places.clean(&run).await.map(|()| true),
+        Command::Clean { run } => places.clean(&run).await.map(|()| 0),
     };
-    match done {
-        Ok(true) => ExitCode::SUCCESS,
-        // A promise was broken.
-        Ok(false) => ExitCode::from(1),
-        // There is no verdict.
-        Err(error) => {
-            eprintln!("Error: {error:#}");
-            ExitCode::from(2)
-        }
-    }
+    let code = done.unwrap_or_else(|error| {
+        eprintln!("Error: {error:#}");
+        ended::code(None, false)
+    });
+    code.into()
 }
 
-async fn run(places: Places, fault: Fault, seed: Option<u64>) -> Result<bool> {
+async fn run(places: Places, fault: Fault, seed: Option<u64>) -> Result<u8> {
     fault::known(fault)?;
     let quorum = places.quorum()?;
     // Small enough to type, and for programs that keep numbers as fractions.
     let seed = seed.unwrap_or_else(|| RandomState::new().hash_one(0) % 1_000_000);
     let commit = version(&quorum)?;
-    let plan = Plan::new(name(), fault, seed, commit);
+    let plan = Plan::new(name::new(), fault, seed, commit);
     make(&quorum, &plan).await
 }
 
-async fn replay(places: Places, run: &str) -> Result<bool> {
+async fn replay(places: Places, run: &str) -> Result<u8> {
     let quorum = places.quorum()?;
     let old = Plan::of(&Folder::open(&quorum.root, run)?)?;
     fault::known(old.fault)?;
     let commit = version(&quorum)?;
-    let plan = replay::plan(&old, name(), commit);
+    let plan = replay::plan(&old, name::new(), commit);
     say(&replay::about(&old, &plan));
     make(&quorum, &plan).await
-}
-
-/// A new run's name: the time now.
-fn name() -> String {
-    Timestamp::now().strftime("r-%Y%m%d-%H%M%S").to_string()
 }
 
 /// Builds what is tested, and says which version it is.
@@ -106,9 +97,22 @@ fn version(quorum: &Quorum) -> Result<String> {
     tested::commit(&quorum.root)
 }
 
-/// Makes the run and shows it. `true` if every promise was kept.
-async fn make(quorum: &Quorum, plan: &Plan) -> Result<bool> {
-    let judged = quorum.run(plan, stopped()?).await?;
+/// Makes the run, shows how it ended, and gives the exit code for that.
+async fn make(quorum: &Quorum, plan: &Plan) -> Result<u8> {
+    let Ended { verdict, left } = quorum.run(plan, stopped()?).await?;
+    let passed = verdict.and_then(|judged| show(quorum, plan, &judged));
+    if let Err(error) = &passed {
+        eprintln!("Error: {error:#}");
+    }
+    // The last line of all, or nobody sees it below a good verdict.
+    if let Some(left) = &left {
+        eprintln!("Error: {left}");
+    }
+    Ok(ended::code(passed.ok(), left.is_some()))
+}
+
+/// Shows the verdict. `true` if every promise was kept.
+fn show(quorum: &Quorum, plan: &Plan, judged: &Judgement) -> Result<bool> {
     let shown = resurgo_report::one(&quorum.root, &plan.run, resurgo_report::CODE_FREEZE.parse()?);
     let shown = shown.map_err(|problems| {
         let problems: Vec<_> = problems.iter().map(ToString::to_string).collect();

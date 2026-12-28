@@ -1,4 +1,4 @@
-//! `quorum clean`: cleans up after a run whose Quorum was killed before it could.
+//! `quorum clean`: cleans up after a run whose Quorum was killed before it could, or tried and failed.
 
 use anyhow::Result;
 

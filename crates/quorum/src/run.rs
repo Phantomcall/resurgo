@@ -7,9 +7,12 @@ mod carry_out;
 pub mod clean;
 mod clean_later;
 mod direct;
+mod earlier;
+pub mod ended;
 pub mod fault;
 mod leftover;
 pub mod limits;
+pub mod name;
 pub mod plan;
 mod ready;
 mod recovery;
@@ -27,6 +30,7 @@ use anyhow::{Context, Result, anyhow};
 use crate::judge::Judgement;
 use crate::keep::{Folder, conclude};
 use crate::lab::Lab;
+use ended::Ended;
 use limits::Limits;
 use plan::Plan;
 pub use say::say;
@@ -46,10 +50,9 @@ pub struct Quorum {
 impl Quorum {
     /// Carries out the plan and judges it. When `stop` is done, the run breaks off.
     ///
-    /// An error means that there is no verdict: something of ours failed, and not Resurgo. When Resurgo fails, that is a
-    /// verdict.
-    pub async fn run(&self, plan: &Plan, stop: impl Future<Output = ()>) -> Result<Judgement> {
-        ready::check(&self.lab, plan, &self.limits).await?;
+    /// An error means that the run didn't begin, and that nothing in the cluster was touched.
+    pub async fn run(&self, plan: &Plan, stop: impl Future<Output = ()>) -> Result<Ended> {
+        ready::check(&self.lab, plan, &self.notes, &self.limits).await?;
         let folder = Folder::create(&self.root, &plan.run)?;
         folder.write_json(Folder::PLAN, plan)?;
         let went = tokio::select! {
@@ -58,15 +61,21 @@ impl Quorum {
             () = stop => Err(anyhow!("it was stopped by hand")),
         };
         say("removing what this run made");
-        if let Err(error) = clean::up(&self.lab, plan, &self.notes, &self.limits).await {
-            say(&format!("not everything could be removed: {error:#}. Try again with: quorum clean {}", plan.run));
-        }
-        self.hide_key(&folder)?;
+        let cleaned = clean::up(&self.lab, plan, &self.notes, &self.limits).await;
+        let left = cleaned.err().map(|error| {
+            format!("cleaning up after run {0} failed: {error:#}. Try again with: quorum clean {0}", plan.run)
+        });
+        Ok(Ended { verdict: self.verdict(&folder, went), left })
+    }
+
+    /// Makes the saved files fit to be published, and judges the run if it `went` to its end.
+    fn verdict(&self, folder: &Folder, went: Result<()>) -> Result<Judgement> {
+        self.hide_key(folder)?;
         if let Err(error) = &went {
             folder.write(Folder::BROKE_OFF, &format!("{error:#}\n"))?;
         }
-        went.with_context(|| format!("run {} broke off, so it has no verdict", plan.run))?;
-        conclude(&folder)
+        went.with_context(|| format!("run {} broke off, so it has no verdict", folder.run()))?;
+        conclude(folder)
     }
 
     /// Takes the cluster's key out of the run's files, because they are published.

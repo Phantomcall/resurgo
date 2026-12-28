@@ -18,16 +18,27 @@ use crate::lab::Lab;
 
 /// Lifeline puts this on the disks that it copies for a recovery, with the recovery's id.
 const RECOVERY: &str = "resurgo/recovery";
+/// What a run makes, and the word for removing it. They go in this order: a port leads to a machine, and a machine needs
+/// the rest.
+pub(super) const KINDS: [(&str, &str); 5] =
+    [("port", "release"), ("machine", "remove"), ("point", "remove"), ("disk", "remove"), ("network", "remove")];
 /// For one command.
 const LIMIT: Duration = Duration::from_secs(20);
 
 /// Anything that virtax has.
 #[derive(Deserialize)]
-struct Thing {
+pub(super) struct Thing {
     id: String,
     name: Option<String>,
     #[serde(default)]
     labels: BTreeMap<String, String>,
+}
+
+impl Thing {
+    /// Its own name, and that of the machine that it is a snapshot of. In our things, that is the run's name.
+    pub(super) fn names(&self) -> impl Iterator<Item = &str> {
+        self.name.iter().chain(self.labels.get(MACHINE)).map(String::as_str)
+    }
 }
 
 /// `notes` is where each run has a folder for Lifeline's notes. This run's folder goes too.
@@ -65,9 +76,7 @@ async fn sweep(lab: &Lab, run: &str, recoveries: &BTreeSet<String>) -> Result<Op
     let copied = |thing: &Thing| thing.labels.get(RECOVERY).is_some_and(|recovery| recoveries.contains(recovery));
     let mut clean = true;
     let mut trouble = None;
-    for (kind, remove) in
-        [("port", "release"), ("machine", "remove"), ("point", "remove"), ("disk", "remove"), ("network", "remove")]
-    {
+    for (kind, remove) in KINDS {
         let things: Vec<Thing> = vx.list(kind).await?;
         for thing in things.iter().filter(|thing| match kind {
             "point" => snapshot(thing),

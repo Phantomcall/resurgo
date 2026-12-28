@@ -24,7 +24,8 @@ fn the_fault_comes_at_the_same_moment() {
     let text = before.read(Folder::PLAN).unwrap();
 
     let plan = replay::plan(&Plan::of(&before).unwrap(), RUN.into(), "6a98036d6b92".into());
-    let judged = Runtime::new().unwrap().block_on(cluster.quorum.run(&plan, std::future::pending())).unwrap();
+    let ended = Runtime::new().unwrap().block_on(cluster.quorum.run(&plan, std::future::pending())).unwrap();
+    let judged = ended.verdict.unwrap();
     assert!(judged.passed, "{judged:#?}");
     let saved = load(&cluster.saved()).unwrap();
     let first_call = saved.evidence.calls.iter().map(|call| call.start_ns).min().unwrap();

@@ -15,6 +15,7 @@ use resurgo_quorum::judge::Judgement;
 use resurgo_quorum::keep::Folder;
 use resurgo_quorum::lab::{Host, Lab, Power, Servers, Vx};
 use resurgo_quorum::run::Quorum;
+use resurgo_quorum::run::ended::Ended;
 use resurgo_quorum::run::limits::Limits;
 use resurgo_quorum::run::plan::{Fault, Load, Plan};
 use resurgo_quorum::time::now_ns;
@@ -51,6 +52,8 @@ pub enum Flaw {
     NobodyKnowsTheSnapshot,
     /// Lifeline takes snapshots, but none is ever ready.
     SnapshotsAreNeverReady,
+    /// Our snapshots can't be removed.
+    SnapshotsStay,
 }
 
 /// Something that virtax has, as it answers it.
@@ -158,7 +161,14 @@ impl Cluster {
         self.run_until(std::future::pending())
     }
 
+    /// For a run that cleans up after itself, as nearly all do.
     pub fn run_until(&self, stop: impl Future<Output = ()>) -> anyhow::Result<Judgement> {
+        let ended = self.end(stop)?;
+        assert_eq!(ended.left, None);
+        ended.verdict
+    }
+
+    pub fn end(&self, stop: impl Future<Output = ()>) -> anyhow::Result<Ended> {
         Runtime::new().unwrap().block_on(self.quorum.run(&Self::plan(), stop))
     }
 

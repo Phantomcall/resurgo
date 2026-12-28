@@ -4,7 +4,7 @@ use std::fs;
 
 use serde_json::json;
 
-use crate::cluster::{Cluster, Flaw};
+use crate::cluster::{Cluster, Flaw, Now};
 use crate::virtax;
 
 fn refused(cluster: &Cluster) -> Vec<String> {
@@ -90,4 +90,35 @@ fn a_full_host_is_named() {
     cluster.quorum.limits.host_bytes = u64::MAX;
     let said = refused(&cluster);
     assert!(said[0].starts_with("- the host's disk has only ") && said.len() == 1, "{said:?}");
+}
+
+/// Each of these alone, because cleaning up can fail at any of them. What others have is not our business.
+#[test]
+fn what_an_earlier_run_left_is_named() {
+    const OLD: &str = "r-20261227-090000";
+    type Leave = fn(&mut Now, &str);
+    let ways: [(&str, Leave); 5] = [
+        ("port", |now, name| drop(virtax::add(now, "port", json!({ "id": "prt_9", "name": name })))),
+        ("machine", |now, name| {
+            drop(virtax::add(now, "machine", json!({ "id": "mch_9", "name": name, "on": "worker-1" })));
+        }),
+        ("snapshot", |now, name| {
+            let labels = json!({ "resurgo/machine": name });
+            virtax::add(now, "point", json!({ "id": "pnt_9", "name": "resurgo", "labels": labels }));
+        }),
+        ("disk", |now, name| drop(virtax::add(now, "disk", json!({ "id": "dsk_9", "name": name })))),
+        ("network", |now, name| drop(virtax::add(now, "network", json!({ "id": "net_9", "name": name })))),
+    ];
+    let expected = [format!("- run {OLD} left something in the cluster. Remove it with: quorum clean {OLD}")];
+    for (what, leave) in ways {
+        let cluster = Cluster::new(Flaw::None);
+        for name in [OLD, "r-shop", "r-20261227"] {
+            leave(&mut cluster.now(), name);
+        }
+        assert_eq!(refused(&cluster), expected, "{what}");
+    }
+    // A disk that Lifeline copied has only the recovery's id, but then the run's notes are still there.
+    let cluster = Cluster::new(Flaw::None);
+    fs::create_dir_all(cluster.path("notes").join(OLD)).unwrap();
+    assert_eq!(refused(&cluster), expected);
 }

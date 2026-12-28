@@ -1,14 +1,18 @@
 //! Looks whether the cluster is fit for a run. A run on a sick cluster says nothing about Resurgo.
 
+use std::path::Path;
+
 use anyhow::{Result, ensure};
 use serde::Deserialize;
 
+use super::earlier;
 use super::limits::Limits;
 use super::plan::Plan;
 use crate::lab::{Lab, State};
 
-/// Changes nothing. The error has everything that is wrong, each with what to do about it.
-pub async fn check(lab: &Lab, plan: &Plan, limits: &Limits) -> Result<()> {
+/// Changes nothing. The error has everything that is wrong, each with what to do about it. `notes` is where each run has a
+/// folder for Lifeline's notes.
+pub async fn check(lab: &Lab, plan: &Plan, notes: &Path, limits: &Limits) -> Result<()> {
     let mut wrong = Vec::new();
     for other in lab.host.others()? {
         wrong.push(format!("this is still running, and has to end first: {other}"));
@@ -25,6 +29,9 @@ pub async fn check(lab: &Lab, plan: &Plan, limits: &Limits) -> Result<()> {
     // A server that is off can't answer the rest.
     if wrong.is_empty() {
         cluster(lab, plan, limits, &mut wrong).await?;
+        for run in earlier::runs(lab, notes).await? {
+            wrong.push(format!("run {run} left something in the cluster. Remove it with: quorum clean {run}"));
+        }
     }
     ensure!(wrong.is_empty(), "the cluster isn't ready for a run:\n- {}", wrong.join("\n- "));
     Ok(())
