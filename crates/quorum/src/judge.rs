@@ -31,6 +31,15 @@ pub struct Judgement {
 }
 
 pub fn judge(evidence: &Evidence) -> Judgement {
+    if let Some(what) = evidence.contradiction() {
+        let promises = std::array::from_fn(|_| Verdict::not_run(what));
+        return Judgement {
+            promises,
+            strange: strange::find(evidence),
+            numbers: Numbers::none(evidence),
+            passed: false,
+        };
+    }
     let writes = writes::confirmed(evidence, &evidence.calls);
     let writes = writes.as_deref();
     let promises = [

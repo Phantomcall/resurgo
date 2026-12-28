@@ -72,7 +72,7 @@ Four details that are easy to get wrong:
 ## Rules
 
 1. **Don't take Lifeline's word.** What Quorum can see for itself, such as when the power went off, it sees for itself. A checker that trusts what it is testing proves nothing.
-2. **No evidence is never a pass.** With too little to go on, a promise is `not_run`, and a run with an unchecked promise doesn't pass. This happened on 26 December: `strict-094103` found "0 lost", but it could not have found a loss. In strict mode, a write must have been sent between the restored snapshot and the fault, because only such a write shows a proxy that answers too early.
+2. **No evidence is never a pass.** With too little to go on, a promise is `not_run`, and a run with an unchecked promise doesn't pass. Times that contradict each other, such as a power-off before the fault, are no evidence either. This happened on 26 December: `strict-094103` found "0 lost", but it could not have found a loss. In strict mode, a write must have been sent between the restored snapshot and the fault, because only such a write shows a proxy that answers too early.
 3. **Judging is separate from breaking.** The checker sees only evidence. It has no network, files or clock of its own. So it treats a live run, a saved run and a made-up one the same.
 4. **A damaged file is refused. Damaged data is judged.** If our own record lost lines, we can't judge the run. If the service gives back the wrong text, it broke a promise, and the run has to say so.
 5. **The checker is tested too.** We feed it runs that are broken on purpose. If it passes one, the checker is wrong.

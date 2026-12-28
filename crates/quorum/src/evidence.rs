@@ -32,6 +32,23 @@ pub struct Evidence {
     pub stored: Option<Vec<Stored>>,
 }
 
+impl Evidence {
+    /// What is wrong with the times, if they can't all be true. Then our own record is damaged, and it proves nothing.
+    pub(crate) fn contradiction(&self) -> Option<&'static str> {
+        let off = self.power_off_ns?;
+        if off < self.fault_ns {
+            return Some("The times contradict each other: the power-off is before the fault.");
+        }
+        if self.snapshot_ns.is_some_and(|began| began > off) {
+            return Some("The times contradict each other: the restored snapshot began after the power-off.");
+        }
+        if self.returned.is_some_and(|returned| returned.back_ns < off) {
+            return Some("The times contradict each other: the old worker was back before its power-off.");
+        }
+        None
+    }
+}
+
 /// One request of the probe.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Probe {
