@@ -165,3 +165,7 @@ If a saved run is incomplete or contradicts itself, the report names the file an
 ## Team
 
 David, Jason, Isaac and Patrick.
+
+## Licence
+
+[MIT](LICENSE). The control room's fonts keep their own licence, the SIL Open Font License.
