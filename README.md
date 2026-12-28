@@ -149,7 +149,6 @@ If a saved run is incomplete or contradicts itself, the report names the file an
 - Resurgo can't undo messages, payments or emails that a machine already sent before it was restored to an earlier moment.
 - Each machine has its own snapshots. There is no single moment shared by several machines.
 - Resurgo doesn't survive the loss of the control server or the shared storage.
-- Don't add a disk to a machine while it is protected. A snapshot taken right after can fail to start ([virtax issue #2058](https://github.com/boxd-sh/virtax/issues/2058)).
 - virtax's `dead_after` has to be at least 15 seconds, as our scripts set it. Workers report every 10 seconds, and at 5 we saw healthy ones marked dead. If yours is above 30, set the same `dead_after` in `resurgo.toml`. Otherwise a restore by hand can start a second copy.
 
 ## Repository
