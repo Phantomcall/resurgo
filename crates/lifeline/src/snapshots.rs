@@ -6,7 +6,7 @@ use std::time::{Duration, SystemTime};
 use tokio::time::{Instant, sleep, sleep_until, timeout};
 
 use crate::cluster::*;
-use crate::journal::{Boot, Journal, Released};
+use crate::journal::{Journal, Released};
 use crate::power::Power;
 use crate::proxy::{Call, Proxy};
 use crate::recover::{Context, usable};
@@ -22,6 +22,8 @@ const PAUSE: Duration = Duration::from_secs(1);
 /// A snapshot slows the machine down for a moment, because virtax then has to notice every page that changes. So once a
 /// reply waits, the other requests under way get half the time of a snapshot to finish as well.
 const LINGER: u32 = 2;
+/// How many more points than are kept to remember the boot of, for those that could not be removed yet.
+pub const SPARE: usize = 5;
 /// The strict proxy only has to look at what it holds.
 const PROXY_ANSWERS: Duration = Duration::from_secs(1);
 
@@ -38,6 +40,9 @@ pub async fn protect<C: Cluster, P: Power>(context: Arc<Context<C, P>>, machine:
     let mut strict = context.proxy.as_deref().filter(|_| strict).map(|proxy| Strict::new(proxy, &machine.name));
     tracing::info!(machine = machine.name, id = machine.id, ?every, strict = strict.is_some(), "protecting");
     wait_for_the_last(&context.cluster, &machine).await;
+    // Linux makes this id when it is first read. The first point must have it too, or a machine started from it makes
+    // another one, and looks as if it had restarted.
+    let _ = insist("read which boot this is", BOOT, || context.cluster.boot(&machine.id)).await;
     let mut due = Instant::now();
     let mut last_good = Instant::now();
     let mut alerted = false;
@@ -141,15 +146,16 @@ async fn same_boot<C: Cluster, P: Power>(
         && good.boot != boot
     {
         let all = insist("read the points", FOREVER, || cluster.points(&machine.name)).await?;
-        for newer in all.iter().filter(|point| point.id != good.point && point.made > good.made) {
+        let is_newer = |point: &&Point| point.of == machine.id && point.id != good.point && point.made > good.made;
+        for newer in all.iter().filter(is_newer) {
             if let Err(failure) = insist("remove a point", READY, || cluster.remove_point(&newer.id)).await {
                 tracing::error!(point = newer.id, "ALERT: this snapshot has no memory in it, and stays: {failure}");
             }
         }
         return Ok(Some(good.point));
     }
-    let good = Boot { machine: machine.id.clone(), boot, point: point.to_owned(), made };
-    if let Err(error) = context.journal.save_boot(&machine.name, good) {
+    let keep = context.config.keep_ready + SPARE;
+    if let Err(error) = context.journal.save_boot(&machine.name, &machine.id, &boot, (point, made), keep) {
         tracing::error!(machine = machine.name, "ALERT: {error:#}");
     }
     Ok(None)

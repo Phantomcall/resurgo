@@ -1,0 +1,48 @@
+2026-12-27T20:03:51.174914Z  INFO resurgo::snapshots: protecting machine="shop" id="mch_ae07bcfc88b31b15ebf1" every=60s strict=false
+2026-12-27T20:03:51.582192Z  INFO resurgo::snapshots: snapshot ready machine="shop" point="pnt_f862efc2923886557aa4" ms=406
+2026-12-27T20:04:06.175560Z  WARN resurgo::detect: suspected: virtax reports the worker as dead worker="worker-0"
+2026-12-27T20:04:06.175627Z  INFO resurgo::engine: snapshots stopped machine="shop" id="mch_ae07bcfc88b31b15ebf1"
+2026-12-27T20:04:08.676937Z  INFO resurgo::recover: fencing recovery="rec_1798401848675" machine="shop"
+2026-12-27T20:04:08.710372Z  INFO resurgo::recover: power off confirmed worker="worker-0"
+2026-12-27T20:04:08.710403Z  INFO resurgo::recover: choosing recovery="rec_1798401848675" machine="shop"
+2026-12-27T20:04:08.713319Z  INFO resurgo::recover: retiring recovery="rec_1798401848675" machine="shop"
+2026-12-27T20:04:08.732076Z  INFO resurgo::recover: restoring recovery="rec_1798401848675" machine="shop"
+2026-12-27T20:04:09.052898Z  INFO resurgo::recover: rerouting recovery="rec_1798401848675" machine="shop"
+2026-12-27T20:04:10.025348Z  INFO resurgo::recover: done recovery="rec_1798401848675" machine="shop"
+2026-12-27T20:04:10.026565Z  INFO resurgo::recover: recovered recovery="rec_1798401848675" machine="shop" worker="worker-1" seconds=1.349640105
+2026-12-27T20:04:10.175061Z  INFO resurgo::snapshots: protecting machine="shop" id="mch_82cf85bf14041400c38d" every=60s strict=false
+2026-12-27T20:04:10.542196Z  INFO resurgo::snapshots: snapshot ready machine="shop" point="pnt_757eb039504a5b3f4cb4" ms=366
+2026-12-27T20:04:11.174413Z ERROR resurgo::engine: ALERT: shop started again on worker-1 without its memory. Its last good snapshot, pnt_f862efc2923886557aa4, is kept, and no new ones are taken. Next: run `resurgo restore shop` to go back to that snapshot, without what shop did since. To go on without the old memory, take the label resurgo/protect off, and put it back 5 seconds later recovery="rec_1798401851174" machine="shop"
+2026-12-27T20:04:24.106786Z  INFO resurgo: stopped. A recovery under way carries on when Lifeline starts again
+2026-12-27T20:04:53.756100Z  INFO resurgo::snapshots: protecting machine="shop" id="mch_540729bc3017109b1538" every=60s strict=false
+2026-12-27T20:04:54.130951Z  INFO resurgo::snapshots: snapshot ready machine="shop" point="pnt_317aff599fa1c04b630b" ms=374
+2026-12-27T20:05:06.256978Z  WARN resurgo::detect: suspected: virtax reports the worker as dead worker="worker-0"
+2026-12-27T20:05:06.257050Z  INFO resurgo::engine: snapshots stopped machine="shop" id="mch_540729bc3017109b1538"
+2026-12-27T20:05:08.758088Z  INFO resurgo::recover: fencing recovery="rec_1798401908756" machine="shop"
+2026-12-27T20:05:08.795258Z  INFO resurgo::recover: power off confirmed worker="worker-0"
+2026-12-27T20:05:08.795286Z  INFO resurgo::recover: choosing recovery="rec_1798401908756" machine="shop"
+2026-12-27T20:05:08.798355Z  INFO resurgo::recover: retiring recovery="rec_1798401908756" machine="shop"
+2026-12-27T20:05:08.821894Z  INFO resurgo::recover: restoring recovery="rec_1798401908756" machine="shop"
+2026-12-27T20:05:09.144323Z  INFO resurgo::recover: rerouting recovery="rec_1798401908756" machine="shop"
+2026-12-27T20:05:09.947098Z  INFO resurgo::recover: done recovery="rec_1798401908756" machine="shop"
+2026-12-27T20:05:09.948722Z  INFO resurgo::recover: recovered recovery="rec_1798401908756" machine="shop" worker="worker-1" seconds=1.190648125
+2026-12-27T20:05:10.256297Z  INFO resurgo::snapshots: protecting machine="shop" id="mch_b62b85f4e0d91132df43" every=60s strict=false
+2026-12-27T20:05:10.528995Z  INFO resurgo::snapshots: snapshot ready machine="shop" point="pnt_a7202d5e3cf296496851" ms=272
+2026-12-27T20:05:10.754863Z ERROR resurgo::engine: ALERT: shop started again on worker-1 without its memory. Its last good snapshot, pnt_317aff599fa1c04b630b, is kept, and no new ones are taken. Next: run `resurgo restore shop` to go back to that snapshot, without what shop did since. To go on without the old memory, take the label resurgo/protect off, and put it back 5 seconds later recovery="rec_1798401910754" machine="shop"
+2026-12-27T20:05:24.160354Z  INFO resurgo: stopped. A recovery under way carries on when Lifeline starts again
+2026-12-27T20:06:03.570888Z  INFO resurgo::snapshots: protecting machine="shop" id="mch_07cebc347183a2cda613" every=60s strict=false
+2026-12-27T20:06:04.864958Z  INFO resurgo::snapshots: snapshot ready machine="shop" point="pnt_7442485233d040f72331" ms=1293
+2026-12-27T20:06:13.069014Z  WARN resurgo::detect: suspected: virtax reports the worker as dead worker="worker-0"
+2026-12-27T20:06:13.069092Z  INFO resurgo::engine: snapshots stopped machine="shop" id="mch_07cebc347183a2cda613"
+2026-12-27T20:06:18.572719Z  INFO resurgo::recover: fencing recovery="rec_1798401978569" machine="shop"
+2026-12-27T20:06:18.619914Z  INFO resurgo::recover: power off confirmed worker="worker-0"
+2026-12-27T20:06:18.619954Z  INFO resurgo::recover: choosing recovery="rec_1798401978569" machine="shop"
+2026-12-27T20:06:18.627623Z  INFO resurgo::recover: retiring recovery="rec_1798401978569" machine="shop"
+2026-12-27T20:06:18.702869Z  INFO resurgo::recover: restoring recovery="rec_1798401978569" machine="shop"
+2026-12-27T20:06:19.065936Z  INFO resurgo::recover: rerouting recovery="rec_1798401978569" machine="shop"
+2026-12-27T20:06:20.078506Z  INFO resurgo::recover: done recovery="rec_1798401978569" machine="shop"
+2026-12-27T20:06:20.080314Z  INFO resurgo::recover: recovered recovery="rec_1798401978569" machine="shop" worker="worker-1" seconds=1.507613643
+2026-12-27T20:06:20.569809Z  INFO resurgo::snapshots: protecting machine="shop" id="mch_9548020268e09775ee43" every=60s strict=false
+2026-12-27T20:06:20.858277Z  INFO resurgo::snapshots: snapshot ready machine="shop" point="pnt_d8ab1e62796b3fb83e16" ms=287
+2026-12-27T20:06:21.567598Z ERROR resurgo::engine: ALERT: shop started again on worker-1 without its memory. Its last good snapshot, pnt_7442485233d040f72331, is kept, and no new ones are taken. Next: run `resurgo restore shop` to go back to that snapshot, without what shop did since. To go on without the old memory, take the label resurgo/protect off, and put it back 5 seconds later recovery="rec_1798401981567" machine="shop"
+2026-12-27T20:06:34.134288Z  INFO resurgo: stopped. A recovery under way carries on when Lifeline starts again

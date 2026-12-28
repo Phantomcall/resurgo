@@ -72,6 +72,6 @@ export function facts({ live, now, ages, unseen }: View): Facts {
     saved: kept[0]?.last_ready_at ?? null,
     whole: !latest?.restarted,
     top: { name: names.length > 2 ? `${names.length} ${mine.length ? "machines" : "servers"}` : list(names), ...words() },
-    low: kept[0] ? (ages && contact ? snapshotWords(kept[0], now, server(kept[0]), recoveries) : { mark: "none", text: "Snapshot" }) : null,
+    low: kept[0] ? snapshotWords(kept[0], now, server(kept[0]), recoveries, ages && contact) : null,
   };
 }

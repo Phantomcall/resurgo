@@ -1,0 +1,18 @@
+[11:41:03.426] --- second 1. POWER CUT on worker-0, boot 0cc23dce
+[11:41:03.524] worker-1 loses power too
+[11:42:22.918] recoveries: [('done', False, 'done'), ('done', False, 'done'), ('done', False, 'done'), ('done', False, 'done'), ('done', False, 'done'), ('done', False, 'done'), ('done', False, 'done'), ('done', False, 'done'), ('done', False, 'done'), ('done', False, 'done'), ('done', False, 'done'), ('done', False, 'done')] boot now 0cc23dce points of before left: 0 of 3 in all 3
+[11:42:22.918] noticed: False
+[11:42:22.918] ok    second 1: the memory is there, or somebody is told and good points are left 
+[11:42:22.923] MACHINE              WORKER       STATE        LAST SNAPSHOT
+shop                 worker-1     protected    4 s ago, pnt_38080a1bf27e61362ec1
+[11:43:04.678] --- second 2. POWER CUT on worker-0, boot 9a40b7e9
+[11:43:04.781] worker-1 loses power too
+[11:44:23.278] recoveries: [('done', False, 'done'), ('done', False, 'done'), ('done', False, 'done'), ('done', False, 'done'), ('done', False, 'done'), ('done', False, 'done'), ('done', False, 'done'), ('done', False, 'done'), ('done', False, 'done'), ('done', False, 'done'), ('done', False, 'done'), ('done', False, 'done'), ('done', False, 'done')] boot now 9a40b7e9 points of before left: 0 of 3 in all 3
+[11:44:23.278] noticed: False
+[11:44:23.278] ok    second 2: the memory is there, or somebody is told and good points are left 
+[11:44:23.284] MACHINE              WORKER       STATE        LAST SNAPSHOT
+shop                 worker-1     protected    4 s ago, pnt_0a2690ec76f707f24825
+[11:45:25.474] --- quick 3 ['--force']: stop took 0.01 s, start answered 0.23 s later, running after 6.60 s; false alert: False
+[11:45:46.735] --- quick 3 ['--force']: stop took 0.01 s, start answered 0.23 s later, running after 6.59 s; false alert: False
+[11:46:17.065] --- quick 3 []: stop took 0.01 s, start answered 10.48 s later, running after 16.68 s; false alert: False
+[11:46:17.093] 2 of 2 checks passed

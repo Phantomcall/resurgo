@@ -10,7 +10,7 @@ use tokio::net::TcpListener;
 use tokio::sync::watch;
 
 fn plan(target: String, clients: usize, timeout: Duration) -> Plan {
-    Plan { target, run: "r-test".into(), clients, prefix: "c".into(), timeout, value_bytes: 16 }
+    Plan { target, run: "r-test".into(), clients, prefix: "c".into(), timeout, value_bytes: 16, pause: Duration::ZERO }
 }
 
 /// The demo service on a free port.
@@ -99,6 +99,24 @@ async fn every_confirmed_write_is_in_the_service_with_its_index() {
         assert_eq!(entry.value.len(), 16);
     }
     assert_eq!(next.len(), 4);
+}
+
+#[tokio::test]
+async fn a_pause_is_random_and_comes_after_a_confirmed_write() {
+    let (_service, address, _data) = service().await;
+    let pause = Duration::from_millis(200);
+    let plan = Plan { pause, ..plan(format!("http://{address}"), 8, Duration::from_secs(5)) };
+    let (totals, calls) = load_for(plan, Duration::from_secs(1)).await;
+    assert_eq!((totals.failed, totals.unknown), (0, 0));
+    let mut ended = BTreeMap::new();
+    let mut waits = Vec::new();
+    for call in &calls {
+        if let Some(end) = ended.insert(call.client.clone(), call.end_ns) {
+            waits.push(Duration::from_nanos(call.start_ns - end));
+        }
+    }
+    assert!(waits.len() >= 8, "{waits:?}");
+    assert!(waits.iter().any(|&wait| wait < pause / 2) && waits.iter().any(|&wait| wait > pause / 2), "{waits:?}");
 }
 
 #[tokio::test]

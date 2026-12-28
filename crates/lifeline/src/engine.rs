@@ -303,8 +303,11 @@ impl<C: Cluster, P: Power> Engine<C, P> {
             if machine.phase == Phase::Running && alive && free {
                 wanted.insert(machine.name.clone(), machine);
             }
-            // Virtax only says so when someone stopped it, or its command ended. It then starts without its memory.
+            // Virtax says so when someone stopped it, or its command ended. It then starts without its memory. A recovery
+            // also stops machines, and the one it makes is called stopped until it runs.
+            let recovering = self.latest.get(&machine.name).is_some_and(Recovery::is_running);
             if machine.phase == Phase::Stopped
+                && !recovering
                 && let Err(error) = self.context.journal.forget_boot(&machine.name)
             {
                 tracing::error!("ALERT: {error:#}");

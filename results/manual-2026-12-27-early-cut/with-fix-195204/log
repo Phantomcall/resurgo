@@ -1,0 +1,13 @@
+[19:52:37.158] --- early 1: POWER CUT with 1 ready point(s), boot 4ac568f6
+[19:53:07.936] recoveries: [('done', False, 'done')] boot now 4ac568f6 ids {'shop': {'machine': 'mch_9ecb9876e8d9edc7fa1c', 'boot': 'b8807e08-1d18-40bf-bc16-47995e602cb8', 'point': 'pnt_780459e511cd553948c9', 'made': {'secs_since_epoch': 1798401174, 'nanos_since_epoch': 268412360}, 'checked': [['pnt_b13142c064a096064aa8', 'b8807e08-1d18-40bf-bc16-47995e602cb8'], ['pnt_780459e511cd553948c9', 'b8807e08-1d18-40bf-bc16-47995e602cb8']]}} snapshots: 2
+[19:53:07.936] ok    early 1: the memory is back 
+[19:53:07.936] ok    early 1: nobody is told that it is lost []
+[19:53:43.965] --- early 2: POWER CUT with 1 ready point(s), boot 746333ee
+[19:54:12.502] recoveries: [('done', False, 'done')] boot now 746333ee ids {'shop': {'machine': 'mch_57072ad41195b894ebe1', 'boot': '67045266-6a5c-4d9a-a502-504e72a75564', 'point': 'pnt_a55284c6555bd4ed6d88', 'made': {'secs_since_epoch': 1798401239, 'nanos_since_epoch': 44385060}, 'checked': [['pnt_bff3e01e2ba679c77240', '67045266-6a5c-4d9a-a502-504e72a75564'], ['pnt_a55284c6555bd4ed6d88', '67045266-6a5c-4d9a-a502-504e72a75564']]}} snapshots: 2
+[19:54:12.503] ok    early 2: the memory is back 
+[19:54:12.503] ok    early 2: nobody is told that it is lost []
+[19:54:47.108] --- early 3: POWER CUT with 1 ready point(s), boot 4e909275
+[19:55:16.884] recoveries: [('done', False, 'done')] boot now 4e909275 ids {'shop': {'machine': 'mch_136e1bce5c7116bf5fb6', 'boot': '52058a80-a007-4016-be3e-26c5aa30d453', 'point': 'pnt_fef7ec4b15d8d1e25d32', 'made': {'secs_since_epoch': 1798401303, 'nanos_since_epoch': 197667623}, 'checked': [['pnt_accafa2fbc0ee97a3be3', '52058a80-a007-4016-be3e-26c5aa30d453'], ['pnt_fef7ec4b15d8d1e25d32', '52058a80-a007-4016-be3e-26c5aa30d453']]}} snapshots: 2
+[19:55:16.884] ok    early 3: the memory is back 
+[19:55:16.884] ok    early 3: nobody is told that it is lost []
+[19:55:16.005] 6 of 6 checks passed

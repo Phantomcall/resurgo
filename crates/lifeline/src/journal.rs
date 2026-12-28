@@ -172,6 +172,22 @@ pub struct Boot {
     /// The newest point known to be of this boot.
     pub point: String,
     pub made: SystemTime,
+    /// The boot of each point that was checked, oldest first.
+    #[serde(default)]
+    pub checked: Vec<(String, String)>,
+}
+
+impl Boot {
+    /// Whether this point is known to have a good memory in it.
+    pub fn knows(&self, point: &str) -> bool {
+        self.point == point || self.checked.iter().any(|(known, _)| known == point)
+    }
+
+    /// The boot that a machine restored from this point is in. None when that was never checked.
+    pub fn of(&self, point: &str) -> Option<&str> {
+        let checked = self.checked.iter().rfind(|(known, _)| known == point).map(|(_, boot)| boot);
+        checked.or((self.point == point).then_some(&self.boot)).map(String::as_str)
+    }
 }
 
 pub struct Journal {
@@ -257,8 +273,21 @@ impl Journal {
         self.boots.lock().unwrap().get(machine).cloned()
     }
 
-    pub fn save_boot(&self, machine: &str, boot: Boot) -> Result<()> {
+    /// Notes that `point`, taken at `made`, is of the machine with this id in this boot. Remembers the last `keep` points.
+    pub fn save_boot(
+        &self,
+        machine: &str,
+        id: &str,
+        boot: &str,
+        (point, made): (&str, SystemTime),
+        keep: usize,
+    ) -> Result<()> {
         let mut all = self.boots.lock().unwrap();
+        let mut checked = all.remove(machine).map(|last| last.checked).unwrap_or_default();
+        checked.retain(|(known, _)| known != point);
+        checked.push((point.to_owned(), boot.to_owned()));
+        checked.drain(..checked.len().saturating_sub(keep));
+        let boot = Boot { machine: id.to_owned(), boot: boot.to_owned(), point: point.to_owned(), made, checked };
         all.insert(machine.to_owned(), boot);
         replace(&self.boots_file, &*all)
     }

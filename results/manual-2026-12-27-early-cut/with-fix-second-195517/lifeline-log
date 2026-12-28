@@ -1,0 +1,27 @@
+2026-12-27T19:55:46.694186Z  INFO resurgo_lifeline::snapshots: protecting machine="shop" id="mch_d32b9497516a3a6d5de5" every=5s strict=false
+2026-12-27T19:55:47.105671Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_ed349880d762f7c4a471" ms=384
+2026-12-27T19:55:51.967018Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_f680553e72e5734ffebb" ms=244
+2026-12-27T19:55:56.875806Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_e26221e94584c22116ff" ms=152
+2026-12-27T19:56:11.194221Z  WARN resurgo_lifeline::detect: suspected: virtax reports the worker as dead worker="worker-0"
+2026-12-27T19:56:11.194278Z  INFO resurgo_lifeline::engine: snapshots stopped machine="shop" id="mch_d32b9497516a3a6d5de5"
+2026-12-27T19:56:13.195897Z  INFO resurgo_lifeline::recover: fencing recovery="rec_1798401373194" machine="shop"
+2026-12-27T19:56:13.229972Z  INFO resurgo_lifeline::recover: power off confirmed worker="worker-0"
+2026-12-27T19:56:13.229997Z  INFO resurgo_lifeline::recover: choosing recovery="rec_1798401373194" machine="shop"
+2026-12-27T19:56:13.232682Z  INFO resurgo_lifeline::recover: retiring recovery="rec_1798401373194" machine="shop"
+2026-12-27T19:56:13.252520Z  INFO resurgo_lifeline::recover: restoring recovery="rec_1798401373194" machine="shop"
+2026-12-27T19:56:13.471019Z  INFO resurgo_lifeline::recover: rerouting recovery="rec_1798401373194" machine="shop"
+2026-12-27T19:56:20.194756Z ERROR resurgo_lifeline::detect: ALERT: every worker looks dead. Lifeline cuts no power until one is alive again
+2026-12-27T19:56:20.793185Z ERROR resurgo_lifeline::recover: ALERT: recovery failed: the machine runs, but port 8080 does not answer: worker-1 died too. Next: nothing to do: Lifeline carries on by itself recovery="rec_1798401373194" machine="shop" step="rerouting"
+2026-12-27T19:56:32.194395Z  WARN resurgo_lifeline::detect: suspected: virtax reports the worker as dead worker="worker-0"
+2026-12-27T19:56:32.194491Z  INFO resurgo_lifeline::snapshots: protecting machine="shop" id="mch_77296cf91ea6787591d6" every=5s strict=false
+2026-12-27T19:56:38.751409Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_ef67a7fa995aa83342ee" ms=6553
+2026-12-27T19:56:40.693572Z ERROR resurgo_lifeline::engine: ALERT: shop started again on worker-1 without its memory. Its last good snapshot, pnt_e26221e94584c22116ff, is kept, and no new ones are taken. Next: run `resurgo restore shop` to go back to that snapshot, without what shop did since. To go on without the old memory, take the label resurgo/protect off, and put it back 5 seconds later recovery="rec_1798401400693" machine="shop"
+2026-12-27T19:57:51.221908Z  INFO resurgo_lifeline::detect: the worker is alive again worker="worker-0"
+2026-12-27T19:58:25.364199Z  INFO resurgo_lifeline::recover: choosing recovery="rec_1798401471720" machine="shop"
+2026-12-27T19:58:25.376895Z  INFO resurgo_lifeline::recover: retiring recovery="rec_1798401471720" machine="shop"
+2026-12-27T19:58:25.512631Z  INFO resurgo_lifeline::recover: restoring recovery="rec_1798401471720" machine="shop"
+2026-12-27T19:58:26.932585Z  INFO resurgo_lifeline::recover: rerouting recovery="rec_1798401471720" machine="shop"
+2026-12-27T19:58:27.878069Z  INFO resurgo_lifeline::recover: done recovery="rec_1798401471720" machine="shop"
+2026-12-27T19:58:27.879387Z  INFO resurgo_lifeline::recover: recovered recovery="rec_1798401471720" machine="shop" worker="worker-0" seconds=36.152471977
+2026-12-27T19:58:28.239466Z  INFO resurgo_lifeline::snapshots: protecting machine="shop" id="mch_e7cba6e219343ed38a7a" every=5s strict=false
+2026-12-27T19:58:28.443287Z  INFO resurgo: stopped. A recovery under way carries on when Lifeline starts again

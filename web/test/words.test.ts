@@ -58,6 +58,7 @@ test("a machine that has just come back isn't called late before its next snapsh
   assert.equal(snapshotWords(shop, NOW, w, back(1000))!.text, "Snapshot 15 s old");
   assert.equal(snapshotWords(shop, NOW, w, back(9000))!.text, "Snapshot 15 s old, late");
   assert.equal(snapshotWords(shop, NOW, w, [])!.text, "Snapshot 15 s old, late");
+  assert.deepEqual(snapshotWords(shop, NOW, w, [], false), { mark: "none", text: "Snapshot" }, "an age that nobody recorded is never shown");
 });
 
 test("follows a recovery from doubt to return", () => {

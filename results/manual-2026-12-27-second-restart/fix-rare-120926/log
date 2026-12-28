@@ -1,0 +1,43 @@
+[12:09:48.910] --- second 1. POWER CUT on worker-0, boot 1bd40791
+[12:10:04.136] worker-1 loses power too, at the step rerouting
+[12:11:20.096] recoveries: [('failed', False, 'rerouting'), ('failed', True, 'suspected')] boot now 017c6745 points of before left: 3 of 3 in all 3
+[12:11:20.097] noticed: True
+[12:11:20.097] ok    second 1: the memory is there, or somebody is told and good points are left 
+[12:11:20.101] MACHINE              WORKER       STATE        LAST SNAPSHOT
+shop                 worker-1     failed       94 s ago, pnt_060dfa5a9a9156a2c5ee
+  shop started again on worker-1 without its memory. Its last good snapshot, pnt_060dfa5a9a9156a2c5ee, is kept, and no new ones are taken
+  Next: run `resurgo restore shop` to go back to that snapshot, without what shop did since. To go on without the old memory, take the label resurgo/protect off, and put it back 5 seconds later
+[12:12:11.831] ok    second 1: resurgo restore brings the memory back :12:09.873776785Z  retiring
+2026-12-27T12:12:09.909219786Z  restoring
+2026-12-27T12:12:10.231298363Z  rerouting
+2026-12-27T12:12:10.997441852Z  done
+shop runs on worker-0 from pnt_060dfa5a9a9156a2c5ee
+[12:12:34.960] --- second 2. POWER CUT on worker-0, boot b5004429
+[12:12:44.133] worker-1 loses power too, at the step rerouting
+[12:13:57.359] recoveries: [('failed', False, 'rerouting'), ('failed', True, 'suspected')] boot now bd77bac7 points of before left: 3 of 3 in all 3
+[12:13:57.360] noticed: True
+[12:13:57.360] ok    second 2: the memory is there, or somebody is told and good points are left 
+[12:13:57.365] MACHINE              WORKER       STATE        LAST SNAPSHOT
+shop                 worker-1     failed       85 s ago, pnt_fa1511ca7c47aa893e69
+  shop started again on worker-1 without its memory. Its last good snapshot, pnt_fa1511ca7c47aa893e69, is kept, and no new ones are taken
+  Next: run `resurgo restore shop` to go back to that snapshot, without what shop did since. To go on without the old memory, take the label resurgo/protect off, and put it back 5 seconds later
+[12:14:47.442] ok    second 2: resurgo restore brings the memory back :14:45.935243838Z  retiring
+2026-12-27T12:14:45.966745192Z  restoring
+2026-12-27T12:14:46.295459823Z  rerouting
+2026-12-27T12:14:47.161064984Z  done
+shop runs on worker-0 from pnt_fa1511ca7c47aa893e69
+[12:15:10.286] --- second 3. POWER CUT on worker-0, boot 2494bcdd
+[12:15:21.013] worker-1 loses power too, at the step rerouting
+[12:16:36.584] recoveries: [('failed', False, 'rerouting'), ('failed', True, 'suspected')] boot now edf7feee points of before left: 3 of 3 in all 3
+[12:16:36.584] noticed: True
+[12:16:36.584] ok    second 3: the memory is there, or somebody is told and good points are left 
+[12:16:36.592] MACHINE              WORKER       STATE        LAST SNAPSHOT
+shop                 worker-1     failed       89 s ago, pnt_8b85b6be638a9b449465
+  shop started again on worker-1 without its memory. Its last good snapshot, pnt_8b85b6be638a9b449465, is kept, and no new ones are taken
+  Next: run `resurgo restore shop` to go back to that snapshot, without what shop did since. To go on without the old memory, take the label resurgo/protect off, and put it back 5 seconds later
+[12:17:32.832] ok    second 3: resurgo restore brings the memory back 2:17:28.332750728Z  retiring
+2026-12-27T12:17:28.497353618Z  restoring
+2026-12-27T12:17:29.181509247Z  rerouting
+2026-12-27T12:17:30.17378204Z  done
+shop runs on worker-0 from pnt_8b85b6be638a9b449465
+[12:17:32.908] 6 of 6 checks passed
