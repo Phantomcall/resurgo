@@ -264,8 +264,18 @@ async fn strict_only_while_exactly_one_machine_has_the_label() {
     // A second labelled machine, even one that can't be protected, turns strict mode off for both.
     let mut stopped = machine("cache", "worker-0", true);
     stopped.phase = Phase::Stopped;
-    on.world.0.lock().unwrap().machines.push(stopped);
-    assert!(strict(&read(&mut on.live).await).iter().all(|(_, strict)| !strict));
+    {
+        let mut world = on.world.0.lock().unwrap();
+        let snapshot = point("pnt_1", &world.machines[0], SystemTime::now());
+        world.points.push(snapshot);
+        world.machines.push(stopped);
+    }
+    let both = read(&mut on.live).await;
+    assert!(strict(&both).iter().all(|(_, strict)| !strict));
+    // Lifeline then releases no reply. Without this warning, the page would look calm while every client waits.
+    let ledger = both.status.machines.iter().find(|machine| machine.name == "ledger").unwrap();
+    let warning = ledger.warning.as_deref().expect("strict mode covers one machine");
+    assert!(warning.contains("no client gets a reply") && warning.contains("Next: "), "{warning}");
 }
 
 fn saved(id: &str, machine: &Machine, started: i64, steps: &[journal::Step], result: journal::Outcome) -> Recovery {
@@ -414,7 +424,7 @@ async fn a_power_command_that_hangs_holds_up_no_other_worker() {
 #[tokio::test]
 async fn slow_answers_from_virtax_still_make_a_read_and_a_silent_virtax_is_named() {
     let slow = |slow| World {
-        machines: vec![machine("shop", "worker-0", true)],
+        machines: (0..4).map(|n| machine(&format!("shop-{n}"), "worker-0", true)).collect(),
         members: two_workers(),
         slow,
         ..World::default()
