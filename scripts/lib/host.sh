@@ -1,0 +1,24 @@
+# Checks that this host can hold the cluster, before anything on it is changed. build.sh loads this.
+has_kvm(){ [ -e /dev/kvm ] && ! grep -qs '^[N0]' /sys/module/kvm_intel/parameters/nested /sys/module/kvm_amd/parameters/nested; }
+free_memory(){ awk '/^MemAvailable/ {print int($2 / 1048576)}' /proc/meminfo; }    # in GB
+free_disk(){ df -k --output=avail "$HOME" | awk 'END {print int($1 / 1048576)}'; }   # in GB
+servers_run(){ pgrep -f '^([^ ]*/)?qemu-system-x86_64 -name (ctl-0|worker-0|worker-1) ' >/dev/null; }
+
+# check_host: says everything that is wrong at once, and then the script stops.
+check_host(){
+  local wrong=0
+  wrong(){ step "THIS HOST ISN'T READY: $*"; wrong=1; }
+  [ "$(uname -m)" = x86_64 ] || wrong "it needs an x86-64 processor"
+  command -v apt-get >/dev/null || wrong "it needs Ubuntu, because the scripts install packages with apt-get"
+  has_kvm || wrong "it needs /dev/kvm and nested virtualization, to run virtual servers that run machines themselves"
+  sudo -n true 2>/dev/null || wrong "it needs sudo without a password"
+  if [ -f $W/ctl-0.qcow2 ]; then   # a cluster is there already
+    [ ! -d $W/virtax/.virtax-state ] || [ "$(cat $W/virtax/.tools 2>/dev/null)" = $VER ] ||
+      wrong "the cluster in $W isn't virtax $VER. Turn its three servers off with power, then rename the folder"
+  else
+    [ $(free_memory) -ge 20 ] || wrong "it needs 20 GB of free memory, and has $(free_memory)"
+    [ $(free_disk) -ge 15 ] || wrong "it needs 15 GB of free disk, and has $(free_disk)"
+    ! servers_run || wrong "the servers of another cluster still run. Turn each off with: CLUSTER_DIR=<its folder> $P off <server>"
+  fi
+  [ $wrong = 0 ] || { step "stopped before changing anything"; exit 1; }
+}
