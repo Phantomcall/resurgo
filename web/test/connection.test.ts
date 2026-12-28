@@ -49,6 +49,13 @@ test("shows what the API says", async () => {
   assert.equal(clockAhead, 0);
 });
 
+test("remembers when a snapshot was ready after a newer one takes its place", async () => {
+  await until((l) => l.link === "live");
+  api.status({ body: { ...good, machines: [{ ...shop, last_ready_point: "pnt_2", last_ready_at: "2026-12-26T10:00:10Z" }] } });
+  await until((l) => l.status?.machines[0]?.last_ready_point === "pnt_2");
+  assert.deepEqual([...connection.get().readyAt!], [["pnt_1", Date.parse("2026-12-26T10:00:05.120Z")], ["pnt_2", Date.parse("2026-12-26T10:00:10Z")]]);
+});
+
 test("an event updates the screen at once", async () => {
   await until((l) => l.link === "live" && api.streams() === 1);
   await until(() => api.streams() === 1);

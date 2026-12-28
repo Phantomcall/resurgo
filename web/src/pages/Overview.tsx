@@ -75,7 +75,7 @@ export function Overview({ live }: { live: Live }) {
 }
 
 /** The list of servers. The cube shows how things are, and this says where. It is also all there is for screen readers and browsers that can't draw. */
-export function Table({ live, now }: { live: Live; now: number }) {
+export function Table({ live, now, ages }: { live: Live; now: number; ages?: boolean }) {
   const { machines, workers } = live.status!, lost = live.link !== "live";
   const unknown = { mark: "wait" as const, text: "Not known" };
   // During a recovery it is on no server for a moment. Its row stays where it was, and doesn't jump there and back.
@@ -92,7 +92,7 @@ export function Table({ live, now }: { live: Live; now: number }) {
             <tbody>
               {mine.length === 0 && <tr className="none"><td colSpan={3}>No machines here</td></tr>}
               {mine.map((m) => {
-                const state = lost ? unknown : machineWords(m, w ?? undefined, false, live.recoveries), old = lost ? unknown : snapshotWords(m, now, w ?? undefined, live.recoveries);
+                const state = lost ? unknown : machineWords(m, w ?? undefined, false, live.recoveries), old = lost ? unknown : snapshotWords(m, now, w ?? undefined, live.recoveries, ages);
                 return <tr key={m.name}><th scope="row">{m.name}</th><td data-mark={state.mark}><Mark kind={state.mark} />{state.text}</td><td>{old?.text ?? "No snapshot"}</td></tr>;
               })}
             </tbody>

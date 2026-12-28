@@ -7,6 +7,8 @@ export type Live = {
   recoveries: Recovery[];
   /** Newest first. Only those sent while this page was open. */
   alerts: Event[];
+  /** When each snapshot seen while this page was open was ready. A recovery only names its snapshot. */
+  readyAt?: ReadonlyMap<string, number>;
   /** When good news last came, on this computer's clock. */
   heardAt: number | null;
   /** Add this to this computer's time to get the cluster's. */
@@ -23,6 +25,7 @@ const ASK_EVERY = 1000;
 const GIVE_UP_AFTER = 2000;
 const LOST_AFTER = 3000;
 const ALERTS_KEPT = 50;
+const SNAPSHOTS_KEPT = 5000;
 /** The Date header only counts whole seconds, so smaller differences can't be told from none. */
 const CLOCKS_AGREE_WITHIN = 2000;
 
@@ -33,7 +36,8 @@ export type Connection = { get: () => Live; subscribe: (changed: () => void) => 
  * or broken event stream can only delay the screen, never freeze it on old news.
  */
 export function connect(base = ""): Connection {
-  let live: Live = { link: "connecting", status: null, recoveries: [], alerts: [], heardAt: null, clockAhead: 0, problem: null };
+  const readyAt = new Map<string, number>();
+  let live: Live = { link: "connecting", status: null, recoveries: [], alerts: [], readyAt, heardAt: null, clockAhead: 0, problem: null };
   let stream: EventSource | null = null;
   let asking = false;
   let askAgain = false;
@@ -65,6 +69,8 @@ export function connect(base = ""): Connection {
     try {
       const [now, past] = await Promise.all([read("/v1/status", status), read("/v1/recoveries", recoveries)]);
       if (closed.signal.aborted) return;
+      for (const m of now.value.machines) if (m.last_ready_point !== null && m.last_ready_at !== null) readyAt.set(m.last_ready_point, m.last_ready_at);
+      for (const oldest of readyAt.keys()) if (readyAt.size > SNAPSHOTS_KEPT) readyAt.delete(oldest); else break;
       set({
         link: "live",
         status: now.value,

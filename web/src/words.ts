@@ -59,9 +59,11 @@ export function isLate(m: Machine, now: number, recoveries: Recovery[]) {
   const back = recoveries.filter((r) => r.machine === m.name && r.result === "done" && r.steps.length > 0).map(endOf);
   return now - Math.max(m.last_ready_at, ...back) > LATE * 1000;
 }
-export function snapshotWords(m: Machine, now: number, worker: Worker | undefined, recoveries: Recovery[]): Said | null {
+/** `ages` is false in a replay of a recovery that doesn't say when its snapshots were taken. */
+export function snapshotWords(m: Machine, now: number, worker: Worker | undefined, recoveries: Recovery[], ages = true): Said | null {
   const old = snapshotAge(m, now);
   if (old === null) return null;
+  if (!ages) return { mark: "none", text: "Snapshot" };
   const late = worker?.health !== "dead" && isLate(m, now, recoveries);
   return { mark: late ? "wait" : "none", text: `Snapshot ${age(old)} old${late ? ", late" : ""}` };
 }
@@ -106,7 +108,8 @@ function whyNot(r: Recovery | undefined, machine: string): Pick<Story, "detail" 
   }
 }
 
-export function tell(live: Live, now: number, thisComputer = Date.now()): Story {
+/** `ages` is false in a replay of a recovery that doesn't say when its snapshots were taken. Then nothing can be late. */
+export function tell(live: Live, now: number, thisComputer = Date.now(), ages = true): Story {
   // A refused request changed nothing, so `resurgo status` leaves it out as well. For a machine that restarted, nothing was tried.
   const past = live.recoveries.filter((r) => r.steps.length > 0 && ending(r) !== "refused" && ending(r) !== "restarted");
   const last = showing(past.filter((r) => r.result !== "running"))[0] ?? null;
@@ -241,7 +244,7 @@ export function tell(live: Live, now: number, thisComputer = Date.now()): Story 
   const warned = covered.filter((m) => m.warning);
   if (warned.length) return { ...base, tone: "calm", head: `${list(warned.map((m) => m.name))} ${warned.length > 1 ? "need" : "needs"} a look.`, detail: warned.map((m) => m.warning).join(" ") };
 
-  const late = covered.filter((m) => isLate(m, now, past));
+  const late = covered.filter((m) => ages && isLate(m, now, past));
   if (late.length) {
     const on = [...new Set(late.flatMap((m) => m.worker ?? []))];
     return {
