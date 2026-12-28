@@ -1,0 +1,11 @@
+[02:16:48.7] RUNNING    status says: on | processes: 2806, answers ping
+[02:16:48.8] power off  answered: off after 104 ms
+[02:16:50.1] OFF        status says: off | processes: none, no ping
+[02:16:50.1] off again  answered: off
+[02:16:50.2] the others status says: ctl-0 on, worker-1 on
+[02:16:50.2] NO FOLDER  status says: unknown | /no/such/folder/worker-0.qcow2 is not there. Set CLUSTER_DIR to the folder of the cluster
+[02:16:50.2]            off exits with 3 | cannot tell whether worker-0 is off
+[02:16:50.2] NO SERVER  exits with 2 | unknown server worker-9
+[02:16:50.3] power on   answered: on
+[02:16:50.6] ON         status says: on | processes: 3850
+[02:17:05.7] worker-0 is alive, answers ping

@@ -1,0 +1,10 @@
+worker-1
+what Ubuntu itself asks for: APT::Periodic::Update-Package-Lists "1"; APT::Periodic::Unattended-Upgrade "1"; 
+ours: APT::Periodic::Enable "0";
+before: packages 98dec438b8e1, dpkg log 649 lines, package lists cc9d55872af1, stamps: update-success-stamp 
+could be upgraded: 42
+apt-daily: Result=success ExecMainStatus=0  in .185218303s
+apt-daily-upgrade: Result=success ExecMainStatus=0  in .155699098s
+after:  packages 98dec438b8e1, dpkg log 649 lines, package lists cc9d55872af1, stamps: update-success-stamp 
+upgrade log: 0 lines
+inactive inactive 
