@@ -1,5 +1,6 @@
 # Checks that this host can hold the cluster, before anything on it is changed. build.sh loads this.
-has_kvm(){ [ -e /dev/kvm ] && ! grep -qs '^[N0]' /sys/module/kvm_intel/parameters/nested /sys/module/kvm_amd/parameters/nested; }
+KVM=/dev/kvm; NESTED="/sys/module/kvm_intel/parameters/nested /sys/module/kvm_amd/parameters/nested"      # Intel or AMD
+has_kvm(){ [ -e $KVM ] && grep -qs '^[Y1]' $NESTED; }      # one of them has to say yes: no answer isn't a yes
 free_memory(){ awk '/^MemAvailable/ {print int($2 / 1048576)}' /proc/meminfo; }    # in GB
 free_disk(){ df -k --output=avail "$HOME" | awk 'END {print int($1 / 1048576)}'; }   # in GB
 servers_run(){ pgrep -f '^([^ ]*/)?qemu-system-x86_64 -name (ctl-0|worker-0|worker-1) ' >/dev/null; }

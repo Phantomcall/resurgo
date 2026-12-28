@@ -19,6 +19,6 @@ T=$(date +%H%M%S); OUT=$HOME/cluster/results/$T; mkdir -p $OUT
 . "$SCRIPTS/gate1/check-answer.sh"
 . "$SCRIPTS/gate1/check-memory.sh"
 . "$SCRIPTS/gate1/return.sh"
-. "$SCRIPTS/gate1/check-copies.sh"
 . "$SCRIPTS/gate1/check-servers.sh"
+. "$SCRIPTS/gate1/check-copies.sh"
 . "$SCRIPTS/gate1/verdict.sh"

@@ -9,6 +9,11 @@ host(){ (
 expect passes "went on"                    "a good host" host ''
 expect fails  "x86-64"                     "a host with another processor" host 'uname(){ echo aarch64; }'
 expect fails  "/dev/kvm"                   "a host without virtualization" host 'has_kvm(){ false; }'
+nested(){ ( . "$SCRIPTS/lib/host.sh"; d=$(mktemp -d -p "$DIR"); KVM=/dev/null NESTED="$d/intel $d/amd"; [ -z "$1" ] || echo "$2" > $d/$1; has_kvm ) }
+expect passes ""                           "an Intel host with nested virtualization" nested intel Y
+expect passes ""                           "an AMD host with nested virtualization" nested amd 1
+expect fails  ""                           "a host with nested virtualization turned off" nested intel N
+expect fails  ""                           "a host that doesn't say whether it has it" nested '' ''
 expect fails  "sudo without"               "a host where sudo asks for a password" host 'sudo(){ false; }'
 expect fails  "free memory, and has 19"    "a host with too little memory" host 'free_memory(){ echo 19; }'
 expect fails  "free disk, and has 14"      "a host with too little disk" host 'free_disk(){ echo 14; }'
