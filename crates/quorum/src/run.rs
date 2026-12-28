@@ -63,7 +63,7 @@ impl Quorum {
         say("removing what this run made");
         let cleaned = clean::up(&self.lab, plan, &self.notes, &self.limits).await;
         let left = cleaned.err().map(|error| {
-            format!("cleaning up after run {0} failed: {error:#}. Try again with: quorum clean {0}", plan.run)
+            format!("cleaning up after run {0} failed: {error:#}\nTry again with: quorum clean {0}", plan.run)
         });
         Ok(Ended { verdict: self.verdict(&folder, went), left })
     }

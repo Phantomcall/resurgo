@@ -22,7 +22,8 @@ fn assert_told(ended: &Ended) {
     let left = ended.left.as_deref().unwrap();
     let begin = format!("cleaning up after run {RUN} failed: waited 3 s for everything to be gone: `vx ");
     assert!(left.starts_with(&begin), "{left}");
-    assert!(left.ends_with(&format!(". Try again with: quorum clean {RUN}")), "{left}");
+    // On a line of its own, or it is hard to find behind what virtax said.
+    assert_eq!(left.lines().last(), Some(&*format!("Try again with: quorum clean {RUN}")), "{left}");
 }
 
 #[test]
@@ -32,6 +33,8 @@ fn the_verdict_stays_and_the_next_run_waits() {
     assert_told(&ended);
     assert!(ended.verdict.unwrap().passed);
     assert!(cluster.saved().read(Folder::SUMMARY).unwrap().is_some());
+    // They tell `quorum clean` which copied disks are this run's.
+    assert!(cluster.path("notes").join(RUN).exists());
 
     let runtime = Runtime::new().unwrap();
     let next = Plan { run: "r-20261228-160000".into(), ..Cluster::plan() };
