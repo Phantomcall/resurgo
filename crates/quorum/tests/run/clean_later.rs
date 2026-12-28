@@ -53,8 +53,22 @@ fn everything_goes_and_so_does_its_lifeline() {
     assert_eq!(lifeline.ended_by(), Some(TERM));
     assert_eq!(with_the_key(&cluster), [""; 0]);
     cluster.assert_clean();
-    // Whoever isn't sure can do it again.
+    let why = || cluster.saved().read(Folder::BROKE_OFF).unwrap();
+    assert_eq!(why().as_deref(), Some("Quorum ended before the run did\n"));
+    // Whoever isn't sure can do it again. What is known about the run stays.
+    cluster.saved().write(Folder::BROKE_OFF, "it was stopped by hand\n").unwrap();
     clean(&cluster).unwrap();
+    assert_eq!(why().as_deref(), Some("it was stopped by hand\n"));
+    cluster.assert_clean();
+}
+
+/// It has a verdict, so nothing broke off.
+#[test]
+fn a_finished_run_stays_finished() {
+    let cluster = Cluster::new(Flaw::None);
+    cluster.run().unwrap();
+    clean(&cluster).unwrap();
+    assert_eq!(cluster.saved().read(Folder::BROKE_OFF).unwrap(), None);
     cluster.assert_clean();
 }
 

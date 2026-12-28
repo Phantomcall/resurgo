@@ -59,7 +59,10 @@ fn another_lifeline_or_quorum_has_to_end_first() {
     };
     process("101", "target/release/resurgo\0--config\0/tmp/x.toml\0run\0");
     process("102", "/home/boxd/resurgo/target/release/quorum\0run\0--fault\0power\0");
+    process("106", "quorum\0replay\0r-20261228-175805\0");
+    process("107", "target/release/quorum\0demo\0");
     // None of these does anything to the cluster.
+    process("108", "quorum\0clean\0r-20261228-175805\0");
     process("103", "target/release/resurgo\0status\0");
     process("104", "nano\0resurgo\0run\0");
     process("105", "");
@@ -74,6 +77,8 @@ fn another_lifeline_or_quorum_has_to_end_first() {
         said,
         [
             "- this is still running, and has to end first: /home/boxd/resurgo/target/release/quorum run --fault power",
+            "- this is still running, and has to end first: quorum replay r-20261228-175805",
+            "- this is still running, and has to end first: target/release/quorum demo",
             "- this is still running, and has to end first: target/release/resurgo --config /tmp/x.toml run",
         ]
     );

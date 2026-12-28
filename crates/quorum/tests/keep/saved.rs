@@ -37,6 +37,7 @@ pub fn plan(strict: bool) -> Plan {
         worker: "worker-0".into(),
         fault_after_ms: 12_000,
         load: Load { clients: 2, timeout_ms: 10_000, pause_ms: 1_000, value_bytes: 32 },
+        replay_of: None,
     }
 }
 

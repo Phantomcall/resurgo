@@ -9,5 +9,6 @@ mod judged;
 mod leftover;
 mod lifeline;
 mod ready;
+mod replay;
 mod tested;
 mod virtax;

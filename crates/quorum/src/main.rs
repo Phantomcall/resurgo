@@ -10,10 +10,11 @@ use clap::{Args, Parser, Subcommand};
 use jiff::Timestamp;
 use tokio::signal::unix::{SignalKind, signal};
 
+use resurgo_quorum::keep::Folder;
 use resurgo_quorum::lab::Lab;
 use resurgo_quorum::run::limits::Limits;
 use resurgo_quorum::run::plan::{Fault, Plan};
-use resurgo_quorum::run::{Quorum, fault, tested};
+use resurgo_quorum::run::{Quorum, fault, replay, say, tested};
 
 #[derive(Parser)]
 #[command(
@@ -48,6 +49,8 @@ enum Command {
         #[arg(long)]
         seed: Option<u64>,
     },
+    /// Make a saved run again: the same fault at the same moment, as a new run.
+    Replay { run: String },
     /// Remove what a run left in the cluster, if Quorum was killed before it could.
     Clean { run: String },
 }
@@ -57,6 +60,7 @@ async fn main() -> ExitCode {
     let Arguments { places, command } = Arguments::parse();
     let done = match command {
         Command::Run { fault, seed } => run(places, fault, seed).await,
+        Command::Replay { run } => replay(places, &run).await,
         Command::Clean { run } => places.clean(&run).await.map(|()| true),
     };
     match done {
@@ -74,12 +78,37 @@ async fn main() -> ExitCode {
 async fn run(places: Places, fault: Fault, seed: Option<u64>) -> Result<bool> {
     fault::known(fault)?;
     let quorum = places.quorum()?;
-    tested::build(&quorum.root)?;
     // Small enough to type, and for programs that keep numbers as fractions.
     let seed = seed.unwrap_or_else(|| RandomState::new().hash_one(0) % 1_000_000);
-    let name = Timestamp::now().strftime("r-%Y%m%d-%H%M%S").to_string();
-    let plan = Plan::new(name, fault, seed, tested::commit(&quorum.root)?);
-    let judged = quorum.run(&plan, stopped()?).await?;
+    let commit = version(&quorum)?;
+    let plan = Plan::new(name(), fault, seed, commit);
+    make(&quorum, &plan).await
+}
+
+async fn replay(places: Places, run: &str) -> Result<bool> {
+    let quorum = places.quorum()?;
+    let old = Plan::of(&Folder::open(&quorum.root, run)?)?;
+    fault::known(old.fault)?;
+    let commit = version(&quorum)?;
+    let plan = replay::plan(&old, name(), commit);
+    say(&replay::about(&old, &plan));
+    make(&quorum, &plan).await
+}
+
+/// A new run's name: the time now.
+fn name() -> String {
+    Timestamp::now().strftime("r-%Y%m%d-%H%M%S").to_string()
+}
+
+/// Builds what is tested, and says which version it is.
+fn version(quorum: &Quorum) -> Result<String> {
+    tested::build(&quorum.root)?;
+    tested::commit(&quorum.root)
+}
+
+/// Makes the run and shows it. `true` if every promise was kept.
+async fn make(quorum: &Quorum, plan: &Plan) -> Result<bool> {
+    let judged = quorum.run(plan, stopped()?).await?;
     let shown = resurgo_report::one(&quorum.root, &plan.run, resurgo_report::CODE_FREEZE.parse()?);
     let shown = shown.map_err(|problems| {
         let problems: Vec<_> = problems.iter().map(ToString::to_string).collect();

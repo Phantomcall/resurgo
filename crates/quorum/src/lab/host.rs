@@ -10,6 +10,9 @@ use tokio::process::Command;
 
 use super::command;
 
+/// What Lifeline and Quorum are told to do when they work on the cluster. `quorum clean` looks for them itself.
+const WORKING: [&str; 3] = ["run", "replay", "demo"];
+
 #[derive(Debug)]
 pub struct Host {
     /// Where the kernel lists what runs: `/proc`.
@@ -58,7 +61,9 @@ impl Host {
             let Ok(line) = fs::read_to_string(entry.path().join("cmdline")) else { continue };
             let words: Vec<_> = line.split_terminator('\0').map(str::to_owned).collect();
             let program = words.first().and_then(|first| Path::new(first).file_name()?.to_str());
-            if matches!(program, Some("resurgo" | "quorum")) && words.iter().any(|word| word == "run") {
+            if matches!(program, Some("resurgo" | "quorum"))
+                && words.iter().any(|word| WORKING.contains(&word.as_str()))
+            {
                 others.push(Other { process, words });
             }
         }

@@ -33,3 +33,15 @@ fn a_plan_is_read_back_as_it_was() {
     assert!(text.contains(r#""fault":"power""#), "{text}");
     assert_eq!(serde_json::from_str::<Plan>(&text).unwrap(), plan);
 }
+
+/// As Quorum saved it on 28 December, before there was a replay.
+#[test]
+fn a_plan_from_before_the_first_replay_can_still_be_read() {
+    let mut plan = crate::saved::plan(false);
+    let text = serde_json::to_string(&plan).unwrap();
+    assert!(!text.contains("replay_of"), "{text}");
+    assert_eq!(serde_json::from_str::<Plan>(&text).unwrap(), plan);
+    plan.replay_of = Some("r-0".into());
+    let text = serde_json::to_string(&plan).unwrap();
+    assert_eq!(serde_json::from_str::<Plan>(&text).unwrap(), plan);
+}

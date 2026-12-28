@@ -13,6 +13,7 @@ pub mod limits;
 pub mod plan;
 mod ready;
 mod recovery;
+pub mod replay;
 mod say;
 mod service;
 pub mod tested;
