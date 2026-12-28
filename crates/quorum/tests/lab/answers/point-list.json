@@ -1,0 +1,63 @@
+{
+  "points": [
+    {
+      "disks": [
+        {
+          "disk": "dsk_26b151fd58fd8e592c9f",
+          "name": "boot"
+        }
+      ],
+      "id": "pnt_6f833470ec3db7de81f2",
+      "inside": {
+        "args": [],
+        "command": [
+          "/usr/local/bin/kv-demo"
+        ],
+        "env": {
+          "KV_DEMO_DATA": "/var/lib/kv-demo",
+          "KV_DEMO_LISTEN": "0.0.0.0:8080",
+          "PATH": "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+        },
+        "envFrom": [],
+        "files": [],
+        "services": [],
+        "workdir": "/"
+      },
+      "labels": {
+        "resurgo/machine": "m5-ask"
+      },
+      "made": "2026-12-28T12:55:26.974601657Z",
+      "name": "resurgo",
+      "needs": {
+        "architecture": "x86-64"
+      },
+      "of": "mch_1b41d91fde17429af39b",
+      "ready": true,
+      "shape": {
+        "cpus": 1,
+        "devices": [
+          {
+            "disk": "dsk_36c68c477d36a52cccee",
+            "kind": "block",
+            "name": "boot"
+          },
+          {
+            "address": "10.128.0.3",
+            "egress": true,
+            "kind": "net",
+            "name": "eth0",
+            "names": [],
+            "network": "net_479c690c091594c53375"
+          }
+        ],
+        "kind": "oci",
+        "memory": 536870912,
+        "most": {
+          "cpus": 1,
+          "memory": 536870912
+        }
+      },
+      "tags": []
+    }
+  ]
+}

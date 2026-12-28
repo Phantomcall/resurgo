@@ -4,13 +4,15 @@
 mod clock;
 pub mod command;
 mod direct;
+mod host;
 mod power;
 mod servers;
 mod vx;
 
+pub use host::Host;
 pub use power::{Power, State};
 pub use servers::Servers;
-pub use vx::{Vx, Worker};
+pub use vx::{Point, Vx, Worker};
 
 use std::path::Path;
 
@@ -20,6 +22,7 @@ pub struct Lab {
     pub vx: Vx,
     pub power: Power,
     pub servers: Servers,
+    pub host: Host,
 }
 
 impl Lab {
@@ -29,6 +32,7 @@ impl Lab {
             vx: Vx::new(vx, &cluster.join("virtax/.virtax-state/api-key"))?,
             power: Power::new(&root.join("scripts/power"), cluster)?,
             servers: Servers::new("ssh", &cluster.join("id")),
+            host: Host::new(Path::new("/proc"), cluster),
         })
     }
 }

@@ -1,6 +1,6 @@
 //! What Quorum asks virtax.
 
-use resurgo_quorum::lab::Worker;
+use resurgo_quorum::lab::{Point, Worker};
 
 use crate::stand_in::{KEY, StandIn};
 
@@ -13,13 +13,12 @@ async fn the_workers_are_read() {
 }
 
 #[tokio::test]
-async fn a_snapshots_time_is_read() {
+async fn the_snapshots_of_a_machine_are_read() {
     let cluster = StandIn::new();
-    let snapshot = cluster.lab.vx.snapshot("pnt_6f833470ec3db7de81f2").await.unwrap();
-    assert_eq!(snapshot.point, "pnt_6f833470ec3db7de81f2");
-    // 2026-12-28T12:55:26.974601657Z
-    assert_eq!(snapshot.made_ns, 1_798_462_526_974_601_657);
-    assert!(cluster.read("calls").starts_with("point get pnt_6f833470ec3db7de81f2 --json |"));
+    let points = cluster.lab.vx.points("resurgo/machine=m5-ask").await.unwrap();
+    let made = "2026-12-28T12:55:26.974601657Z".parse().unwrap();
+    assert_eq!(points, [Point { id: "pnt_6f833470ec3db7de81f2".into(), made, ready: true }]);
+    assert!(cluster.read("calls").starts_with("point list --label resurgo/machine=m5-ask --json |"));
 }
 
 /// Messages and saved files are public. The key must never be in them.

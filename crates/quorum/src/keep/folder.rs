@@ -34,6 +34,8 @@ impl Folder {
     pub const STORED: &str = "stored.json";
     /// Lifeline's own record of the recovery. The report makes the run's timeline from it.
     pub const RECOVERY: &str = "recovery.json";
+    /// Why the run has no outcome, if it broke off.
+    pub const BROKE_OFF: &str = "broke-off.txt";
     /// The outcome and its reasons, for the report.
     pub const SUMMARY: &str = "summary.json";
 
@@ -89,6 +91,19 @@ impl Folder {
             fs::rename(&half, self.path(file))
         };
         write().with_context(|| format!("cannot write {}", self.path(file).display()))
+    }
+
+    /// Lets `change` look at each file, and saves what it gives back.
+    pub fn change_all(&self, change: impl Fn(&str) -> Option<String>) -> Result<Vec<String>> {
+        let mut changed = Vec::new();
+        for entry in fs::read_dir(&self.path).with_context(|| format!("cannot read {}", self.path.display()))? {
+            let file = entry?.file_name().to_string_lossy().into_owned();
+            if let Some(text) = self.read(&file)?.as_deref().and_then(&change) {
+                self.write(&file, &text)?;
+                changed.push(file);
+            }
+        }
+        Ok(changed)
     }
 
     pub fn write_json(&self, file: &str, value: &impl Serialize) -> Result<()> {

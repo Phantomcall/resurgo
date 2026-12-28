@@ -4,6 +4,7 @@ mod host;
 mod lifeline;
 mod load;
 mod probe;
+mod snapshots;
 
 pub use lifeline::{Lifeline, Recovery};
 
@@ -14,6 +15,8 @@ use tokio::sync::watch;
 use tokio::task::JoinHandle;
 
 use crate::history::Totals;
+use crate::keep::Snapshot;
+use crate::lab::Vx;
 use crate::run::plan::Plan;
 
 /// Work that goes on until it is stopped, and then says how much it did. If this is dropped, the work stops too.
@@ -69,4 +72,10 @@ pub fn probe(service: &str, out: File) -> Result<Watch<u64>> {
 /// Starts to record how busy the host is.
 pub fn host(out: File) -> Watch<()> {
     Watch::start(|stop| host::record(out, stop))
+}
+
+/// Starts to note when each snapshot with this label was made.
+pub fn snapshots(vx: &Vx, label: String) -> Watch<Vec<Snapshot>> {
+    let vx = vx.clone();
+    Watch::start(|stop| snapshots::note(vx, label, stop))
 }

@@ -1,6 +1,6 @@
 //! The seed decides when the fault begins.
 
-use resurgo_quorum::run::plan::{Plan, fault_after_ms};
+use resurgo_quorum::run::plan::{Fault, Plan, fault_after_ms};
 
 /// If one of these ever changes, `quorum replay` no longer repeats the runs that were saved before.
 #[test]
@@ -17,6 +17,13 @@ fn the_moments_are_spread_over_the_whole_time() {
         let share = moments.iter().filter(|ms| *ms / 1_000 == second).count();
         assert!((60..=140).contains(&share), "{share} of 1000 between second {second} and the next");
     }
+}
+
+/// The report counts normal and strict runs apart, so a plan has to say the truth about itself.
+#[test]
+fn a_new_plan_follows_from_its_seed() {
+    let plan = Plan::new("r-1".into(), Fault::Power, 7, "abc".into());
+    assert_eq!((plan.seed, plan.fault_after_ms, plan.strict), (7, 10_888, false));
 }
 
 #[test]

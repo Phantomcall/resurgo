@@ -1,5 +1,6 @@
 //! What a run is going to do. It is worked out before anything starts, so that `quorum replay` can do the same again.
 
+use clap::ValueEnum;
 use serde::{Deserialize, Serialize};
 
 /// The fault begins this long after the load, at the earliest and at the latest. Snapshots are 5 seconds apart, so over
@@ -24,7 +25,7 @@ pub struct Plan {
     pub load: Load,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, ValueEnum)]
 #[serde(rename_all = "lowercase")]
 pub enum Fault {
     Power,
@@ -42,6 +43,24 @@ pub struct Load {
     /// The longest wait after a confirmed write.
     pub pause_ms: u64,
     pub value_bytes: usize,
+}
+
+impl Plan {
+    /// A normal run, not a strict one.
+    pub fn new(run: String, fault: Fault, seed: u64, commit: String) -> Self {
+        Self {
+            run,
+            fault,
+            strict: false,
+            seed,
+            commit,
+            worker: "worker-0".into(),
+            fault_after_ms: fault_after_ms(seed),
+            // About 16 writes a second. That is enough to see a loss, and keeps a run's files small enough for git.
+            // After a cut, a client waits for an answer that never comes, so the time limit is short.
+            load: Load { clients: 8, timeout_ms: 2_000, pause_ms: 1_000, value_bytes: 64 },
+        }
+    }
 }
 
 /// When the fault begins, in milliseconds after the load. The same seed always gives the same moment.

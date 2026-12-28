@@ -100,7 +100,10 @@ Nobody starts a Should before gate 4 has passed.
 quorum run --fault power|network|pause [--strict] [--seed N]
 quorum replay <run-id>
 quorum demo
+quorum clean <run-id>
 ```
+
+So far, `quorum run --fault power [--seed N]` and `quorum clean` work. A run removes what it made, however it ends. `quorum clean` is only for a run whose Quorum was killed.
 
 ### The runs we owe
 
@@ -147,7 +150,7 @@ Quorum and the load clients run on the host, outside the cluster, so a power cut
 
 | Part | Job | Needs a cluster | Code |
 |---|---|---|---|
-| **Break** | Turns a seed into a plan, and carries it out | To carry it out | `run/plan.rs`. Carrying it out is not written yet |
+| **Break** | Turns a seed into a plan, and carries it out | To carry it out | `run.rs` for the order of a run, and one file for each step in `run/`. So far, only the power cut |
 | **Watch** | Collects the evidence: calls, probe answers, power, snapshots, the recovery | Yes | `watch/` for what goes on during a run, and `lab/` for asking the cluster |
 | **Read** | Reads the evidence, and refuses damaged files | No | `history.rs`, `stored.rs` and `damage.rs` |
 | **Judge** | Turns evidence into five verdicts, and the numbers for the report | No | `evidence.rs`, `judge.rs`, and one file for each promise in `judge/` |

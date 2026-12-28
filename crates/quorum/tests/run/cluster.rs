@@ -1,0 +1,269 @@
+//! The pretend cluster: what is on, what virtax has, and where the service runs. The programs in `bin/` ask it.
+
+use std::collections::BTreeMap;
+use std::fs;
+use std::os::unix::fs::symlink;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, MutexGuard};
+use std::time::{Duration, Instant};
+
+use axum::Router;
+use axum::extract::{Path as Named, State};
+use axum::http::StatusCode;
+use axum::routing::post;
+use resurgo_quorum::judge::Judgement;
+use resurgo_quorum::keep::Folder;
+use resurgo_quorum::lab::{Host, Lab, Power, Servers, Vx};
+use resurgo_quorum::run::Quorum;
+use resurgo_quorum::run::limits::Limits;
+use resurgo_quorum::run::plan::{Fault, Load, Plan};
+use resurgo_quorum::time::now_ns;
+use serde_json::Value;
+use tempfile::TempDir;
+use tokio::net::TcpListener;
+use tokio::runtime::Runtime;
+
+use crate::demo::Demo;
+use crate::{lifeline, virtax};
+
+pub const KEY: &str = "vx_the-key-of-the-cluster";
+pub const RUN: &str = "r-20261228-150000";
+
+/// What is wrong with this cluster, or with its Lifeline.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Flaw {
+    #[default]
+    None,
+    /// Lifeline sees that the worker died, and does nothing.
+    LifelineSleeps,
+    /// Lifeline crashes when the worker dies.
+    LifelineCrashes,
+    /// The new copy starts without its memory.
+    MemoryIsLost,
+    /// The worker starts the old copy again when it is back.
+    OldCopyReturns,
+    /// The worker can't be turned off.
+    PowerIsStuck,
+    /// Virtax stops answering questions about snapshots before the worker dies, and not just after. But Lifeline keeps
+    /// the restored one.
+    VirtaxIsSilentEarly,
+    /// The same, and the restored snapshot is gone when virtax answers again.
+    NobodyKnowsTheSnapshot,
+    /// Lifeline takes snapshots, but none is ever ready.
+    SnapshotsAreNeverReady,
+}
+
+/// Something that virtax has, as it answers it.
+pub struct Thing {
+    pub kind: &'static str,
+    pub json: Value,
+}
+
+pub struct Now {
+    pub flaw: Flaw,
+    pub files: PathBuf,
+    /// Since when each server is on. `None` if it is off.
+    pub on: BTreeMap<String, Option<Instant>>,
+    pub things: Vec<Thing>,
+    /// The service, the worker it is on, and the folder with its files.
+    pub service: Option<(Demo, String, PathBuf)>,
+    /// The service's address, once it had one. The new copy takes it over.
+    pub address: Option<String>,
+    /// How much of the shared storage.
+    pub used: u64,
+    /// Whether virtax is too slow to answer questions about our snapshots.
+    pub silent: bool,
+    /// How many snapshots there were.
+    pub count: u32,
+    /// When the worker's power really went off, and when virtax called it healthy again, on the host's clock.
+    pub cut_ns: u64,
+    pub healthy_ns: u64,
+}
+
+pub struct Cluster {
+    pub now: Arc<Mutex<Now>>,
+    pub quorum: Quorum,
+    folder: TempDir,
+    /// The programs' questions are answered in here.
+    _answers: Runtime,
+}
+
+impl Cluster {
+    pub fn new(flaw: Flaw) -> Self {
+        let folder = tempfile::tempdir().unwrap();
+        let path = |name: &str| folder.path().join(name);
+        let bin = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/run/bin");
+        for program in ["vx", "power", "ssh", "resurgo"] {
+            symlink(bin.join(program), path(program)).unwrap();
+        }
+        for name in ["files", "processes"] {
+            fs::create_dir(path(name)).unwrap();
+        }
+        fs::write(path("key"), KEY).unwrap();
+        let long_ago = Instant::now().checked_sub(Duration::from_secs(60)).unwrap();
+        let now = Arc::new(Mutex::new(Now {
+            flaw,
+            files: path("files"),
+            on: ["ctl-0", "worker-0", "worker-1"].map(|server| (server.to_owned(), Some(long_ago))).into(),
+            things: virtax::somebody_elses(),
+            service: None,
+            address: None,
+            used: 5 << 30,
+            silent: false,
+            count: 0,
+            cut_ns: 0,
+            healthy_ns: 0,
+        }));
+        let answers = Runtime::new().unwrap();
+        let listener = answers.block_on(TcpListener::bind("127.0.0.1:0")).unwrap();
+        fs::write(path("address"), listener.local_addr().unwrap().to_string()).unwrap();
+        let router = Router::new().route("/{program}", post(answer)).with_state(now.clone());
+        answers.spawn(async { axum::serve(listener, router).await.unwrap() });
+        let quorum = Quorum {
+            lab: Lab {
+                vx: Vx::new(&path("vx"), &path("key")).unwrap(),
+                power: Power::new(&path("power"), folder.path()).unwrap(),
+                servers: Servers::new(path("ssh"), &path("id")),
+                host: Host::new(&path("processes"), folder.path()),
+            },
+            root: path("repository"),
+            lifeline: path("resurgo"),
+            notes: path("notes"),
+            limits: Limits {
+                service: Duration::from_secs(20),
+                snapshot: Duration::from_secs(20),
+                recovery: Duration::from_secs(5),
+                settle: Duration::from_millis(700),
+                worker: Duration::from_secs(20),
+                returned: Duration::from_millis(900),
+                log: Duration::from_secs(1),
+                cleaning: Duration::from_secs(20),
+                host_bytes: 1 << 20,
+                pool_bytes: 20 << 30,
+            },
+        };
+        Self { now, quorum, folder, _answers: answers }
+    }
+
+    pub fn plan() -> Plan {
+        Plan {
+            fault_after_ms: 1_500,
+            load: Load { clients: 4, timeout_ms: 500, pause_ms: 60, value_bytes: 64 },
+            ..Plan::new(RUN.into(), Fault::Power, 7, "332681c0a1b2".into())
+        }
+    }
+
+    pub fn run(&self) -> anyhow::Result<Judgement> {
+        self.run_until(std::future::pending())
+    }
+
+    pub fn run_until(&self, stop: impl Future<Output = ()>) -> anyhow::Result<Judgement> {
+        Runtime::new().unwrap().block_on(self.quorum.run(&Self::plan(), stop))
+    }
+
+    pub fn now(&self) -> MutexGuard<'_, Now> {
+        self.now.lock().unwrap()
+    }
+
+    pub fn path(&self, name: &str) -> PathBuf {
+        self.folder.path().join(name)
+    }
+
+    pub fn saved(&self) -> Folder {
+        Folder::open(&self.quorum.root, RUN).unwrap()
+    }
+
+    /// However a run ended, the cluster has to be as before: both workers on, and only somebody else's things in it.
+    pub fn assert_clean(&self) {
+        let now = self.now();
+        assert!(now.on.values().all(Option::is_some), "a server is still off");
+        let left: Vec<_> = now.things.iter().map(|thing| (thing.kind, &thing.json)).collect();
+        let before = virtax::somebody_elses();
+        assert_eq!(left, before.iter().map(|thing| (thing.kind, &thing.json)).collect::<Vec<_>>());
+        assert!(now.service.is_none(), "the service still runs");
+        assert!(!self.path("notes").join(RUN).exists(), "Lifeline's notes are still there");
+    }
+}
+
+impl Flaw {
+    pub fn is_silent_early(self) -> bool {
+        matches!(self, Self::VirtaxIsSilentEarly | Self::NobodyKnowsTheSnapshot)
+    }
+}
+
+impl Now {
+    pub fn is_on(&self, server: &str) -> bool {
+        self.on[server].is_some()
+    }
+
+    /// Kills the service, if it runs on this worker.
+    pub fn kill_on(&mut self, worker: &str) {
+        if let Some((demo, _, _)) = self.service.take_if(|(_, on, _)| on == worker) {
+            demo.kill();
+        }
+    }
+}
+
+async fn answer(
+    State(now): State<Arc<Mutex<Now>>>,
+    Named(program): Named<String>,
+    words: String,
+) -> (StatusCode, String) {
+    let answering = move || {
+        let words: Vec<_> = words.lines().collect();
+        let mut state = now.lock().unwrap();
+        match (program.as_str(), words.as_slice()) {
+            ("vx", words) => virtax::answer(&mut state, words),
+            ("power", [what, server]) => power(&mut state, what, server),
+            // Where the service really is, for a line that goes to the machine's own address.
+            ("ssh", [server]) => match state.is_on(name_of(server)) {
+                true => Ok(state.address.clone().unwrap_or_default()),
+                false => Err("no route to host".into()),
+            },
+            ("kernel", [server]) => Ok(kernel(&state, name_of(server))),
+            ("lifeline", [process, settings]) => {
+                lifeline::start(now.clone(), process, Path::new(settings));
+                Ok(String::new())
+            }
+            other => Err(format!("the pretend cluster doesn't know {other:?}")),
+        }
+    };
+    match tokio::task::spawn_blocking(answering).await.unwrap() {
+        Ok(text) => (StatusCode::OK, text),
+        Err(text) => (StatusCode::BAD_REQUEST, text),
+    }
+}
+
+fn power(now: &mut Now, what: &str, server: &str) -> Result<String, String> {
+    match what {
+        "status" => {}
+        "off" if now.flaw == Flaw::PowerIsStuck => return Err(format!("{server} still runs after being killed")),
+        "off" => {
+            now.kill_on(server);
+            now.on.insert(server.into(), None);
+            now.cut_ns = now_ns();
+            now.silent = true;
+        }
+        "on" if !now.is_on(server) => drop(now.on.insert(server.into(), Some(Instant::now()))),
+        _ => {}
+    }
+    Ok(if now.is_on(server) { "on" } else { "off" }.into())
+}
+
+fn name_of(server: &str) -> &'static str {
+    match server {
+        "ubuntu@10.77.0.10" => "ctl-0",
+        "ubuntu@10.77.0.20" => "worker-0",
+        "ubuntu@10.77.0.21" => "worker-1",
+        _ => panic!("{server} is not a server"),
+    }
+}
+
+/// With the flaw, the old copy starts a moment after its worker is healthy, and not at once.
+fn kernel(now: &Now, worker: &str) -> String {
+    let runs = |thing: &&Thing| thing.kind == "machine" && thing.json["on"] == worker;
+    let back = now.healthy_ns > 0 && now_ns() > now.healthy_ns + 500_000_000;
+    let restarted = worker == "worker-0" && now.flaw == Flaw::OldCopyReturns && back;
+    let machines = now.things.iter().filter(runs).count() + usize::from(restarted);
+    (0..machines).map(|number| format!("{}-12\n", 4_000 + number)).chain(["exits\n".into()]).collect()
+}
