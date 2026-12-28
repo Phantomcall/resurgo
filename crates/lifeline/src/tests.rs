@@ -1852,6 +1852,28 @@ async fn status_does_not_call_two_machines_with_one_name_protected() {
     assert!(one.state == State::Protected && one.problem.is_none(), "{one:?}");
 }
 
+/// Lifeline then releases no reply, because the proxy cannot tell whose snapshot covers one.
+#[tokio::test(start_paused = true)]
+async fn status_says_that_strict_mode_covers_one_machine_only() {
+    let (fake, dir) = (cluster().0, state_dir());
+    let strict = Config { strict: true, ..setting(&fake, dir.path()).config.clone() };
+    let read = async |config: &Config| Status::read(&fake, config).await.unwrap();
+    assert!(read(&strict).await.no_replies.is_none(), "one machine is what strict mode is for");
+
+    // It has no snapshot yet, but counts all the same.
+    let cart = fake.state().add_machine("cart", "w1");
+    let both = read(&strict).await;
+    let problem = both.no_replies.expect("two machines");
+    assert!(problem.reason.contains("there are 2") && problem.reason.contains("shop"), "{problem:?}");
+    let shop = both.machines.iter().find(|one| one.name == "shop").unwrap();
+    assert_eq!((shop.state, &shop.problem), (State::Protected, &Some(problem)), "the status API shows this one");
+
+    let normal = read(&Config { strict: false, ..strict.clone() }).await;
+    assert!(normal.no_replies.is_none() && normal.machines.iter().all(|one| one.problem.is_none()));
+    fake.state().machines.get_mut(&cart).unwrap().labels.clear();
+    assert!(read(&strict).await.no_replies.is_none());
+}
+
 /// The warning comes before any failure, and only while there is a lack of room. Every machine of a worker has to fit.
 #[tokio::test(start_paused = true)]
 async fn a_lack_of_room_is_known_before_the_worker_dies() {
