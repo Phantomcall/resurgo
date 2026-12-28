@@ -43,6 +43,14 @@ fn the_summary_is_as_agreed() {
     "4": "pass",
     "5": "not_run"
   },
+  "reasons": {
+    "1": "All 3 writes confirmed before the snapshot are there, and the memory was kept.",
+    "2": "2 writes of the old copy survived with every earlier write of their client.",
+    "3": "The new copy has all 2 writes confirmed after the power-off. The old worker came back without a machine, and no other copy took 1 write sent to the old address.",
+    "4": "The first good answer came 10.6 s after the fault.",
+    "5": "Strict mode was off."
+  },
+  "strange": [],
   "recovery": "rec_1798419222093",
   "result": "pass"
 }
@@ -69,7 +77,7 @@ fn the_report_accepts_a_good_run() {
 #[test]
 fn the_report_accepts_every_broken_run() {
     type Break = fn(&mut Evidence);
-    let broken: [(&str, Break); 10] = [
+    let broken: [(&str, Break); 11] = [
         ("a lost write", |run| lose(run, "a", 2)),
         ("a wrong text in the new copy", |run| garble(run, "a", 5)),
         ("a second copy", |run| run.returned = Some(Returned { back_ns: at(500), machines: 1 })),
@@ -79,6 +87,7 @@ fn the_report_accepts_every_broken_run() {
         ("no write after the recovery", |run| run.calls.retain(|call| call.end_ns < at(305))),
         ("no log", |run| run.stored = None),
         ("no old worker", |run| run.returned = None),
+        ("impossible times", |run| run.power_off_ns = Some(at(200) - 1)),
         ("no recovery", |run| (run.power_off_ns, run.snapshot_ns, run.returned) = (None, None, None)),
     ];
     for (what, damage) in broken {
@@ -92,30 +101,33 @@ fn the_report_accepts_every_broken_run() {
 }
 
 #[test]
-fn the_reasons_are_saved_too() {
+fn a_failed_run_says_why() {
     let mut run = normal();
     lose(&mut run, "a", 2);
     garble(&mut run, "a", 5);
     let saved = save(run);
     conclude(&saved.folder).unwrap();
-    let text = saved.folder.read(Folder::VERDICTS).unwrap().unwrap();
-    let lines: Vec<_> = text.lines().collect();
+    let text = saved.folder.read(Folder::SUMMARY).unwrap().unwrap();
+    let summary: serde_json::Value = serde_json::from_str(&text).unwrap();
     assert_eq!(
-        lines[0],
-        "Promise 1, fail: Lost 1 of the 3 writes confirmed before the snapshot. The first: write 2 of a is missing."
+        summary["reasons"]["1"],
+        "Lost 1 of the 3 writes confirmed before the snapshot. The first: write 2 of a is missing."
     );
-    assert_eq!(lines[4], "Promise 5, not_run: Strict mode was off.");
-    assert!(lines.contains(&"Strange: Stored with the wrong text: write 5 of a at index 5."));
-    assert_eq!(lines.last(), Some(&"The run: fail"));
+    // The lost write also left a gap in the log.
+    let strange = [
+        "Not the next index in the log: write 2 of b at index 4.",
+        "Stored with the wrong text: write 5 of a at index 5.",
+    ];
+    assert_eq!(summary["strange"], serde_json::json!(strange));
 }
 
-/// Judging a run a second time gives the same files.
+/// Judging a run a second time gives the same file.
 #[test]
 fn a_run_can_be_judged_again() {
     let saved = save(normal());
     let outcome = || {
         conclude(&saved.folder).unwrap();
-        [Folder::SUMMARY, Folder::VERDICTS].map(|file| saved.folder.read(file).unwrap().unwrap())
+        saved.folder.read(Folder::SUMMARY).unwrap().unwrap()
     };
     assert_eq!(outcome(), outcome());
 }

@@ -1,7 +1,6 @@
-//! Saves the outcome of a run twice: `summary.json` for the report, and `verdicts.txt` with the reasons for people.
+//! Saves the outcome of a run as `summary.json`, for the report.
 
 use std::collections::BTreeMap;
-use std::fmt::Write;
 
 use anyhow::{Context, Result};
 use jiff::Timestamp;
@@ -27,6 +26,10 @@ struct Summary<'a> {
     writes_confirmed: u64,
     /// From "1" to "5".
     promises: BTreeMap<usize, String>,
+    /// Why each promise has its outcome, with the same numbers.
+    reasons: BTreeMap<usize, &'a str>,
+    /// What no promise covers, but should not happen.
+    strange: &'a [String],
     recovery: Option<&'a str>,
     result: String,
 }
@@ -46,25 +49,10 @@ pub(super) fn save(folder: &Folder, saved: &Saved, judged: &Judgement) -> Result
         data_lost_ms: numbers.data_lost_ms,
         writes_confirmed: numbers.writes_confirmed,
         promises: (1..).zip(judged.promises.iter().map(|verdict| verdict.outcome.to_string())).collect(),
+        reasons: (1..).zip(judged.promises.iter().map(|verdict| verdict.reason.as_str())).collect(),
+        strange: &judged.strange,
         recovery: recovery.as_deref(),
-        result: result(judged).to_string(),
+        result: if judged.passed { Outcome::Pass } else { Outcome::Fail }.to_string(),
     };
-    folder.write(Folder::VERDICTS, &reasons(judged))?;
     folder.write_json(Folder::SUMMARY, &summary)
-}
-
-fn reasons(judged: &Judgement) -> String {
-    let mut text = String::new();
-    for (number, verdict) in (1..).zip(&judged.promises) {
-        let _ = writeln!(text, "Promise {number}, {verdict}");
-    }
-    for strange in &judged.strange {
-        let _ = writeln!(text, "Strange: {strange}");
-    }
-    let _ = writeln!(text, "The run: {}", result(judged));
-    text
-}
-
-fn result(judged: &Judgement) -> Outcome {
-    if judged.passed { Outcome::Pass } else { Outcome::Fail }
 }

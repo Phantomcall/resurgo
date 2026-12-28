@@ -29,10 +29,8 @@ impl Folder {
     pub const STORED: &str = "stored.json";
     /// Lifeline's own record of the recovery. The report makes the run's timeline from it.
     pub const RECOVERY: &str = "recovery.json";
-    /// The outcome, for the report.
+    /// The outcome and its reasons, for the report.
     pub const SUMMARY: &str = "summary.json";
-    /// The outcome with its reasons, for people.
-    pub const VERDICTS: &str = "verdicts.txt";
 
     /// Makes the folder of a new run. `root` is the repository's folder. A run that exists is never written over.
     pub fn create(root: &Path, run: &str) -> Result<Self> {
