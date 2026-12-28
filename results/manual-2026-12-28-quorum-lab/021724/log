@@ -1,0 +1,24 @@
+[02:17:46.412] false alarms in 20+ quiet seconds: 0 of 100 checks
+[02:17:46.414] making the machine on worker-0
+[02:17:52.349] watching http://10.77.0.100:50225
+[02:17:53.723] snapshot 1 ready after .359297280s
+[02:17:55.917] snapshot 2 ready after .188998422s
+[02:17:58.084] snapshot 3 ready after .160976404s
+[02:18:00.089] last answer before: 1798424279.937811287 {"counter": 66, "boot": "19c75a44"}
+[02:18:00.189] POWER CUT on worker-0
+[02:18:10.242] virtax says dead after 10.149217148s
+[02:18:12.293] power off confirmed
+[02:18:12.310] disk copied
+Stopping machine mch_be04ad7427291b3c7b6f
+[02:18:12.328] old record removed: 
+[02:18:12.482] restored on worker-1 as mch_fb90082d47938831bfcc
+[02:18:12.492] port moved
+[02:18:13.926] ANSWERS AGAIN after 13.407694179s: 1798424293.499294699 {"counter": 58, "boot": "19c75a44"}
+[02:18:13.954] same memory: boot is still 19c75a44. The counter went from 66 back to 58
+[02:18:15.957] turning worker-0 back on
+[02:18:31.350] worker-0 is alive
+ID                        NAME         KIND  PHASE    CPUS  MEMORY   WORKER
+mch_fb90082d47938831bfcc  shop-021724  oci   running  1     512 MiB  worker-1
+[02:18:41.359] now: 1798424321.309717665 {"counter": 332, "boot": "19c75a44"}
+[02:18:41.372] one copy: shop-021724 runs on worker-1 and nowhere else
+[02:18:41.374] GATE 1 PASSED: it answers again, with the same memory, and there is one copy

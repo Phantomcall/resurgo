@@ -1,0 +1,9 @@
+[11:09:23.536] false alarms in 20+ quiet seconds: 0 of 100 checks
+[11:09:23.538] making the machine on worker-0
+[11:09:29.869] watching http://10.77.0.100:37968
+[11:09:31.752] snapshot 1 ready after .366102933s
+[11:09:33.940] snapshot 2 ready after .182531063s
+[11:09:36.157] snapshot 3 ready after .211160800s
+[11:09:38.162] last answer before: 1798456178.113527448 {"counter": 70, "boot": "26ddb46c"}
+[11:09:38.262] POWER CUT on worker-0
+[11:09:39.704] GATE 1 FAILED. Everything is in /home/boxd/cluster/results/110901

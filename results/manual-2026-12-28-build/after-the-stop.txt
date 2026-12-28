@@ -1,0 +1,2 @@
+[11:09:42.792] worker-0 is off. Turn it on with: /home/boxd/scripts/power on worker-0
+[11:09:42.805] GATE 1 FAILED. Everything is in /home/boxd/cluster/results/110942
