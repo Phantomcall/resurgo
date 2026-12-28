@@ -16,11 +16,14 @@ axum = { version = "0.8", default-features = false, features = ["http1", "json",
 clap = { version = "4.6", features = ["derive"] }
 futures-util = { version = "0.3", default-features = false }
 jiff = { version = "1.1", features = ["serde"] }
+resurgo-lifeline = { path = "../lifeline" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+virtax = "=0.1.23"
 
 [dev-dependencies]
+tempfile = "3"
 tokio = { version = "1", features = ["io-util"] }

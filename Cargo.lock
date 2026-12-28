@@ -1011,11 +1011,14 @@ dependencies = [
  "clap",
  "futures-util",
  "jiff",
+ "resurgo-lifeline",
  "serde",
  "serde_json",
+ "tempfile",
  "tokio",
  "tracing",
  "tracing-subscriber",
+ "virtax",
 ]
 
 [[package]]
@@ -1042,6 +1045,7 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "clap",
+ "futures-util",
  "http-body-util",
  "humantime",
  "hyper",

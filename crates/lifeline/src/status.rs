@@ -47,7 +47,8 @@ pub struct MachineStatus {
     pub state: State,
     /// The newest ready point.
     pub newest: Option<Point>,
-    /// Why it is [`State::Failed`], or [`State::Unprotected`] when it shares its name.
+    /// Why it is [`State::Failed`], or [`State::Unprotected`] when it shares its name. On a protected machine, it is
+    /// [`Status::no_replies`].
     pub problem: Option<Problem>,
     /// Why it could not come back if its worker died now. It can be protected all the same: snapshots go on.
     pub no_room: Option<Problem>,
@@ -57,6 +58,8 @@ pub struct MachineStatus {
 pub struct Status {
     /// Every machine that has the label or an open recovery, by name.
     pub machines: Vec<MachineStatus>,
+    /// Why strict mode releases no reply at all, so that every client waits for nothing.
+    pub no_replies: Option<Problem>,
     /// Every saved recovery, oldest first.
     pub recoveries: Vec<Recovery>,
 }
@@ -73,9 +76,21 @@ impl Status {
         let latest: BTreeMap<_, _> =
             recoveries.iter().filter(|one| !one.refused).map(|one| (one.machine.as_str(), one)).collect();
         let ask = |what: &'static str| move |why: Failure| anyhow!("{why}").context(what);
-        let machines = cluster.machines().await.map_err(ask("cannot list the machines"))?;
-        let workers = cluster.workers().await.map_err(ask("cannot list the workers"))?;
+        // At once: the status API reads this five times a second, and gives each read less than a second.
+        let (machines, workers) = tokio::join!(cluster.machines(), cluster.workers());
+        let machines = machines.map_err(ask("cannot list the machines"))?;
+        let workers = workers.map_err(ask("cannot list the workers"))?;
         let protected: Vec<_> = machines.iter().filter(|machine| machine.is_protected()).collect();
+        // As in `Engine::snapshot`: one that cannot be protected counts too.
+        let names: Vec<_> = protected.iter().map(|machine| machine.name.as_str()).collect();
+        let no_replies = (config.strict && names.len() > 1).then(|| Problem {
+            reason: format!(
+                "strict mode covers one protected machine, and there are {} ({}), so no client gets a reply",
+                names.len(),
+                names.join(", ")
+            ),
+            advice: format!("take the label {PROTECT} off all but one"),
+        });
         let mut rows = BTreeMap::new();
         let mut same_name: BTreeMap<_, usize> = BTreeMap::new();
         for machine in &protected {
@@ -90,9 +105,10 @@ impl Status {
             rows.entry(&one.machine).or_insert(None);
         }
 
+        let points = futures_util::future::join_all(rows.keys().map(|name| cluster.points(name))).await;
         let mut machines = Vec::new();
-        for (name, machine) in rows {
-            let points = cluster.points(name).await.map_err(ask("cannot list the snapshots"))?;
+        for ((name, machine), points) in rows.into_iter().zip(points) {
+            let points = points.map_err(ask("cannot list the snapshots"))?;
             let newest = usable(points).into_iter().next();
             let last = latest.get(name);
             // Lifeline protects none of them, because it could not tell their snapshots apart.
@@ -114,6 +130,7 @@ impl Status {
                     reason: format!("{count} protected machines have this name, so Lifeline protects none of them"),
                     advice: format!("rename all but one, or take the label {PROTECT} off them"),
                 }),
+                (State::Protected, _) => no_replies.clone(),
                 _ => failed,
             };
             let machine = machine.filter(|_| shared.is_none());
@@ -122,6 +139,6 @@ impl Status {
             let no_room = no_room.cloned();
             machines.push(MachineStatus { name: name.to_owned(), worker, state, newest, problem, no_room });
         }
-        Ok(Self { machines, recoveries })
+        Ok(Self { machines, no_replies, recoveries })
     }
 }
