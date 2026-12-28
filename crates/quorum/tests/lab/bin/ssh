@@ -1,0 +1,6 @@
+#!/bin/bash
+# Stands in for ssh. The server is this computer, except that its sudo is the one beside this file.
+here=$(dirname "$0")
+echo "$*" >> "$here/calls"
+[ -e "$here/down" ] && { echo "ssh: connect to host port 22: No route to host" >&2; exit 255; }
+PATH="$here/remote:$PATH" exec bash -c "${@: -1}"

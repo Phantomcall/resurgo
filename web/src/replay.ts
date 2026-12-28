@@ -16,8 +16,6 @@ export type Script = {
   /** False when we don't know when every snapshot was taken, so none gets an age. */
   ages: boolean;
   recovery: Recovery;
-  /** The server that has lost its power at `t` while virtax doesn't know it yet. */
-  unseen: (t: number) => string | null;
   /** Where each step sits on the slider. */
   marks: number[];
 };
@@ -61,7 +59,6 @@ export function script(group: Recovery[], options: { workers?: string[]; others?
 
   return {
     length: lastPage + tail, now, ages: options.snapshot !== undefined, recovery,
-    unseen: (t) => (options.cut !== undefined && now(t) >= options.cut && now(t) < start ? recovery.from : null),
     marks: recovery.steps.map((s) => pageOf.get(s.at)!),
     live(t) {
       const clock = now(t) + 0.5;
@@ -73,7 +70,8 @@ export function script(group: Recovery[], options: { workers?: string[]; others?
       });
       const workers = names.map((name): Worker => {
         const mine = recoveries.filter((r) => r.from === name && r.steps.length > 0 && !byHand(r) && ending(r) !== "called off");
-        if (!mine.length) return { name, health: "alive", power: "on", last_heard_at: null };
+        const cut = name === recovery.from && options.cut !== undefined && clock >= options.cut;
+        if (!mine.length) return { name, health: "alive", power: cut ? "off" : "on", last_heard_at: null };
         return { name, health: "dead", power: mine.some((r) => r.steps.some((s) => s.step === "choosing")) ? "off" : "unknown", last_heard_at: null };
       });
       const machines = recoveries.map((r): Machine => {

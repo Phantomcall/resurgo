@@ -31,13 +31,13 @@ Resurgo is being built for the virtax holiday hackathon. This is what exists tod
 
 | Part | State |
 |---|---|
-| Test cluster scripts | Working |
+| Test cluster scripts | Working. [One command](#build-the-test-cluster) builds the cluster and tests it with a power cut. |
 | Lifeline | Working on the test cluster, with real power cuts. See [its first tests](results/manual-2026-12-26-lifeline/README.md), and [the bugs we found after them, acted out before and after the fix](results/manual-2026-12-26-restore-fixes/README.md). |
 | Strict mode | Working on the test cluster. In [ten power cuts](results/manual-2026-12-27-gate-4/README.md), 0 of 2,803 confirmed writes were lost, and a write was confirmed again after 18.5 s (median). The clients of that test had no pause between writes, which can hide a mistake. The final runs will have one. See [the proxy](crates/proxy/README.md). |
 | Demo service and load clients | Working. The service stores numbered writes, and the clients send them and record every answer. See [the service](crates/kv-demo/README.md) and [the clients](crates/load/README.md). |
 | Report generator | Working |
 | Control room | Working on recorded and sample data. [The status API](crates/api/README.md) that it reads works too, but serves only sample data: it doesn't read Lifeline yet. |
-| Quorum | Being built. [Its reader](crates/quorum/README.md) works: it reads what the clients were told and what the service still has, and refuses records with missing lines. The checker, and the commands that cause the faults, come next. The text below describes the plan. |
+| Quorum | Being built. [It makes whole runs with a power cut](crates/quorum/README.md) on the test cluster, judges them, saves them, and can repeat a saved one. Its first two both kept promises 1 to 4. The other two faults, strict mode and `quorum demo` come next. |
 
 ## What it promises
 
@@ -56,7 +56,7 @@ In normal mode, work done since the last snapshot is lost. Strict mode closes th
 ## Results
 
 <!-- results: written by `cargo run -p resurgo-report`, don't edit by hand -->
-No counted runs yet. Only runs made after the code freeze (30 December 2026, 19:00 UTC) count.
+No counted runs yet. Only runs made after the code freeze (30 December 2026, 19:00 UTC) count. 2 runs made before it are in `results/`.
 <!-- end of results -->
 
 Every number in this section comes from a saved run in [`results/`](results/). Failed runs are listed, not removed.
@@ -83,12 +83,12 @@ You need an Ubuntu 24.04 host on x86-64 with `/dev/kvm`, nested virtualization, 
 
 ```bash
 cp -r scripts ~/scripts && cd ~/scripts
-./1-servers.sh   # three virtual servers, a network and disks: under a minute
-./2-virtax.sh    # shared storage and virtax: about 5 minutes
-./3-gate1.sh     # one power cut and one recovery: about 90 seconds
+./build.sh       # everything, in 6 to 8 minutes
 ```
 
-[scripts/README.md](scripts/README.md) explains each script and what hasn't been tested.
+It checks the host before it changes anything. Then it builds three virtual servers, installs virtax on them, cuts the power of one and brings its machine back on the other. The last line says `BUILT` or `STOPPED`. [Our last build](results/manual-2026-12-28-build/README.md) took 6 min 22 s from nothing.
+
+[scripts/README.md](scripts/README.md) says how to do it over SSH, what each script does, and how to clean up after a test.
 
 ### Protect a machine
 
@@ -104,7 +104,7 @@ target/release/resurgo run
 Then, in another terminal, in the same folder and after the same `export` line:
 
 ```bash
-vx machine list                          # 3-gate1.sh left one called shop-... on worker-1. Use its ID below
+vx machine list                          # build.sh left one called shop-... on worker-1. Use its ID below
 vx machine update mch_... --label resurgo/protect=true
 target/release/resurgo status            # the first snapshot shows within 10 seconds
 ~/scripts/power off worker-1             # pull the plug on the worker it runs on
@@ -116,7 +116,9 @@ target/release/resurgo status            # after half a minute, it runs on worke
 
 ### Open the control room
 
-You need Node 24, but no cluster to watch the recorded power cut:
+**[See it in your browser](https://phantomcall.github.io/resurgo/)**, with nothing to install: the recorded power cut, and every saved run.
+
+To run it yourself, you need Node 24. The recorded power cut needs no cluster:
 
 ```bash
 cd web && npm install && npm run dev     # then open http://localhost:7610/#/recording
@@ -131,6 +133,7 @@ cargo run -p resurgo-report              # rewrite the results above and the evi
 cargo run -p resurgo-report -- --check   # change nothing, fail if they are out of date
 cargo run -p resurgo-report -- --run ID  # one saved run: what happened, and which promises held
 cargo test
+scripts/tests/checks.sh                  # the scripts' own tests. They need jq and bc, and no cluster
 ```
 
 If a saved run is incomplete or contradicts itself, the report names the file and the problem, and writes nothing.
@@ -149,7 +152,6 @@ If a saved run is incomplete or contradicts itself, the report names the file an
 - Resurgo can't undo messages, payments or emails that a machine already sent before it was restored to an earlier moment.
 - Each machine has its own snapshots. There is no single moment shared by several machines.
 - Resurgo doesn't survive the loss of the control server or the shared storage.
-- Don't add a disk to a machine while it is protected. A snapshot taken right after can fail to start ([virtax issue #2058](https://github.com/boxd-sh/virtax/issues/2058)).
 - virtax's `dead_after` has to be at least 15 seconds, as our scripts set it. Workers report every 10 seconds, and at 5 we saw healthy ones marked dead. If yours is above 30, set the same `dead_after` in `resurgo.toml`. Otherwise a restore by hand can start a second copy.
 
 ## Repository
@@ -165,3 +167,7 @@ If a saved run is incomplete or contradicts itself, the report names the file an
 ## Team
 
 David, Jason, Isaac and Patrick.
+
+## Licence
+
+[MIT](LICENSE). The control room's fonts keep their own licence, the SIL Open Font License.

@@ -239,6 +239,11 @@ impl Screen {
         }
         let views: Vec<_> = status.machines.iter().map(|machine| View::of(machine, status, every, now)).collect();
         let mut out = self.table(&views);
+        if let Some(problem) = &status.no_replies {
+            out += "\n";
+            let what = Trouble::new("Strict mode holds back every reply", &problem.advice);
+            out += &self.trouble(&Trouble { why: Some(problem.reason.clone()), ..what });
+        }
         // The worst comes first.
         let mut troubled: Vec<_> = views.iter().filter(|view| view.kind != Kind::Good).collect();
         troubled.sort_by_key(|view| view.kind);
@@ -483,7 +488,7 @@ mod tests {
     }
 
     fn shown(machines: Vec<MachineStatus>, recoveries: Vec<Recovery>) -> String {
-        PLAIN.status(&Status { machines, recoveries }, EVERY, now())
+        PLAIN.status(&Status { machines, no_replies: None, recoveries }, EVERY, now())
     }
 
     fn on(name: &str, worker: &str, snapshot: f64) -> MachineStatus {
@@ -650,10 +655,38 @@ shop would not come back if worker-1 died
         assert_eq!(shown(vec![shared, shop], vec![]), expected);
     }
 
+    /// It is about every client, so it comes before what is wrong with one machine, and only once.
+    #[test]
+    fn strict_mode_that_releases_nothing_is_said_once_and_first() {
+        let why = "strict mode covers one protected machine, and there are 2 (cart, shop), so no client gets a reply";
+        let problem = Problem { reason: why.into(), advice: "take the label resurgo/protect off all but one".into() };
+        let with = |one| MachineStatus { problem: Some(problem.clone()), ..one };
+        let status = Status {
+            machines: vec![with(on("cart", "worker-0", 2.0)), with(on("shop", "worker-1", 300.0))],
+            no_replies: Some(problem.clone()),
+            recoveries: vec![],
+        };
+        let expected = "\
+MACHINE  WORKER    STATE      LAST SNAPSHOT
+cart     worker-0  protected  2 s ago          pnt_9216323d979ab255d466
+shop     worker-1  protected  5 min ago, late  pnt_9216323d979ab255d466
+
+Strict mode holds back every reply
+  Why:  strict mode covers one protected machine, and there are 2 (cart, shop),
+        so no client gets a reply
+  Next: take the label resurgo/protect off all but one
+
+shop gets no new snapshots
+";
+        let said = PLAIN.status(&status, EVERY, now());
+        assert!(said.starts_with(expected), "{said}");
+    }
+
     #[test]
     fn colour_only_repeats_what_the_words_say() {
         let status = Status {
             machines: vec![on("cart", "worker-0", 2.0), failed("shop", Some("worker-1"), &not_fenced())],
+            no_replies: None,
             recoveries: vec![not_fenced()],
         };
         let coloured = Screen { colour: true }.status(&status, EVERY, now());

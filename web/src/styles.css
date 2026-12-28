@@ -123,11 +123,12 @@ h2 { font: 600 32px/1.1 var(--display); }
 .names p { grid-column: 1 / -1; font-size: 14px; line-height: 1.3; color: var(--muted); }
 .groups { display: flex; gap: 24px; min-width: 0; }
 .groups > div { flex: 0 1 0; max-width: 100%; min-width: 88px; }
-.groups > div > p { margin-top: 10px; font-size: 15px; color: var(--muted); white-space: nowrap; }
+.groups > div > p { margin-top: 6px; font-size: 15px; color: var(--muted); white-space: nowrap; }
 .columns { display: flex; }
-.columns a { flex: 1 1 0; max-width: 34px; min-width: 8px; padding: 0 2px; text-decoration: none; }
-.columns a:hover { background: var(--raised-hover); }
-.columns a[aria-current] { background: var(--text); }
+.columns a { flex: 1 1 0; max-width: 34px; min-width: 8px; padding: 0 2px; border-bottom: 6px solid transparent; background-clip: padding-box; text-decoration: none; }
+.columns a[data-result="fail"] { border-bottom-color: var(--bad); }
+.columns a:hover { background-color: var(--raised-hover); }
+.columns a[aria-current] { background-color: var(--text); }
 .columns a:focus-visible { outline-offset: 2px; }
 .columns i { display: grid; place-items: center; height: calc(var(--cell) - 4px); margin: 2px 0; overflow: hidden; background: #0d3f30; color: var(--good); font: 700 16px/1 "Characters", sans-serif; }
 .columns i[data-outcome="fail"] { background: var(--bad); color: var(--bg); }
@@ -137,11 +138,17 @@ h2 { font: 600 32px/1.1 var(--display); }
 .run dl { display: flex; flex-wrap: wrap; gap: 16px 40px; margin-top: 20px; }
 .run dt { font-size: 15px; color: var(--muted); }
 .run dd { margin: 0; }
-.broken { margin-top: 10px; }
+.found { display: grid; gap: 10px; margin: 18px 0 0; padding: 0; list-style: none; }
+.found li { display: grid; grid-template-columns: max-content 172px minmax(0, 72ch); align-items: baseline; }
+.found li > span { overflow-wrap: anywhere; }
 .line { margin-top: 28px; }
 .scale { position: relative; height: 22px; }
 .scale i { position: absolute; top: 0; bottom: 0; }
 .line .steps { margin-top: 18px; }
+.broke { margin-top: 28px; color: var(--muted); }
+.broke ul { margin: 8px 0 0; padding: 0; list-style: none; }
+.broke li { display: flex; flex-wrap: wrap; gap: 0 16px; }
+.broke b { font-weight: 600; color: var(--text); }
 .bar { display: flex; align-items: center; justify-content: space-between; margin-top: 64px; }
 .bar label { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; }
 .bar input { width: 18px; height: 18px; accent-color: var(--good); }
@@ -194,13 +201,16 @@ h2 { font: 600 32px/1.1 var(--display); }
   .moves .time { margin: 8px 0 4px; }
   .moves .stopped { padding: 4px 0 0; }
   .runs, .runs :is(thead, tbody) { display: block; }
-  .runs tr { display: grid; grid-template-columns: 72px 1fr auto; align-items: baseline; gap: 0 12px; padding: 6px 12px 10px; }
+  /* A run's name is long, so it shares its line only with the time. The result and the fault come below. */
+  .runs tr { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 0 12px; padding: 6px 12px 10px; }
   .runs :is(thead, tbody) tr > * { height: auto; padding: 0; }
-  .runs :is(th, td):nth-child(4) { grid-area: 1 / 3; text-align: right; }
-  .runs td:nth-child(3) { grid-area: 2 / 2 / auto / span 2; margin-top: -8px; color: var(--muted); font-size: 16px; }
-  .runs thead th:nth-child(3), .runs :is(th, td):nth-child(n + 5) { display: none; }
+  .runs :is(th, td):nth-child(4) { grid-area: 1 / 2; text-align: right; }
+  .runs td:nth-child(3) { text-align: right; color: var(--muted); font-size: 16px; }
+  .runs thead th:is(:nth-child(2), :nth-child(3)), .runs :is(th, td):nth-child(n + 5) { display: none; }
   .runs td[colspan] { grid-column: 1 / -1; }
   .run { padding: 20px; }
+  .found li { grid-template-columns: max-content 1fr; }
+  .found li > span { grid-column: 2; }
   .groups { overflow-x: auto; gap: 16px; padding: 3px 0; }
   .groups > div { flex: none; }
   .columns a { flex: none; width: 20px; }

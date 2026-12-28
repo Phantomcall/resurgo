@@ -1,0 +1,104 @@
+//! Promise 3: after the power-off, only the new copy takes writes.
+
+use resurgo_quorum::evidence::{Evidence, Returned};
+use resurgo_quorum::history::Answer;
+use resurgo_quorum::judge::judge;
+
+use crate::run::{at, call, failed, garble, lose, normal};
+
+fn said(run: &Evidence) -> String {
+    judge(run).promises[2].to_string()
+}
+
+/// The client was told that its write is saved, but the new copy never got it. So somebody else said so.
+#[test]
+fn a_write_that_another_copy_took_fails() {
+    let mut run = normal();
+    lose(&mut run, "a", 5);
+    assert_eq!(
+        said(&run),
+        "fail: Another copy took a write after the power-off: write 5 of a is missing in the new copy, although it was \
+         confirmed."
+    );
+    assert_eq!(failed(&run), ["one copy"]);
+}
+
+#[test]
+fn a_direct_write_that_the_old_copy_took_fails() {
+    let mut run = normal();
+    lose(&mut run, "d", 2);
+    assert!(said(&run).starts_with("fail: Another copy took a write after the power-off: write 2 of d is missing"));
+    assert_eq!(failed(&run), ["one copy"]);
+}
+
+/// Silence and a refusal are both good. What counts is that nobody took the write.
+#[test]
+fn an_old_address_that_gives_no_answer_passes() {
+    for answer in [Answer::Unknown, Answer::Failed] {
+        let mut run = normal();
+        lose(&mut run, "d", 2);
+        run.direct[1] = call("d", 2, (510, 520), answer);
+        assert!(said(&run).starts_with("pass"), "{answer:?}");
+        assert!(judge(&run).passed);
+    }
+}
+
+#[test]
+fn an_old_copy_that_runs_again_fails() {
+    let mut run = normal();
+    run.returned = Some(Returned { back_ns: at(500), machines: 1 });
+    let two = "fail: The old worker came back running 1 machine, so there is more than one copy.";
+    assert_eq!(said(&run), two);
+    assert_eq!(failed(&run), ["one copy"]);
+    // It is proof enough on its own.
+    run.stored = None;
+    assert_eq!(said(&run), two);
+}
+
+/// A write that was sent before the power-off may have been the old copy's last one. Its loss is no second copy.
+#[test]
+fn only_writes_sent_after_the_power_off_count() {
+    let mut run = normal();
+    lose(&mut run, "a", 5);
+    run.power_off_ns = Some(at(305));
+    assert!(said(&run).starts_with("pass"), "at the same moment is not after");
+    run.power_off_ns = Some(at(305) - 1);
+    assert!(said(&run).starts_with("fail"));
+}
+
+/// The new copy has the write, so it was no other copy. The text is `strange`.
+#[test]
+fn a_wrong_text_is_no_second_copy() {
+    let mut run = normal();
+    garble(&mut run, "a", 5);
+    assert_eq!(failed(&run), [""; 0]);
+}
+
+#[test]
+fn too_little_evidence_is_no_pass() {
+    let mut run = normal();
+    run.power_off_ns = None;
+    assert_eq!(said(&run), "not_run: The power-off was never confirmed, so nothing shows when the old copy ended.");
+    let mut run = normal();
+    run.calls.retain(|call| call.end_ns < at(310));
+    assert_eq!(
+        said(&run),
+        "not_run: No write was confirmed after the power-off, so nothing shows that a new copy takes any."
+    );
+    let mut run = normal();
+    run.returned = None;
+    assert_eq!(
+        said(&run),
+        "not_run: The old worker was never on again, so nothing shows that the old copy stays away."
+    );
+    let mut run = normal();
+    run.direct.remove(0);
+    assert_eq!(
+        said(&run),
+        "not_run: No direct write reached the old copy before the fault, so a later one proves nothing."
+    );
+    // Sent after the power-off, but before the old worker was back. There was nobody to take it.
+    let mut run = normal();
+    run.returned = Some(Returned { back_ns: at(510), machines: 0 });
+    assert_eq!(said(&run), "not_run: Nobody tried to write straight to the old copy after its worker was back.");
+}

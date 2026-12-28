@@ -135,7 +135,10 @@ impl Run {
         for step in timeline.iter().flat_map(|one| &one.steps) {
             // The answer that Quorum got says more than Lifeline's word for it.
             if step.step != "done" || self.first_good_answer_ms.is_none() {
-                story.push((step.after_ms.max(0).unsigned_abs(), doing(&step.step, timeline)));
+                story.push((
+                    step.after_ms.max(0).unsigned_abs(),
+                    doing(&step.step, timeline, self.named_machine().unwrap_or("the machine")),
+                ));
             }
         }
         let machine = self.machine();
@@ -157,8 +160,13 @@ impl Run {
         }
     }
 
+    /// Quorum names each run's machine after the run, and that name says nothing here.
     fn machine(&self) -> &str {
-        self.timeline.as_ref().map_or("the service", |one| &one.machine)
+        self.named_machine().unwrap_or("the service")
+    }
+
+    fn named_machine(&self) -> Option<&str> {
+        self.timeline.as_ref().map(|one| one.machine.as_str()).filter(|name| *name != self.run)
     }
 
     fn promise(&self, n: usize) -> (Tone, String) {
@@ -175,23 +183,27 @@ impl Run {
             },
             _ => "a confirmed write is missing".to_owned(),
         };
+        // Quorum's own reason names the write or the time. Without it, this says what the promise is about.
+        let because = |general: String| self.reasons[n].clone().unwrap_or(general);
         match self.promises[n] {
             Outcome::Pass => (Tone::Good, "kept".into()),
-            Outcome::Fail => (Tone::Bad, format!("BROKEN: {broken}")),
+            Outcome::Fail => (Tone::Bad, format!("BROKEN: {}", because(broken))),
             Outcome::NotRun if n == 4 && !self.strict => (Tone::Quiet, "strict mode was off".into()),
-            Outcome::NotRun => (Tone::Bad, "NOT CHECKED: there was too little to go on".into()),
+            Outcome::NotRun => (Tone::Bad, format!("NOT CHECKED: {}", because("there was too little to go on".into()))),
         }
     }
 
     fn verdict(&self, screen: &mut Screen) {
         if !self.passed() {
-            let broken = self.promises.iter().filter(|one| **one == Outcome::Fail).count();
-            let what = match broken {
-                0 => "no promise was broken, but the run did not finish properly".to_owned(),
+            let what = match self.with(Outcome::Fail).len() {
+                0 => self.other_cause().to_owned(),
                 1 => "1 promise was broken".to_owned(),
                 n => format!("{n} promises were broken"),
             };
             screen.beside("", Some(Tone::Bad), &format!("FAILED: {what}."));
+            for damage in &self.strange {
+                screen.beside("  In the log: ", None, damage);
+            }
             screen.beside(
                 "  Next: ",
                 None,
@@ -216,9 +228,8 @@ impl Run {
 }
 
 /// What a step of Lifeline does, so that nobody has to know its name.
-fn doing(step: &str, timeline: Option<&Timeline>) -> String {
+fn doing(step: &str, timeline: Option<&Timeline>, machine: &str) -> String {
     let name = |of: fn(&Timeline) -> Option<&str>, or: &'static str| timeline.and_then(of).unwrap_or(or).to_owned();
-    let machine = name(|one| Some(&one.machine), "the machine");
     match step {
         "suspected" => format!("virtax says that {} is dead", name(|one| one.from.as_deref(), "the worker")),
         "fencing" => format!("Lifeline cuts the power of {} to be sure", name(|one| one.from.as_deref(), "the worker")),

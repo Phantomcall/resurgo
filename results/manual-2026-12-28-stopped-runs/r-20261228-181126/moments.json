@@ -1,0 +1,11 @@
+{
+  "fault_ns": 1798481516728986602,
+  "power_off_ns": 1798481516839747884,
+  "returned": null,
+  "snapshot": null,
+  "clock": {
+    "ahead_ns": 925789,
+    "within_ns": 1906341
+  },
+  "counted": null
+}

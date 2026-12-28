@@ -1,0 +1,33 @@
+[10:48:11.803] false alarms in 20+ quiet seconds: 0 of 100 checks
+[10:48:11.805] making the machine on worker-0
+[10:48:23.492] watching http://10.77.0.100:45894
+[10:48:24.878] snapshot 1 ready after .371469837s
+[10:48:27.041] snapshot 2 ready after .158210939s
+[10:48:29.196] snapshot 3 ready after .148000290s
+[10:48:31.200] last answer before: 1798454911.181269544 {"counter": 65, "boot": "847d6137"}
+[10:48:31.299] POWER CUT on worker-0
+[10:48:43.030] virtax says dead after 11.827050144s
+[10:48:45.089] power off confirmed
+[10:48:45.104] disk copied
+Stopping machine mch_0f73feb3c09ce5581ede
+[10:48:45.122] old record removed
+[10:48:45.399] restored on worker-1 as mch_d4bbdb92fa47b8b6ac2f
+[10:48:45.410] port moved
+[10:48:46.231] ANSWERS AGAIN after 14.731926419s: 1798454925.933703002 {"counter": 52, "boot": "847d6137"}
+[10:48:46.250] same memory: boot is still 847d6137. The counter went from 65 back to 52
+[10:48:48.253] turning worker-0 back on
+[10:49:04.625] worker-0 is alive
+[10:49:16.518] worker-0 itself runs 2 machines, but virtax says 0. worker-1 itself runs 3 machines, but virtax says 1. Asking again
+[10:49:18.135] worker-0 itself runs 2 machines, but virtax says 0. worker-1 itself runs 3 machines, but virtax says 1. Asking again
+[10:49:19.908] worker-0 itself runs 2 machines, but virtax says 0. worker-1 itself runs 3 machines, but virtax says 1. Asking again
+[10:49:21.625] worker-0 itself runs 2 machines, but virtax says 0. worker-1 itself runs 3 machines, but virtax says 1. Asking again
+[10:49:23.323] worker-0 itself runs 2 machines, but virtax says 0. worker-1 itself runs 3 machines, but virtax says 1. Asking again
+[10:49:25.062] worker-0 itself runs 2 machines, but virtax says 0. worker-1 itself runs 3 machines, but virtax says 1. Asking again
+[10:49:26.704] worker-0 itself runs 2 machines, but virtax says 0. worker-1 itself runs 3 machines, but virtax says 1. Asking again
+[10:49:28.370] worker-0 itself runs 2 machines, but virtax says 0. worker-1 itself runs 3 machines, but virtax says 1. Asking again
+[10:49:29.993] FAILED: worker-0 itself runs 2 machines, but virtax says 0. worker-1 itself runs 3 machines, but virtax says 1. 
+ID                        NAME         KIND  PHASE    CPUS  MEMORY   WORKER
+mch_d4bbdb92fa47b8b6ac2f  shop-104749  oci   running  1     512 MiB  worker-1
+[10:49:30.002] now: 1798454969.926535063 {"counter": 488, "boot": "847d6137"}
+[10:49:30.008] one copy: shop-104749 runs on worker-1 and nowhere else
+[10:49:30.010] GATE 1 FAILED. Everything is in /home/boxd/cluster/results/104749

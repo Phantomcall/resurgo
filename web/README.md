@@ -7,7 +7,7 @@ Shows what Resurgo is doing, as a scene and in words. It only reads: nothing her
 | The cube | The memory of the machines that Resurgo protects. If something happens to some of them, it is about those. |
 | Its copy in the water | Their newest snapshot, in virtax's shared pool. With several machines, the oldest of their newest ones. |
 | The cube turns to a new pattern, and the copy follows | New snapshots are safe. There are 12 patterns, each with a name, and a new one every 15 seconds. |
-| The cube is red, half turned and lies in the water | Its machines are down. It keeps trying, but it can't get back by itself. |
+| The cube is red, half turned and lies in the water | Its machines are down. It keeps trying, but it can't get back by itself. This starts as soon as the status API knows that the server's power is off, usually before virtax notices. |
 | The city is dark and the rain stops in mid-air | The same: there is no power |
 | It turns back to exactly the pattern in the water | The machines are back, with the memory from that snapshot |
 | A dim cube that isn't red | Nobody knows: no contact with Resurgo, a server that doesn't answer, or a restore by hand |
@@ -33,10 +33,12 @@ For the live pages without a cluster, use the sample status API instead of the t
 
 ```bash
 npm run api            # a power cut every 40 seconds, with the times of a real one
-npm run api -- stuck   # also: two, broken, back, restart, hand, stopped, blind, calm, empty, many
+npm run api -- stuck   # also: two, broken, back, restart, hand, stopped, twins, blind, calm, empty, many
 ```
 
 `npm run build` writes `dist/`. Any web server can host it. The Evidence page and the recorded power cut work with no cluster at all. For the live pages, that server must also pass `/v1` on to the status API.
+
+`npm run build:online` makes the version that GitHub hosts at https://phantomcall.github.io/resurgo/. It opens on the recorded power cut and never looks for a cluster. [`pages.yml`](../.github/workflows/pages.yml) publishes it after every merge to `main` that changes `web/`, once the repository is public.
 
 `npm test` checks the connection, the words, the replay and the cube. One test cuts the power 300 times at random moments, and the cube always has to come back exactly as the copy in the water.
 

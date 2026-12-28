@@ -1,0 +1,62 @@
+worker-0: 0 machines in its kernel
+worker-1: 1 machines in its kernel
+[18:13:41.504] run r-20261228-181341, Quorum is process 8295
+[18:14:15.471] sent KILL. In virtax at that moment: mch_579294ec985b822ab758 on worker-1 stopped (new copy)
+/home/boxd/stop.sh: line 15:  8295 Killed                  env -u VIRTAX_API -u VIRTAX_API_KEY target/release/quorum run --fault power --seed $SEED > $L/$N.out 2>&1
+[18:14:15.478]   mch_579294ec985b822ab758 on worker-1 stopped (new copy)
+[18:14:15.740]   mch_579294ec985b822ab758 on worker-1 running (new copy)
+[18:14:16.002]   mch_579294ec985b822ab758 on worker-1 running (new copy)
+[18:14:16.263]   mch_579294ec985b822ab758 on worker-1 running (new copy)
+[18:14:16.522]   mch_579294ec985b822ab758 on worker-1 running (new copy)
+[18:14:16.779]   mch_579294ec985b822ab758 on worker-1 running (new copy)
+[18:14:17.038]   mch_579294ec985b822ab758 on worker-1 running (new copy)
+[18:14:17.298]   mch_579294ec985b822ab758 on worker-1 running (new copy)
+[18:14:17.557]   mch_579294ec985b822ab758 on worker-1 running (new copy)
+[18:14:17.817]   mch_579294ec985b822ab758 on worker-1 running (new copy)
+[18:14:18.075]   mch_579294ec985b822ab758 on worker-1 running (new copy)
+[18:14:18.335]   mch_579294ec985b822ab758 on worker-1 running (new copy)
+[18:14:18.598] still running: 9691 /home/boxd/resurgo/target/release/resurgo --config /home/boxd/resurgo/results/r-20261;
+[18:14:18.600] quorum clean, first try:
+Error: a run is still going on: /home/boxd/resurgo/target/release/resurgo --config /home/boxd/resurgo/results/r-20261228-181341/lifeline.toml run
+  exit 2
+[18:14:18.608] stopping the Lifeline that was left: 9691
+[18:14:18.623] in virtax: mch_579294ec985b822ab758 on worker-1 running (new copy)
+[18:14:18.624] quorum clean, second try:
+[18:14:35.835]   exit 0
+[18:14:35.837] right after:
+nothing left behind or missing
+worker-0: 0 machines in its kernel
+worker-1: 1 machines in its kernel
+[18:15:37.831] a minute later:
+nothing left behind or missing
+worker-0: 0 machines in its kernel
+worker-1: 1 machines in its kernel
+ctl-0 on
+worker-0 on
+worker-1 on
+no Quorum or Lifeline left running
+== Quorum said
+[18:13:41] run r-20261228-181341: making a machine on worker-0
+[18:13:52] it is protected. The clients write, and the fault comes in 14.1 s
+[18:14:07] worker-0 is off. Now Lifeline is alone
+== saved
+direct.jsonl
+history.jsonl
+host.jsonl
+lifeline.log
+lifeline.toml
+moments.json
+plan.json
+probe.jsonl
+== Lifeline's log
+18:14:15.441756Z  INFO resurgo_lifeline::recover: choosing recovery="rec_1798481655410" machine="r-20261228-181341"
+18:14:15.444183Z  INFO resurgo_lifeline::recover: retiring recovery="rec_1798481655410" machine="r-20261228-181341"
+18:14:15.456899Z  INFO resurgo_lifeline::recover: restoring recovery="rec_1798481655410" machine="r-20261228-181341"
+18:14:15.672681Z  INFO resurgo_lifeline::recover: rerouting recovery="rec_1798481655410" machine="r-20261228-181341"
+18:14:16.388339Z  INFO resurgo_lifeline::recover: done recovery="rec_1798481655410" machine="r-20261228-181341"
+18:14:16.389317Z  INFO resurgo_lifeline::recover: recovered recovery="rec_1798481655410" machine="r-20261228-181341" worker="worker-1" seconds=0.977066952
+18:14:16.410853Z  INFO resurgo_lifeline::snapshots: protecting machine="r-20261228-181341" id="mch_579294ec985b822ab758" every=5s strict=false
+18:14:16.609616Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261228-181341" point="pnt_7d97f16db629ee530bb6" ms=138
+18:14:18.608816Z  INFO resurgo: stopped. A recovery under way carries on when Lifeline starts again
+0
+FINISHED

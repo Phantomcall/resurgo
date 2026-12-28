@@ -1,0 +1,10 @@
+#!/bin/bash
+set -e
+modprobe nvmet; modprobe nvmet-tcp
+C=/sys/kernel/config/nvmet; Q=nqn.2026-12.resurgo:pool
+[ -e $C/ports/1/subsystems/$Q ] && exit 0   # the last thing made below, so all of it is there
+mkdir $C/subsystems/$Q; echo 1 > $C/subsystems/$Q/attr_allow_any_host
+N=$C/subsystems/$Q/namespaces/1; mkdir $N
+echo -n /dev/disk/by-id/virtio-pool > $N/device_path; echo ce523a37-6d45-4c82-8c87-26be7a23ffe0 > $N/device_nguid; echo 1 > $N/enable
+O=$C/ports/1; mkdir $O; echo tcp > $O/addr_trtype; echo ipv4 > $O/addr_adrfam; echo 10.77.0.10 > $O/addr_traddr; echo 4420 > $O/addr_trsvcid
+ln -s $C/subsystems/$Q $O/subsystems/$Q

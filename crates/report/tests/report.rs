@@ -76,7 +76,7 @@ fn numbers_come_from_the_runs() {
     let shown = report(&repo, false).unwrap();
     let readme = read(&repo, README);
     assert!(
-        readme.starts_with("# Resurgo\n\nBefore.\n") && readme.ends_with("\n\nAfter.\n") && !readme.contains("old")
+        readme.starts_with("# Resurgo\n\nBefore.\n") && readme.ends_with("\n\nAfter.\n") && !readme.contains("\nold\n")
     );
     assert!(readme.contains("**4 of 4 runs passed.**"), "{readme}");
     assert!(
@@ -200,6 +200,8 @@ fn broken_runs_are_refused() {
     assert!(refused(|s| s["first_good_answer_ms"] = Value::Null).contains("never answered"));
     assert!(refused(|s| s["first_confirmed_write_ms"] = Value::Null).contains("never confirmed a write"));
     assert!(refused(|s| s["promises"] = json!({ "1": "pass" })).contains("exactly 1 to 5"));
+    assert!(refused(|s| s["strange"] = json!(["Stored twice."])).contains("log is damaged: Stored twice."));
+    assert!(refused(|s| s["reasons"] = json!({ "6": "" })).contains("no such promise"));
 }
 
 #[test]
@@ -292,11 +294,11 @@ Run r-0001: a power cut
    10.4 s  virtax says that worker-0 is dead
    12.4 s  Lifeline cuts the power of worker-0 to be sure
    12.6 s  the power is off. Lifeline picks the newest snapshot
-   12.6 s  Lifeline copies its disks, and removes the old record
+   12.7 s  Lifeline copies its disks, and removes the old record
    12.7 s  Lifeline starts shop on worker-1
    12.9 s  Lifeline sends its traffic to worker-1
-   14.2 s  shop answers again
-   14.9 s  shop confirms a write again
+   14.3 s  shop answers again
+   15.0 s  shop confirms a write again
 
   1. Bounded loss      kept
   2. No holes          kept
@@ -304,7 +306,7 @@ Run r-0001: a power cut
   4. Automatic return  kept
   5. Strict mode       strict mode was off
 
-PASSED: shop came back by itself after 14.2 s, with its memory.
+PASSED: shop came back by itself after 14.3 s, with its memory.
 It lost its last 2.0 s of work. Strict mode prevents that, and it was off.
 1,041,234 writes confirmed, seed 7, code 3101450, saved in results/r-0001.
 ";
@@ -401,6 +403,114 @@ fn a_failed_run_says_what_broke_and_what_to_do() {
     // Something else went wrong.
     save(&repo, "r-0004", |s| fail(s, &[]));
     assert!(shown(&repo, "r-0004").contains("FAILED: no promise was broken, but the run did not finish properly."));
+}
+
+/// Quorum's reasons name the write or the time, so they say more than our own words.
+#[test]
+fn quorums_reasons_are_shown() {
+    let repo = repo();
+    save(&repo, "r-0001", |s| {
+        s["result"] = json!("fail");
+        s["promises"]["1"] = json!("fail");
+        s["promises"]["3"] = json!("not_run");
+        s["reasons"] = json!({
+            "1": "Lost 2 of the 40 writes confirmed before the snapshot. The first: write 41 of c3 is missing.",
+            "2": "168 writes survived.", "3": "The old worker was never on again.", "4": "After 11.2 s.", "5": "Off."
+        });
+    });
+    save(&repo, "r-0002", |s| {
+        s["result"] = json!("fail");
+        s["strange"] = json!(["Stored twice: write 3 of c1 at index 17."]);
+    });
+    // Strict mode was off, so promise 5 is no reason to fail.
+    save(&repo, "r-0003", |s| {
+        s["result"] = json!("fail");
+        s["promises"]["3"] = json!("not_run");
+        s["reasons"] = json!({ "3": "The old worker was never on again.", "5": "Strict mode was off." });
+    });
+    let text = shown(&repo, "r-0001");
+    assert!(text.contains("BROKEN: Lost 2 of the 40 writes confirmed before the"), "{text}");
+    assert!(text.contains("NOT CHECKED: The old worker was never on again.\n"), "{text}");
+    assert!(text.contains("  2. No holes          kept\n"), "a promise that was kept needs no more words: {text}");
+    let text = shown(&repo, "r-0002");
+    let words = "FAILED: no promise was broken, but the service's log is damaged.\n  In the log: Stored twice: write 3";
+    assert!(text.contains(words), "{text}");
+
+    report(&repo, false).unwrap();
+    let readme = read(&repo, README);
+    for words in [
+        "(power cut): promise 1 was broken. Lost 2 of the 40 writes confirmed before the snapshot. The first: write 41 \
+         of c3 is missing.\n",
+        "(power cut): no promise was broken, but the service's log is damaged. Stored twice: write 3 of c1 at index 17.\n",
+        "(power cut): no promise was broken, but not all of them could be checked. The old worker was never on again.\n",
+    ] {
+        assert!(readme.contains(words), "{words}: {readme}");
+    }
+    let saved: Value = serde_json::from_str(&read(&repo, EVIDENCE)).unwrap();
+    assert_eq!(saved["runs"][0]["reasons"][2], "The old worker was never on again.");
+    assert_eq!(saved["runs"][1]["reasons"], json!([null, null, null, null, null]));
+    assert_eq!(saved["runs"][1]["strange"][0], "Stored twice: write 3 of c1 at index 17.");
+}
+
+#[test]
+fn a_run_that_broke_off_is_listed_but_never_counted() {
+    let repo = repo();
+    save(&repo, "r-0001", |_| {});
+    let broke_off = |id: &str, why: &str| {
+        write(&repo, id, "plan.json", &json!({}));
+        fs::write(repo.path().join("results").join(id).join("broke-off.txt"), why).unwrap();
+    };
+    broke_off("r-0003", "cannot make the machine:\nit took longer than 120 s.\n");
+    report(&repo, false).unwrap();
+    let readme = read(&repo, README);
+    assert!(readme.contains("**1 of 1 run passed.**"), "{readme}");
+    let words = "\n\n1 run broke off, so it has no verdict and doesn't count:\n\n\
+                 - [`r-0003`](results/r-0003): cannot make the machine: it took longer than 120 s.\n<!-- end";
+    assert!(readme.contains(words), "{readme}");
+
+    broke_off("r-0002", "it was stopped by hand\n");
+    let shown = report(&repo, false).unwrap();
+    assert!(
+        shown.contains("\nBroke off, so there is no verdict:\n  r-0002: it was stopped by hand.\n  r-0003:"),
+        "{shown}"
+    );
+    let readme = read(&repo, README);
+    assert!(
+        readme.contains("\n2 runs broke off, so they have no verdict and don't count:\n\n- [`r-0002`]"),
+        "{readme}"
+    );
+    let saved: Value = serde_json::from_str(&read(&repo, EVIDENCE)).unwrap();
+    assert_eq!(saved["broken_off"][0], json!({ "run": "r-0002", "why": "it was stopped by hand" }));
+    let problems = one(repo.path(), "r-0002", CODE_FREEZE.parse().unwrap()).unwrap_err();
+    assert_eq!(problems[0].what, "It broke off, so it has no verdict: it was stopped by hand.");
+
+    // A verdict counts, whatever else is in the folder. And without any words, nobody knows why there is none.
+    save(&repo, "r-0002", |_| {});
+    broke_off("r-0003", " \n");
+    let problems = report(&repo, false).unwrap_err();
+    assert_eq!(problems.len(), 1, "{problems:?}");
+    assert_eq!(problems[0].place, "results/r-0003/summary.json");
+    fs::remove_dir_all(repo.path().join("results/r-0003")).unwrap();
+    report(&repo, false).unwrap();
+    assert!(read(&repo, README).contains("**2 of 2 runs passed.**"));
+    let saved: Value = serde_json::from_str(&read(&repo, EVIDENCE)).unwrap();
+    assert!(saved.get("broken_off").is_none(), "nothing to say, so the file stays as it was: {saved}");
+}
+
+#[test]
+fn a_machine_named_after_its_run_is_just_the_machine() {
+    let repo = repo();
+    save(&repo, "r-0001", |_| {});
+    let mut named = recovery(7);
+    write(&repo, "r-0001", "recovery.json", &named);
+    let text = shown(&repo, "r-0001");
+    assert!(text.contains("shop answers again") && text.contains("PASSED: shop came back"), "{text}");
+    named["machine"] = json!("r-0001");
+    write(&repo, "r-0001", "recovery.json", &named);
+    let text = shown(&repo, "r-0001");
+    for words in ["Lifeline starts the machine on", "the service answers again", "PASSED: the service came back"] {
+        assert!(text.contains(words), "{words}: {text}");
+    }
 }
 
 #[test]

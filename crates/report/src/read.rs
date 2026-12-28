@@ -43,6 +43,12 @@ struct Summary {
     data_lost_ms: Option<u64>,
     writes_confirmed: u64,
     promises: BTreeMap<String, Outcome>,
+    /// Quorum's reason for each promise's outcome. A run that was saved without them can still be shown.
+    #[serde(default)]
+    reasons: BTreeMap<String, String>,
+    /// Damage in the service's log that no promise is about. Any of it fails the run.
+    #[serde(default)]
+    strange: Vec<String>,
     /// `null` when Lifeline never started a recovery.
     #[serde(deserialize_with = "nullable")]
     recovery: Option<String>,
@@ -98,6 +104,10 @@ pub struct Run {
     pub writes_confirmed: u64,
     /// Promises 1 to 5, in order.
     pub promises: [Outcome; 5],
+    /// Why, for each of them, in Quorum's words.
+    pub reasons: [Option<String>; 5],
+    /// Damage in the service's log that no promise is about.
+    pub strange: Vec<String>,
     pub result: Outcome,
     pub recovery: Option<String>,
     pub timeline: Option<Timeline>,
@@ -107,11 +117,37 @@ impl Run {
     pub fn passed(&self) -> bool {
         self.result == Outcome::Pass
     }
+
+    /// The numbers of the promises with this outcome. Promise 5 only counts in strict mode.
+    pub(crate) fn with(&self, outcome: Outcome) -> Vec<usize> {
+        (1..=5).filter(|n| (*n < 5 || self.strict) && self.promises[n - 1] == outcome).collect()
+    }
+
+    /// Why a run failed although it broke no promise. A run with broken ones needs no other cause.
+    pub(crate) fn other_cause(&self) -> &'static str {
+        if !self.strange.is_empty() {
+            "no promise was broken, but the service's log is damaged"
+        } else if !self.with(Outcome::NotRun).is_empty() {
+            "no promise was broken, but not all of them could be checked"
+        } else {
+            "no promise was broken, but the run did not finish properly"
+        }
+    }
+}
+
+/// A run that ended before Quorum could judge it, such as one that somebody stopped.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct BrokenOff {
+    pub run: String,
+    /// In Quorum's words, from the run's `broke-off.txt`.
+    pub why: String,
 }
 
 pub struct Saved {
     /// Oldest first.
     pub runs: Vec<Run>,
+    /// By name. They have no verdict, so they are listed but never counted.
+    pub broken_off: Vec<BrokenOff>,
     /// `manual-…` folders: tests made by hand before Quorum existed.
     pub manual: usize,
 }
@@ -127,7 +163,7 @@ where
 
 pub fn runs(folder: &Path, counted_from: Timestamp) -> Result<Saved, Vec<Problem>> {
     let cant_read = |e: std::io::Error| vec![Problem::new("results/", format!("Can't read it: {e}"))];
-    let mut saved = Saved { runs: Vec::new(), manual: 0 };
+    let mut saved = Saved { runs: Vec::new(), broken_off: Vec::new(), manual: 0 };
     let mut problems = Vec::new();
     for entry in fs::read_dir(folder).map_err(cant_read)? {
         let entry = entry.map_err(cant_read)?;
@@ -137,6 +173,10 @@ pub fn runs(folder: &Path, counted_from: Timestamp) -> Result<Saved, Vec<Problem
         let name = entry.file_name().to_string_lossy().into_owned();
         if name.starts_with("manual-") {
             saved.manual += 1;
+            continue;
+        }
+        if let Some(why) = broke_off(&entry.path()) {
+            saved.broken_off.push(BrokenOff { run: name, why });
             continue;
         }
         match run(&entry.path(), &name, counted_from) {
@@ -149,7 +189,18 @@ pub fn runs(folder: &Path, counted_from: Timestamp) -> Result<Saved, Vec<Problem
         return Err(problems);
     }
     saved.runs.sort_by(|a, b| (a.fault_at, &a.run).cmp(&(b.fault_at, &b.run)));
+    saved.broken_off.sort_by(|a, b| a.run.cmp(&b.run));
     Ok(saved)
+}
+
+/// Why the run has no verdict, if Quorum said so. A run that has one is read like any other.
+fn broke_off(folder: &Path) -> Option<String> {
+    if folder.join("summary.json").exists() {
+        return None;
+    }
+    let why = fs::read_to_string(folder.join("broke-off.txt")).ok()?;
+    let why = why.split_whitespace().collect::<Vec<_>>().join(" ");
+    (!why.is_empty()).then(|| why.trim_end_matches('.').to_owned())
 }
 
 /// Reads one saved run. `id` is its name, or its folder. `root` is the repository's folder.
@@ -168,6 +219,12 @@ pub fn one(root: &Path, id: &str, counted_from: Timestamp) -> Result<Run, Vec<Pr
             [.., last] => format!("Quorum saved no run with that name. The last one there is `{last}`."),
         };
         return Err(vec![Problem::new(format!("results/{name}"), next)]);
+    }
+    if let Some(why) = broke_off(&folder) {
+        return Err(vec![Problem::new(
+            format!("results/{name}"),
+            format!("It broke off, so it has no verdict: {why}."),
+        )]);
     }
     run(&folder, &name, counted_from)
 }
@@ -190,6 +247,8 @@ fn run(folder: &Path, name: &str, counted_from: Timestamp) -> Result<Run, Vec<Pr
         wrong.push(what);
         [Outcome::NotRun; 5]
     });
+    let mut reasons = summary.reasons.clone();
+    let reasons = std::array::from_fn(|n| reasons.remove(&(n + 1).to_string()));
     let mut problems: Vec<_> = wrong.into_iter().map(|what| Problem::new(&place, what)).collect();
 
     let timeline = match timeline(folder, &summary) {
@@ -215,6 +274,8 @@ fn run(folder: &Path, name: &str, counted_from: Timestamp) -> Result<Run, Vec<Pr
         data_lost_ms: summary.data_lost_ms,
         writes_confirmed: summary.writes_confirmed,
         promises,
+        reasons,
+        strange: summary.strange,
         result: summary.result,
         recovery: summary.recovery,
         timeline,
@@ -259,6 +320,12 @@ fn contradictions(s: &Summary, folder: &str) -> Vec<String> {
                 wrong.push(format!("`result` is pass, but promise {number} {state}."));
             }
         }
+    }
+    if let (Outcome::Pass, Some(first)) = (s.result, s.strange.first()) {
+        wrong.push(format!("`result` is pass, but the service's log is damaged: {first}"));
+    }
+    if let Some(key) = s.reasons.keys().find(|key| !s.promises.contains_key(*key)) {
+        wrong.push(format!("`reasons` has one for promise {key}, but there is no such promise."));
     }
     if s.result == Outcome::Pass && s.first_confirmed_write_ms.is_none() {
         wrong.push(

@@ -1,0 +1,6 @@
+[08:40:57] packages
+[08:40:57] ubuntu image
+ubuntu-26.04-server-cloudimg-amd64.img: OK
+[08:41:01] network
+[08:41:01] disks
+[08:41:01] done

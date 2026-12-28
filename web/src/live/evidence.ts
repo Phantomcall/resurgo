@@ -21,11 +21,17 @@ export type Run = {
   writes_confirmed: number;
   /** Promises 1 to 5, in order. */
   promises: Outcome[];
+  /** Quorum's reason for each of them. Null in a run that was saved without. */
+  reasons: (string | null)[];
+  /** Damage in the service's log that no promise is about. Any of it fails the run. */
+  strange: string[];
   result: Outcome;
   recovery: string | null;
   timeline: Timeline | null;
 };
-export type Evidence = { counted_from: number; runs: Run[] };
+/** A run that ended before Quorum could judge it, and why. */
+export type BrokenOff = { run: string; why: string };
+export type Evidence = { counted_from: number; runs: Run[]; /** Null when there is none. */ broken_off: BrokenOff[] | null };
 
 const read = shape<Evidence>({
   counted_from: time,
@@ -43,6 +49,8 @@ const read = shape<Evidence>({
       data_lost_ms: maybe(number),
       writes_confirmed: number,
       promises: list(oneOf(OUTCOMES)),
+      reasons: list(maybe(text)),
+      strange: list(text),
       result: oneOf(OUTCOMES),
       recovery: maybe(text),
       timeline: maybe(
@@ -50,6 +58,7 @@ const read = shape<Evidence>({
       ),
     }),
   ),
+  broken_off: maybe(list(shape<BrokenOff>({ run: text, why: text }))),
 });
 
 export const parseEvidence = (value: unknown) => read(value, "evidence.json");

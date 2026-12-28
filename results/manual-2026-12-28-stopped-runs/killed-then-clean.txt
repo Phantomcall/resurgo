@@ -1,0 +1,64 @@
+worker-0: 0 machines in its kernel
+worker-1: 1 machines in its kernel
+[18:48:18.028] run r-20261228-184817, Quorum is process 1706
+[18:48:50.851] sent KILL. In virtax at that moment: mch_0d2fe85617b1179568a9 on worker-1 stopped (new copy)
+/home/boxd/stop5.sh: line 15:  1706 Killed                  env -u VIRTAX_API -u VIRTAX_API_KEY target/release/quorum run --fault power --seed $SEED > $L/$N.out 2>&1
+[18:48:50.859]   mch_0d2fe85617b1179568a9 on worker-1 stopped (new copy)
+[18:48:51.118]   mch_0d2fe85617b1179568a9 on worker-1 running (new copy)
+[18:48:51.376]   mch_0d2fe85617b1179568a9 on worker-1 running (new copy)
+[18:48:51.635]   mch_0d2fe85617b1179568a9 on worker-1 running (new copy)
+[18:48:51.894]   mch_0d2fe85617b1179568a9 on worker-1 running (new copy)
+[18:48:52.153]   mch_0d2fe85617b1179568a9 on worker-1 running (new copy)
+[18:48:52.411]   mch_0d2fe85617b1179568a9 on worker-1 running (new copy)
+[18:48:52.670]   mch_0d2fe85617b1179568a9 on worker-1 running (new copy)
+[18:48:52.931]   mch_0d2fe85617b1179568a9 on worker-1 running (new copy)
+[18:48:53.189]   mch_0d2fe85617b1179568a9 on worker-1 running (new copy)
+[18:48:53.447]   mch_0d2fe85617b1179568a9 on worker-1 running (new copy)
+[18:48:53.705]   mch_0d2fe85617b1179568a9 on worker-1 running (new copy)
+[18:48:53.963] still running: 3135 /home/boxd/resurgo/target/release/resurgo --config /home/boxd/resurgo/results/r-20261;
+[18:48:53.964] quorum clean, once and without any help:
+[18:48:53] stopping the Lifeline that this run left behind
+[18:48:53] removing what run r-20261228-184817 made
+[18:49:10] done. Nothing of it is left in the cluster
+  exit 0
+[18:49:10.835] still running: 
+  saved files with the cluster's key in them: 0
+[18:49:10.840] right after:
+nothing left behind or missing
+worker-0: 0 machines in its kernel
+worker-1: 1 machines in its kernel
+[18:50:12.540] a minute later:
+nothing left behind or missing
+worker-0: 0 machines in its kernel
+worker-1: 1 machines in its kernel
+ctl-0 on
+worker-0 on
+worker-1 on
+no Quorum or Lifeline left running
+== Quorum said
+[18:48:17] run r-20261228-184817: making a machine on worker-0
+[18:48:29] it is protected. The clients write, and the fault comes in 10.5 s
+[18:48:39] worker-0 is off. Now Lifeline is alone
+== saved
+broke-off.txt
+direct.jsonl
+history.jsonl
+host.jsonl
+lifeline.log
+lifeline.toml
+moments.json
+plan.json
+probe.jsonl
+Quorum ended before the run did
+== Lifeline's log
+18:48:50.810965Z  INFO resurgo_lifeline::recover: choosing recovery="rec_1798483730778" machine="r-20261228-184817"
+18:48:50.814049Z  INFO resurgo_lifeline::recover: retiring recovery="rec_1798483730778" machine="r-20261228-184817"
+18:48:50.828642Z  INFO resurgo_lifeline::recover: restoring recovery="rec_1798483730778" machine="r-20261228-184817"
+18:48:51.046587Z  INFO resurgo_lifeline::recover: rerouting recovery="rec_1798483730778" machine="r-20261228-184817"
+18:48:51.729458Z  INFO resurgo_lifeline::recover: done recovery="rec_1798483730778" machine="r-20261228-184817"
+18:48:51.730499Z  INFO resurgo_lifeline::recover: recovered recovery="rec_1798483730778" machine="r-20261228-184817" worker="worker-1" seconds=0.951294529
+18:48:51.777723Z  INFO resurgo_lifeline::snapshots: protecting machine="r-20261228-184817" id="mch_0d2fe85617b1179568a9" every=5s strict=false
+18:48:51.965344Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261228-184817" point="pnt_9b3562c16fe694785dd6" ms=118
+18:48:53.970423Z  INFO resurgo: stopped. A recovery under way carries on when Lifeline starts again
+0
+FINISHED

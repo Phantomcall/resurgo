@@ -37,6 +37,21 @@ jobs:
         if: ${{ !cancelled() }}
         run: cargo run --locked -p resurgo-report -- --check
 
+  scripts:
+    name: Cluster scripts
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # On a real host, 1-servers.sh installs it.
+      - name: Install bc
+        run: sudo apt-get update -q && sudo apt-get install -y -q bc
+      # Uses made-up results. It builds no cluster.
+      - name: Test
+        run: scripts/tests/checks.sh
+
   web:
     name: Control room
     runs-on: ubuntu-24.04

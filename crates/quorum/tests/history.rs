@@ -51,6 +51,16 @@ fn a_good_history_is_read_in_order() {
     );
 }
 
+/// The direct writes are saved with it, and nothing may change on the way.
+#[test]
+fn a_call_becomes_the_line_it_was_read_from() {
+    let written: Vec<_> = read(&GOOD).unwrap().iter().map(|call| history::line(call, "r-1")).collect();
+    let json = |line: &str| serde_json::from_str::<serde_json::Value>(line).unwrap();
+    for (written, line) in written.iter().zip(GOOD) {
+        assert_eq!(json(written), json(line));
+    }
+}
+
 #[test]
 fn an_empty_history_is_not_damaged() {
     assert_eq!(read_counted(Totals::default(), &[]), Ok(vec![]));

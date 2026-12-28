@@ -1,0 +1,36 @@
+[08:55:15.533] false alarms in 20+ quiet seconds: 0 of 100 checks
+[08:55:15.537] making the machine on worker-0
+│ Waiting for the disk dsk_8567ff78fab92675e89b…
+│ Creating machine mch_9461891fd9b5f9edc4ac
+     ID: prt_9ebe6416083e13b1de0a
+   Name: shop-085453
+Address: 10.77.0.100:15837/tcp
+  Range: ports
+     To: mch_9461891fd9b5f9edc4ac:eth0:8080
+   From: everyone
+
+[08:55:26.905] watching http://10.77.0.100:15837
+│ Waiting for the point pnt_dd1db49f4ee365d3805a…
+[08:55:28.891] snapshot 1 ready after .467219525s
+│ Waiting for the point pnt_a50cf5bdbd6e800b7b22…
+[08:55:31.135] snapshot 2 ready after .237322061s
+│ Waiting for the point pnt_9d4b41ef965c5e20926c…
+[08:55:33.311] snapshot 3 ready after .167620859s
+[08:55:35.315] last answer before: 1798361735.092661132 {"counter": 66, "boot": "487144bb"}
+[08:55:35.418] POWER CUT on worker-0
+[08:55:44.510] virtax says dead after 9.189401060s
+[08:55:46.591] power off confirmed
+[08:55:46.606] disk copied
+Stopping machine mch_9461891fd9b5f9edc4ac
+Removed the machine mch_9461891fd9b5f9edc4ac.
+Its disks stay: dsk_8567ff78fab92675e89b.
+[08:55:46.624] old record removed: 
+│ Creating machine mch_4f7e6ab0004815d7a786
+[08:55:46.947] restored on worker-1 as mch_4f7e6ab0004815d7a786
+[08:55:46.958] port moved
+[08:55:48.200] ANSWERS AGAIN after 12.356243635s: 1798361747.673350090 {"counter": 56, "boot": "487144bb"}
+[08:55:50.204] turning worker-0 back on
+[08:56:05.627] worker-0 is alive
+ID                        NAME         KIND  PHASE    CPUS  MEMORY   WORKER
+mch_4f7e6ab0004815d7a786  shop-085453  oci   running  1     512 MiB  worker-1
+[08:56:15.637] now: 1798361775.436563614 {"counter": 330, "boot": "487144bb"}

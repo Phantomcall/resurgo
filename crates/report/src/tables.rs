@@ -6,7 +6,7 @@ use jiff::Timestamp;
 
 use crate::{
     Problem, README,
-    read::{Fault, Outcome, Run, Saved},
+    read::{BrokenOff, Fault, Outcome, Run, Saved},
     stats::{Spread, seconds, spread},
 };
 
@@ -50,7 +50,26 @@ fn or(value: Option<u64>, missing: &str) -> String {
     value.map_or_else(|| missing.to_owned(), seconds)
 }
 
-pub fn section(all: &[Run], counted_from: Timestamp) -> String {
+pub fn section(saved: &Saved, counted_from: Timestamp) -> String {
+    let mut out = results(&saved.runs, counted_from);
+    out.push_str(&broken_off(&saved.broken_off));
+    out
+}
+
+/// The runs without a verdict. Leaving them out would look as if we hid them.
+fn broken_off(runs: &[BrokenOff]) -> String {
+    if runs.is_empty() {
+        return String::new();
+    }
+    let (they, count) = if runs.len() == 1 { ("it has", "doesn't") } else { ("they have", "don't") };
+    let mut out = format!("\n{} broke off, so {they} no verdict and {count} count:\n\n", runs_word(runs.len()));
+    for BrokenOff { run, why } in runs {
+        let _ = writeln!(out, "- [`{run}`](results/{run}): {why}.");
+    }
+    out
+}
+
+fn results(all: &[Run], counted_from: Timestamp) -> String {
     let runs: Vec<_> = all.iter().filter(|r| r.counted).collect();
     let practice = all.len() - runs.len();
     let from = counted_from.strftime("%-d %B %Y, %H:%M UTC");
@@ -108,7 +127,9 @@ pub fn section(all: &[Run], counted_from: Timestamp) -> String {
     }
     out.push_str(
         "\n“Back after” is the time from the fault to the first good answer. “Data lost” is the time from the last \
-         surviving confirmed write to the fault. Each worst time links to its run.\n\n",
+         confirmed write that survived to the fault. After a pause, the old copy can go on confirming writes, and then \
+         it is the time to the last of those. It is 0 if no confirmed write was lost. Each worst time links to its \
+         run.\n\n",
     );
     out.push_str(&strict_writes(&runs));
 
@@ -182,12 +203,24 @@ pub fn short(commit: &str) -> &str {
 }
 
 fn why(run: &Run) -> String {
-    let broken: Vec<_> = (1..=5).filter(|n| run.promises[n - 1] == Outcome::Fail).map(|n| n.to_string()).collect();
-    match broken.as_slice() {
-        [] => "no promise was broken, but the run did not finish properly".into(),
+    let broken = run.with(Outcome::Fail);
+    let names: Vec<_> = broken.iter().map(usize::to_string).collect();
+    let mut why = match names.as_slice() {
+        [] => run.other_cause().into(),
         [one] => format!("promise {one} was broken"),
         [most @ .., last] => format!("promises {} and {last} were broken", most.join(", ")),
+    };
+    // What was not checked is only worth telling when nothing was broken.
+    let told = if broken.is_empty() { run.with(Outcome::NotRun) } else { broken };
+    let reasons = told.iter().filter_map(|n| run.reasons[n - 1].as_deref());
+    let reasons: Vec<_> = reasons.chain(run.strange.iter().map(String::as_str)).collect();
+    for reason in &reasons {
+        let _ = write!(why, ". {}", reason.trim_end_matches('.'));
     }
+    if !reasons.is_empty() {
+        why.push('.');
+    }
+    why
 }
 
 /// Puts the section between its two markers, and leaves the rest of the README alone.
@@ -232,6 +265,12 @@ pub fn terminal(saved: &Saved) -> String {
         out.push_str("\nFailed:\n");
         for run in failed {
             let _ = writeln!(out, "  {}: {}", run.run, why(run));
+        }
+    }
+    if !saved.broken_off.is_empty() {
+        out.push_str("\nBroke off, so there is no verdict:\n");
+        for BrokenOff { run, why } in &saved.broken_off {
+            let _ = writeln!(out, "  {run}: {why}.");
         }
     }
     out
