@@ -29,7 +29,9 @@ export type Run = {
   recovery: string | null;
   timeline: Timeline | null;
 };
-export type Evidence = { counted_from: number; runs: Run[] };
+/** A run that ended before Quorum could judge it, and why. */
+export type BrokenOff = { run: string; why: string };
+export type Evidence = { counted_from: number; runs: Run[]; /** Null when there is none. */ broken_off: BrokenOff[] | null };
 
 const read = shape<Evidence>({
   counted_from: time,
@@ -56,6 +58,7 @@ const read = shape<Evidence>({
       ),
     }),
   ),
+  broken_off: maybe(list(shape<BrokenOff>({ run: text, why: text }))),
 });
 
 export const parseEvidence = (value: unknown) => read(value, "evidence.json");

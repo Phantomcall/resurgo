@@ -29,5 +29,5 @@ export function madeUp(): Evidence {
       promises, reasons, strange: twice ? ["Stored twice: write 3 of r-0039-c1 at index 17."] : [], result: lost || slow || twice ? "fail" : "pass", recovery: `rec_${n}`, timeline: { machine: "kv", from: "worker-0", to: slow ? null : "worker-1", steps },
     };
   });
-  return { counted_from: from, runs };
+  return { counted_from: from, runs, broken_off: [{ run: "r-0044", why: "it was stopped by hand" }] };
 }

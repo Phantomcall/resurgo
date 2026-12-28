@@ -135,9 +135,19 @@ impl Run {
     }
 }
 
+/// A run that ended before Quorum could judge it, such as one that somebody stopped.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct BrokenOff {
+    pub run: String,
+    /// In Quorum's words, from the run's `broke-off.txt`.
+    pub why: String,
+}
+
 pub struct Saved {
     /// Oldest first.
     pub runs: Vec<Run>,
+    /// By name. They have no verdict, so they are listed but never counted.
+    pub broken_off: Vec<BrokenOff>,
     /// `manual-…` folders: tests made by hand before Quorum existed.
     pub manual: usize,
 }
@@ -153,7 +163,7 @@ where
 
 pub fn runs(folder: &Path, counted_from: Timestamp) -> Result<Saved, Vec<Problem>> {
     let cant_read = |e: std::io::Error| vec![Problem::new("results/", format!("Can't read it: {e}"))];
-    let mut saved = Saved { runs: Vec::new(), manual: 0 };
+    let mut saved = Saved { runs: Vec::new(), broken_off: Vec::new(), manual: 0 };
     let mut problems = Vec::new();
     for entry in fs::read_dir(folder).map_err(cant_read)? {
         let entry = entry.map_err(cant_read)?;
@@ -163,6 +173,10 @@ pub fn runs(folder: &Path, counted_from: Timestamp) -> Result<Saved, Vec<Problem
         let name = entry.file_name().to_string_lossy().into_owned();
         if name.starts_with("manual-") {
             saved.manual += 1;
+            continue;
+        }
+        if let Some(why) = broke_off(&entry.path()) {
+            saved.broken_off.push(BrokenOff { run: name, why });
             continue;
         }
         match run(&entry.path(), &name, counted_from) {
@@ -175,7 +189,18 @@ pub fn runs(folder: &Path, counted_from: Timestamp) -> Result<Saved, Vec<Problem
         return Err(problems);
     }
     saved.runs.sort_by(|a, b| (a.fault_at, &a.run).cmp(&(b.fault_at, &b.run)));
+    saved.broken_off.sort_by(|a, b| a.run.cmp(&b.run));
     Ok(saved)
+}
+
+/// Why the run has no verdict, if Quorum said so. A run that has one is read like any other.
+fn broke_off(folder: &Path) -> Option<String> {
+    if folder.join("summary.json").exists() {
+        return None;
+    }
+    let why = fs::read_to_string(folder.join("broke-off.txt")).ok()?;
+    let why = why.split_whitespace().collect::<Vec<_>>().join(" ");
+    (!why.is_empty()).then(|| why.trim_end_matches('.').to_owned())
 }
 
 /// Reads one saved run. `id` is its name, or its folder. `root` is the repository's folder.
@@ -194,6 +219,12 @@ pub fn one(root: &Path, id: &str, counted_from: Timestamp) -> Result<Run, Vec<Pr
             [.., last] => format!("Quorum saved no run with that name. The last one there is `{last}`."),
         };
         return Err(vec![Problem::new(format!("results/{name}"), next)]);
+    }
+    if let Some(why) = broke_off(&folder) {
+        return Err(vec![Problem::new(
+            format!("results/{name}"),
+            format!("It broke off, so it has no verdict: {why}."),
+        )]);
     }
     run(&folder, &name, counted_from)
 }

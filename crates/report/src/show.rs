@@ -135,7 +135,10 @@ impl Run {
         for step in timeline.iter().flat_map(|one| &one.steps) {
             // The answer that Quorum got says more than Lifeline's word for it.
             if step.step != "done" || self.first_good_answer_ms.is_none() {
-                story.push((step.after_ms.max(0).unsigned_abs(), doing(&step.step, timeline)));
+                story.push((
+                    step.after_ms.max(0).unsigned_abs(),
+                    doing(&step.step, timeline, self.named_machine().unwrap_or("the machine")),
+                ));
             }
         }
         let machine = self.machine();
@@ -157,8 +160,13 @@ impl Run {
         }
     }
 
+    /// Quorum names each run's machine after the run, and that name says nothing here.
     fn machine(&self) -> &str {
-        self.timeline.as_ref().map_or("the service", |one| &one.machine)
+        self.named_machine().unwrap_or("the service")
+    }
+
+    fn named_machine(&self) -> Option<&str> {
+        self.timeline.as_ref().map(|one| one.machine.as_str()).filter(|name| *name != self.run)
     }
 
     fn promise(&self, n: usize) -> (Tone, String) {
@@ -220,9 +228,8 @@ impl Run {
 }
 
 /// What a step of Lifeline does, so that nobody has to know its name.
-fn doing(step: &str, timeline: Option<&Timeline>) -> String {
+fn doing(step: &str, timeline: Option<&Timeline>, machine: &str) -> String {
     let name = |of: fn(&Timeline) -> Option<&str>, or: &'static str| timeline.and_then(of).unwrap_or(or).to_owned();
-    let machine = name(|one| Some(&one.machine), "the machine");
     match step {
         "suspected" => format!("virtax says that {} is dead", name(|one| one.from.as_deref(), "the worker")),
         "fencing" => format!("Lifeline cuts the power of {} to be sure", name(|one| one.from.as_deref(), "the worker")),

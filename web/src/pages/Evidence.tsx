@@ -100,11 +100,17 @@ export function Evidence({ id }: { id: string | null }) {
           </table>
         </section>
       )}
+      {saved.broken_off && (
+        <div className="broke">
+          <p>{saved.broken_off.length > 1 ? `${saved.broken_off.length} runs broke off, so they have no verdict and don’t count.` : "One run broke off, so it has no verdict and doesn’t count."}</p>
+          <ul>{saved.broken_off.map((b) => <li key={b.run}><b>{b.run}</b><span>{capital(b.why)}</span></li>)}</ul>
+        </div>
+      )}
     </div>
   );
 }
 
-/** Every run is a column of windows, one window per promise. A dark or red window is easy to spot from across the room. */
+/** Every run is a column of windows, one window per promise. A dark or red window is easy to spot from across the room. A failed run also has a red line below it, because it can fail with every promise kept. */
 function Wall({ groups, counted, chosen }: { groups: { name: string; runs: Run[] }[]; counted: Run[]; chosen: string }) {
   const wall = useRef<HTMLDivElement>(null);
   const order = groups.flatMap((g) => g.runs);
@@ -135,7 +141,7 @@ function Wall({ groups, counted, chosen }: { groups: { name: string; runs: Run[]
           <div key={g.name} style={{ flexGrow: g.runs.length }}>
             <div className="columns">
               {g.runs.map((r, c) => (
-                <a key={r.run} href={to("evidence", r.run)} tabIndex={r.run === chosen ? 0 : -1} aria-current={r.run === chosen || undefined} title={`${r.run}: ${words[r.result].toLowerCase()}`}
+                <a key={r.run} href={to("evidence", r.run)} tabIndex={r.run === chosen ? 0 : -1} aria-current={r.run === chosen || undefined} data-result={r.result} title={`${r.run}: ${words[r.result].toLowerCase()}`}
                   aria-label={`${r.run}, ${what(r)}, ${words[r.result].toLowerCase()}`}>
                   {r.promises.map((o, n) => <i key={n} data-outcome={o}>{o === "pass" ? GLYPHS[(r.seed * 7 + c * 3 + n * 11) % GLYPHS.length] : o === "fail" ? <Mark kind="bad" /> : null}</i>)}
                 </a>
@@ -180,9 +186,16 @@ function Detail({ run }: { run: Run }) {
 /** From the fault to the first good answer, to scale. Short steps sit close together, so their words go in a list. */
 function Timeline({ run }: { run: Run }) {
   if (!run.timeline) return <p className="quiet">No recovery was saved for this run, so there is no timeline.</p>;
-  const { machine, from, to: there, steps } = run.timeline, text = stepWords({ machine, from, to: there }), server = from ?? "The server";
-  const known = STEPS.flatMap((s) => steps.filter((x) => x.step === s));
-  const end = Math.max(run.first_good_answer_ms ?? 0, ...known.map((s) => s.after_ms), 1), at = (ms: number) => `${(ms / end) * 100}%`;
+  const { from, to: there, steps } = run.timeline, server = from ?? "The server", answered = run.first_good_answer_ms;
+  // Quorum names each run's machine after the run, and that name says nothing here.
+  const own = run.timeline.machine === run.run, machine = own ? "the machine" : run.timeline.machine, first = own ? "The machine" : machine;
+  const text = stepWords({ machine, from, to: there });
+  // Lifeline's "done" is its own word for it. Quorum's first good answer is measured, so that one is shown, if there is one.
+  const known = STEPS.flatMap((s) => steps.filter((x) => x.step === s && (s !== "done" || answered === null)));
+  const rows = known.map((s) => ({ ms: s.after_ms, text: s.step === "done" ? `Lifeline says ${machine} answers` : text[s.step] }));
+  if (answered !== null) rows.push({ ms: answered, text: `${first} answers` });
+  rows.sort((a, b) => a.ms - b.ms);
+  const end = Math.max(answered ?? 0, ...known.map((s) => s.after_ms), 1), at = (ms: number) => `${(ms / end) * 100}%`;
   const part = (n: number) => { const s = known[n]!.step; return s === "suspected" ? "doubt" : s === "fencing" ? "power" : "move"; };
   return (
     <div className="line">
@@ -192,8 +205,8 @@ function Timeline({ run }: { run: Run }) {
       </div>
       <ol className="steps">
         <li><span>0.00 s</span><span>{{ power: `${server} loses power`, network: `${server} loses its network`, pause: `virtax is paused on ${from ?? "the server"}` }[run.fault]}</span></li>
-        {known.map((s) => <li key={s.step}><span>{(s.after_ms / 1000).toFixed(2)} s</span><span>{text[s.step]}</span></li>)}
-        {run.first_good_answer_ms === null && <li data-state="stopped"><span /><span>{machine} never answered again<em><Mark kind="bad" />Stopped here</em></span></li>}
+        {rows.map((r) => <li key={r.text}><span>{(r.ms / 1000).toFixed(2)} s</span><span>{r.text}</span></li>)}
+        {answered === null && <li data-state="stopped"><span /><span>{first} never answered again<em><Mark kind="bad" />Stopped here</em></span></li>}
       </ol>
     </div>
   );

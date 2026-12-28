@@ -440,9 +440,9 @@ fn quorums_reasons_are_shown() {
     let readme = read(&repo, README);
     for words in [
         "(power cut): promise 1 was broken. Lost 2 of the 40 writes confirmed before the snapshot. The first: write 41 \
-         of c3 is missing\n",
-        "(power cut): no promise was broken, but the service's log is damaged. Stored twice: write 3 of c1 at index 17\n",
-        "(power cut): no promise was broken, but not all of them could be checked. The old worker was never on again\n",
+         of c3 is missing.\n",
+        "(power cut): no promise was broken, but the service's log is damaged. Stored twice: write 3 of c1 at index 17.\n",
+        "(power cut): no promise was broken, but not all of them could be checked. The old worker was never on again.\n",
     ] {
         assert!(readme.contains(words), "{words}: {readme}");
     }
@@ -450,6 +450,67 @@ fn quorums_reasons_are_shown() {
     assert_eq!(saved["runs"][0]["reasons"][2], "The old worker was never on again.");
     assert_eq!(saved["runs"][1]["reasons"], json!([null, null, null, null, null]));
     assert_eq!(saved["runs"][1]["strange"][0], "Stored twice: write 3 of c1 at index 17.");
+}
+
+#[test]
+fn a_run_that_broke_off_is_listed_but_never_counted() {
+    let repo = repo();
+    save(&repo, "r-0001", |_| {});
+    let broke_off = |id: &str, why: &str| {
+        write(&repo, id, "plan.json", &json!({}));
+        fs::write(repo.path().join("results").join(id).join("broke-off.txt"), why).unwrap();
+    };
+    broke_off("r-0003", "cannot make the machine:\nit took longer than 120 s.\n");
+    report(&repo, false).unwrap();
+    let readme = read(&repo, README);
+    assert!(readme.contains("**1 of 1 run passed.**"), "{readme}");
+    let words = "\n\n1 run broke off, so it has no verdict and doesn't count:\n\n\
+                 - [`r-0003`](results/r-0003): cannot make the machine: it took longer than 120 s.\n<!-- end";
+    assert!(readme.contains(words), "{readme}");
+
+    broke_off("r-0002", "it was stopped by hand\n");
+    let shown = report(&repo, false).unwrap();
+    assert!(
+        shown.contains("\nBroke off, so there is no verdict:\n  r-0002: it was stopped by hand.\n  r-0003:"),
+        "{shown}"
+    );
+    let readme = read(&repo, README);
+    assert!(
+        readme.contains("\n2 runs broke off, so they have no verdict and don't count:\n\n- [`r-0002`]"),
+        "{readme}"
+    );
+    let saved: Value = serde_json::from_str(&read(&repo, EVIDENCE)).unwrap();
+    assert_eq!(saved["broken_off"][0], json!({ "run": "r-0002", "why": "it was stopped by hand" }));
+    let problems = one(repo.path(), "r-0002", CODE_FREEZE.parse().unwrap()).unwrap_err();
+    assert_eq!(problems[0].what, "It broke off, so it has no verdict: it was stopped by hand.");
+
+    // A verdict counts, whatever else is in the folder. And without any words, nobody knows why there is none.
+    save(&repo, "r-0002", |_| {});
+    broke_off("r-0003", " \n");
+    let problems = report(&repo, false).unwrap_err();
+    assert_eq!(problems.len(), 1, "{problems:?}");
+    assert_eq!(problems[0].place, "results/r-0003/summary.json");
+    fs::remove_dir_all(repo.path().join("results/r-0003")).unwrap();
+    report(&repo, false).unwrap();
+    assert!(read(&repo, README).contains("**2 of 2 runs passed.**"));
+    let saved: Value = serde_json::from_str(&read(&repo, EVIDENCE)).unwrap();
+    assert!(saved.get("broken_off").is_none(), "nothing to say, so the file stays as it was: {saved}");
+}
+
+#[test]
+fn a_machine_named_after_its_run_is_just_the_machine() {
+    let repo = repo();
+    save(&repo, "r-0001", |_| {});
+    let mut named = recovery(7);
+    write(&repo, "r-0001", "recovery.json", &named);
+    let text = shown(&repo, "r-0001");
+    assert!(text.contains("shop answers again") && text.contains("PASSED: shop came back"), "{text}");
+    named["machine"] = json!("r-0001");
+    write(&repo, "r-0001", "recovery.json", &named);
+    let text = shown(&repo, "r-0001");
+    for words in ["Lifeline starts the machine on", "the service answers again", "PASSED: the service came back"] {
+        assert!(text.contains(words), "{words}: {text}");
+    }
 }
 
 #[test]
