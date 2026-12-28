@@ -64,6 +64,9 @@ fn another_lifeline_or_quorum_has_to_end_first() {
     process("104", "nano\0resurgo\0run\0");
     process("105", "");
     process(&std::process::id().to_string(), "quorum\0run\0");
+    // Linux lists the one that asks twice more, under these names.
+    process("self", "quorum\0run\0");
+    process("thread-self", "quorum\0run\0");
     fs::create_dir(cluster.path("processes/sys")).unwrap();
     let mut said = refused(&cluster);
     said.sort();

@@ -29,10 +29,12 @@ impl Host {
         let mut others = Vec::new();
         for entry in list {
             let entry = entry?;
-            if entry.file_name().to_str() == Some(&std::process::id().to_string()) {
+            // Only a process has a number for a name. `self` and `thread-self` are the one that asks, listed again.
+            let number = entry.file_name().to_str().and_then(|name| name.parse::<u32>().ok());
+            if number.is_none_or(|number| number == std::process::id()) {
                 continue;
             }
-            // Most entries are no process, and one can end while we look.
+            // A process can end while we look.
             let Ok(line) = fs::read_to_string(entry.path().join("cmdline")) else { continue };
             let words: Vec<_> = line.split_terminator('\0').collect();
             let program = words.first().and_then(|first| Path::new(first).file_name()?.to_str());
