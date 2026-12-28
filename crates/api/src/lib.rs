@@ -9,6 +9,7 @@
 //! gives the same events, and a new one shows within a second.
 
 pub mod changes;
+pub mod live;
 pub mod model;
 pub mod sample;
 
