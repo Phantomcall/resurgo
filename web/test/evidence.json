@@ -20,6 +20,14 @@
         "pass",
         "not_run"
       ],
+      "reasons": [
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "strange": [],
       "result": "pass",
       "recovery": "rec_1",
       "timeline": {
@@ -57,6 +65,16 @@
         "fail",
         "not_run"
       ],
+      "reasons": [
+        "Reason 1.",
+        "Reason 2.",
+        "Reason 3.",
+        "There was no good answer within 60.0 s after the fault.",
+        "Reason 5."
+      ],
+      "strange": [
+        "Stored twice: write 3 of c1 at index 17."
+      ],
       "result": "fail",
       "recovery": null,
       "timeline": null
@@ -80,6 +98,14 @@
         "pass",
         "not_run"
       ],
+      "reasons": [
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "strange": [],
       "result": "pass",
       "recovery": "rec_3",
       "timeline": null

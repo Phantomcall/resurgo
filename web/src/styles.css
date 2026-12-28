@@ -137,7 +137,9 @@ h2 { font: 600 32px/1.1 var(--display); }
 .run dl { display: flex; flex-wrap: wrap; gap: 16px 40px; margin-top: 20px; }
 .run dt { font-size: 15px; color: var(--muted); }
 .run dd { margin: 0; }
-.broken { margin-top: 10px; }
+.found { display: grid; gap: 10px; margin: 18px 0 0; padding: 0; list-style: none; }
+.found li { display: grid; grid-template-columns: max-content 172px minmax(0, 72ch); align-items: baseline; }
+.found li > span { overflow-wrap: anywhere; }
 .line { margin-top: 28px; }
 .scale { position: relative; height: 22px; }
 .scale i { position: absolute; top: 0; bottom: 0; }
@@ -201,6 +203,8 @@ h2 { font: 600 32px/1.1 var(--display); }
   .runs thead th:nth-child(3), .runs :is(th, td):nth-child(n + 5) { display: none; }
   .runs td[colspan] { grid-column: 1 / -1; }
   .run { padding: 20px; }
+  .found li { grid-template-columns: max-content 1fr; }
+  .found li > span { grid-column: 2; }
   .groups { overflow-x: auto; gap: 16px; padding: 3px 0; }
   .groups > div { flex: none; }
   .columns a { flex: none; width: 20px; }

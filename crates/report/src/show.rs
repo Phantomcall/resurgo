@@ -175,23 +175,27 @@ impl Run {
             },
             _ => "a confirmed write is missing".to_owned(),
         };
+        // Quorum's own reason names the write or the time. Without it, this says what the promise is about.
+        let because = |general: String| self.reasons[n].clone().unwrap_or(general);
         match self.promises[n] {
             Outcome::Pass => (Tone::Good, "kept".into()),
-            Outcome::Fail => (Tone::Bad, format!("BROKEN: {broken}")),
+            Outcome::Fail => (Tone::Bad, format!("BROKEN: {}", because(broken))),
             Outcome::NotRun if n == 4 && !self.strict => (Tone::Quiet, "strict mode was off".into()),
-            Outcome::NotRun => (Tone::Bad, "NOT CHECKED: there was too little to go on".into()),
+            Outcome::NotRun => (Tone::Bad, format!("NOT CHECKED: {}", because("there was too little to go on".into()))),
         }
     }
 
     fn verdict(&self, screen: &mut Screen) {
         if !self.passed() {
-            let broken = self.promises.iter().filter(|one| **one == Outcome::Fail).count();
-            let what = match broken {
-                0 => "no promise was broken, but the run did not finish properly".to_owned(),
+            let what = match self.with(Outcome::Fail).len() {
+                0 => self.other_cause().to_owned(),
                 1 => "1 promise was broken".to_owned(),
                 n => format!("{n} promises were broken"),
             };
             screen.beside("", Some(Tone::Bad), &format!("FAILED: {what}."));
+            for damage in &self.strange {
+                screen.beside("  In the log: ", None, damage);
+            }
             screen.beside(
                 "  Next: ",
                 None,

@@ -178,6 +178,9 @@ test("reads the file the Rust report writes, with failures first", () => {
   const evidence = parseEvidence(JSON.parse(readFileSync(new URL("evidence.json", import.meta.url), "utf8")));
   assert.deepEqual(worstFirst(evidence.runs).map((r) => [r.run, r.result]), [["r-0002", "fail"], ["r-0003", "pass"], ["r-0001", "pass"]]);
   assert.equal(evidence.runs[1]?.first_good_answer_ms, null);
+  assert.equal(evidence.runs[1]?.reasons[3], "There was no good answer within 60.0 s after the fault.");
+  assert.deepEqual(evidence.runs[1]?.strange, ["Stored twice: write 3 of c1 at index 17."]);
+  assert.deepEqual(evidence.runs[0]?.reasons, [null, null, null, null, null], "saved without them");
   assert.deepEqual(evidence.runs[0]?.timeline?.steps[1], { step: "fencing", after_ms: 10_790 });
   const [run] = evidence.runs, unknown = { counted_from: "2026-12-30T19:00:00Z", runs: [{ ...run, fault_at: "2026-12-31T10:00:00Z", timeline: { ...run!.timeline, from: null } }] };
   assert.equal(parseEvidence(unknown).runs[0]!.timeline!.from, null);

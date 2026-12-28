@@ -25,7 +25,8 @@ const words: Record<Outcome, string> = { pass: "Passed", fail: "Failed", not_run
 const kind = (o: Outcome) => (o === "pass" ? "good" : o === "fail" ? "bad" : "none");
 const day = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
 const long = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
-const secs = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
+/** Rounded up, as Quorum does in its reasons, so that no time looks shorter than it was. */
+const secs = (ms: number) => `${(Math.ceil(ms / 100) / 10).toFixed(1)} s`;
 const capital = (s: string) => s[0]!.toUpperCase() + s.slice(1);
 const what = (r: Run) => GROUPS.find((g) => g.is(r))!.name.toLowerCase() + (r.strict ? `, ${r.fault === "pause" ? "paused virtax" : `${r.fault} cut`}` : "");
 
@@ -149,11 +150,19 @@ function Wall({ groups, counted, chosen }: { groups: { name: string; runs: Run[]
 }
 
 function Detail({ run }: { run: Run }) {
-  const broken = run.promises.flatMap((o, n) => (o === "fail" ? [PROMISES[n]!] : []));
+  const broken = run.promises.filter((o) => o === "fail").length;
+  // A run that was saved without reasons only shows what it broke. Promise 5 says nothing when strict mode was off.
+  const found = PROMISES.map((p, n) => ({ ...p, outcome: run.promises[n]!, reason: run.reasons[n] ?? null }))
+    .filter((p, n) => p.outcome === "fail" || (p.reason !== null && (n < 4 || run.strict)));
   return (
     <section className="run" aria-live="polite">
-      <h2>{run.run}: {broken.length ? `broke ${broken.length > 1 ? `${broken.length} promises` : "a promise"}` : run.result === "pass" ? "every promise held" : words[run.result].toLowerCase()}</h2>
-      {broken.map((p) => <p key={p.name} className="broken"><Mark kind="bad" /><b>{p.name}.</b> {p.text}</p>)}
+      <h2>{run.run}: {broken ? `broke ${broken > 1 ? `${broken} promises` : "a promise"}` : run.strange.length ? "the service’s log is damaged" : run.result === "pass" ? "every promise held" : words[run.result].toLowerCase()}</h2>
+      {found.length + run.strange.length > 0 && (
+        <ul className="found">
+          {found.map((p) => <li key={p.name}><Mark kind={kind(p.outcome)} /><b>{p.name}<span className="unseen"> {words[p.outcome].toLowerCase()}</span></b><span>{p.reason ?? p.text}</span></li>)}
+          {run.strange.map((s) => <li key={s}><Mark kind="bad" /><b>Damaged log</b><span>{s}</span></li>)}
+        </ul>
+      )}
       <dl>
         <div><dt>What was broken</dt><dd>{capital(what(run))}</dd></div>
         <div><dt>Answered again</dt><dd>{run.first_good_answer_ms === null ? "Never" : `After ${secs(run.first_good_answer_ms)}`}</dd></div>
