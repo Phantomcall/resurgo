@@ -42,7 +42,7 @@ cd ~/scripts && ./build.sh         # everything, in 6 to 8 minutes
 
 If the connection drops, connect again and run the `tmux` command again: it brings you back to the build. To scroll up in `tmux`, press `Ctrl`+`b`, then `[`. Press `q` to stop scrolling.
 
-`build.sh` checks the host before it changes anything, and says what is missing. Then it runs three scripts, and stops at the first one that fails. The last line says `BUILT` or `STOPPED`. Everything is in `~/cluster`, with what it printed in `build-….log`.
+`build.sh` checks the host before it changes anything, and says what is missing. Then it runs three scripts, and stops at the first one that fails. The last line says `BUILT` or `STOPPED`, also when you stop it with `Ctrl`+`C`. Everything is in `~/cluster`, with what it printed in `build-….log`.
 
 You can also run the three yourself, on the host:
 
@@ -62,7 +62,7 @@ The numbered scripts are short lists. Each line in them loads one file, which do
 
 | Folder | What is in it |
 |---|---|
-| `lib/` | What the scripts share: names, the virtax version, how to reach the servers and `vx`, the check of the host, and the wait for the servers |
+| `lib/` | What the scripts share: names, the virtax version, how to reach the servers and `vx`, the check of the host, the wait for the servers, and how a build ends |
 | `steps/` | The jobs of `1-servers.sh` and `2-virtax.sh`, such as `network.sh` and `storage.sh` |
 | `gate1/` | The parts of `3-gate1.sh`, one file for each of its three checks, and `app.py`, the small machine that it protects |
 | `tests/` | `checks.sh` tries the checks on made-up results, such as a machine that never comes back. It needs no cluster and changes nothing. |
@@ -76,7 +76,7 @@ So when `2-virtax.sh` stops after `shared storage`, look in `steps/storage.sh`. 
 - **After a test, remove its machine, its points and its disks.** `vx disk list --unused` shows the disks that are left, also those of earlier recoveries. The room is free again within a second.
 - **Before a test, look at `vx cluster pool` and `df -h`.** This host's own disk doesn't get its room back, so it can fill up as well.
 - **If a machine is frozen**, `./power off` its worker. Lifeline then starts it on the other one.
-- `1-servers.sh` makes the storage 2 TiB. Only what is written takes room on the host. A cluster built with the older scripts has 200 GiB, which one machine fills in about 6 minutes in strict mode. Build a new cluster to change that.
+- `1-servers.sh` makes the storage 2 TiB. Only what is written takes room on the host. A cluster built with the older scripts has 200 GiB, which one machine fills in about 6 minutes in strict mode. `build.sh` refuses to go on with one: build a new cluster.
 
 ## Good to know
 

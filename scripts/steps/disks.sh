@@ -30,4 +30,4 @@ Y
 }
 make_vm ctl-0 10; make_vm worker-0 20; make_vm worker-1 21
 # The shared storage. Only what is written takes room on this host. Snapshots fill it: see README.md.
-[ -f pool.raw ] || truncate -s 2T pool.raw
+[ -f pool.raw ] || truncate -s $POOL pool.raw
