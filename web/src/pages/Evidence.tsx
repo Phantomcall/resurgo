@@ -104,7 +104,7 @@ export function Evidence({ id }: { id: string | null }) {
   );
 }
 
-/** Every run is a column of windows, one window per promise. A dark or red window is easy to spot from across the room. */
+/** Every run is a column of windows, one window per promise. A dark or red window is easy to spot from across the room. A failed run also has a red line below it, because it can fail with every promise kept. */
 function Wall({ groups, counted, chosen }: { groups: { name: string; runs: Run[] }[]; counted: Run[]; chosen: string }) {
   const wall = useRef<HTMLDivElement>(null);
   const order = groups.flatMap((g) => g.runs);
@@ -135,7 +135,7 @@ function Wall({ groups, counted, chosen }: { groups: { name: string; runs: Run[]
           <div key={g.name} style={{ flexGrow: g.runs.length }}>
             <div className="columns">
               {g.runs.map((r, c) => (
-                <a key={r.run} href={to("evidence", r.run)} tabIndex={r.run === chosen ? 0 : -1} aria-current={r.run === chosen || undefined} title={`${r.run}: ${words[r.result].toLowerCase()}`}
+                <a key={r.run} href={to("evidence", r.run)} tabIndex={r.run === chosen ? 0 : -1} aria-current={r.run === chosen || undefined} data-result={r.result} title={`${r.run}: ${words[r.result].toLowerCase()}`}
                   aria-label={`${r.run}, ${what(r)}, ${words[r.result].toLowerCase()}`}>
                   {r.promises.map((o, n) => <i key={n} data-outcome={o}>{o === "pass" ? GLYPHS[(r.seed * 7 + c * 3 + n * 11) % GLYPHS.length] : o === "fail" ? <Mark kind="bad" /> : null}</i>)}
                 </a>
