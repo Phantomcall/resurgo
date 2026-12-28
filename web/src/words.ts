@@ -114,9 +114,16 @@ export function tell(live: Live, now: number, thisComputer = Date.now(), ages = 
   const past = live.recoveries.filter((r) => r.steps.length > 0 && ending(r) !== "refused" && ending(r) !== "restarted");
   const last = showing(past.filter((r) => r.result !== "running"))[0] ?? null;
   const base = { show: null, last, offer: null } as const;
+  const since = age((thisComputer - (live.heardAt ?? thisComputer)) / 1000);
 
   if (live.link === "lost" && live.unreadable) {
     return { ...base, tone: "alarm", head: "Can’t read Resurgo’s answers.", detail: `${live.problem} The status API and this page don’t agree, so one of them needs a fix.`, offer: live.status ? null : "recording" };
+  }
+  if (live.link === "lost" && live.told) {
+    const says = `Its status API answers, but only to say: “${reasonWords(live.told)}”`, check = "To check, run this where Resurgo runs:";
+    return live.status
+      ? { ...base, tone: "alarm", head: "No fresh news from Resurgo.", detail: `${says} The last news came ${since} ago.`, next: `Resurgo may still be protecting your machines. ${check}`, command: "resurgo status" }
+      : { ...base, tone: "alarm", head: "No news from Resurgo.", detail: says, next: check, command: "resurgo status", offer: "recording" };
   }
   if (!live.status) {
     if (live.link !== "lost") return { ...base, tone: "calm", head: "Connecting to Resurgo.", detail: "" };
@@ -129,7 +136,7 @@ export function tell(live: Live, now: number, thisComputer = Date.now(), ages = 
   if (live.link === "lost") {
     return {
       ...base, tone: "alarm", head: "Lost contact with Resurgo.",
-      detail: `This is how things stood ${age((thisComputer - (live.heardAt ?? thisComputer)) / 1000)} ago. Resurgo may still be protecting your machines. To check, run this where Resurgo runs:`,
+      detail: `The last news came ${since} ago. Resurgo may still be protecting your machines. To check, run this where Resurgo runs:`,
       command: "resurgo status",
     };
   }

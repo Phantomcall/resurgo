@@ -117,6 +117,29 @@ test("a wrong answer is named, never shown", async () => {
   await until((l) => l.problem?.includes("isn’t JSON") ?? false);
 });
 
+test("an API without news says why, in its own words", async () => {
+  await until((l) => l.link === "live");
+  const none = (raw: string) => ({ code: 503, raw, headers: { "content-type": "text/plain; charset=utf-8" } });
+  api.status(none("no fresh answer for 4 s: cannot reach virtax at 10.77.0.10"));
+  await until((l) => l.told === "cannot reach virtax at 10.77.0.10");
+  assert.equal(connection.get().problem, "The status API has no news: cannot reach virtax at 10.77.0.10");
+  assert.equal(connection.get().link, "live", "one answer without news is no outage");
+  await until((l) => l.link === "lost");
+  assert.equal(connection.get().told, "cannot reach virtax at 10.77.0.10");
+  assert.equal(connection.get().status?.machines[0]?.name, "shop");
+
+  // Only a reason in plain text is the API's own. This is a web server or a proxy in between.
+  for (const [body, type] of [["<html>Service Unavailable</html>", "text/html"], ["  ", "text/plain"]] as const) {
+    api.status({ ...none(body), headers: { "content-type": type } });
+    await until((l) => l.problem === "The status API answered with error 503.");
+    assert.equal(connection.get().told, null);
+    api.status(none("again"));
+    await until((l) => l.told === "again");
+  }
+  api.status({ body: good });
+  await until((l) => l.link === "live" && l.told === null && l.problem === null);
+});
+
 test("a cluster whose clock is far off still gives true ages", async () => {
   api.status({ body: good, headers: { date: new Date(Date.now() + 60_000).toUTCString() } });
   await until((l) => l.clockAhead !== 0);

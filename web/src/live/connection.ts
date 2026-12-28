@@ -19,6 +19,8 @@ export type Live = {
   problem: string | null;
   /** The API answers, but not in the shape we agreed. That needs a fix in code, not a tunnel. */
   unreadable?: boolean;
+  /** The API answers, but only to say why it has no news: its own words. A tunnel doesn't help here either. */
+  told?: string | null;
 };
 
 const ASK_EVERY = 1000;
@@ -28,6 +30,9 @@ const ALERTS_KEPT = 50;
 const SNAPSHOTS_KEPT = 5000;
 /** The Date header only counts whole seconds, so smaller differences can't be told from none. */
 const CLOCKS_AGREE_WITHIN = 2000;
+
+/** The API's 503. It sends the reason as plain text. */
+class NoNews extends Error {}
 
 export type Connection = { get: () => Live; subscribe: (changed: () => void) => () => void; close: () => void };
 
@@ -53,7 +58,10 @@ export function connect(base = ""): Connection {
   async function read<T>(path: string, check: (value: unknown, where: string) => T) {
     const sent = Date.now();
     const answer = await fetch(base + path, { cache: "no-store", signal: AbortSignal.any([closed.signal, AbortSignal.timeout(GIVE_UP_AFTER)]) });
-    if (!answer.ok) throw new Error(`The status API answered with error ${answer.status}.`);
+    if (!answer.ok) {
+      const why = answer.status === 503 && answer.headers.get("content-type")?.startsWith("text/plain") ? reason(await answer.text()) : "";
+      throw why ? new NoNews(why) : new Error(`The status API answered with error ${answer.status}.`);
+    }
     const got = Date.now();
     const value = check(await answer.json(), path);
     const theirs = Date.parse(answer.headers.get("date") ?? "") + 500;
@@ -80,10 +88,16 @@ export function connect(base = ""): Connection {
         saidAt: now.theirs || Date.now(), // a server may leave out the header
         problem: null,
         unreadable: false,
+        told: null,
       });
       listen();
     } catch (error) {
-      if (!closed.signal.aborted) set({ problem: explain(error), unreadable: error instanceof ContractError || error instanceof SyntaxError, link: tooOld() ? "lost" : live.link });
+      if (!closed.signal.aborted) set({
+        problem: explain(error),
+        unreadable: error instanceof ContractError || error instanceof SyntaxError,
+        told: error instanceof NoNews ? error.message : null,
+        link: tooOld() ? "lost" : live.link,
+      });
     } finally {
       asking = false;
       if (askAgain && !closed.signal.aborted) {
@@ -133,7 +147,11 @@ export function connect(base = ""): Connection {
   };
 }
 
+/** The page counts the seconds itself, so leave out how long the API has been waiting. */
+const reason = (text: string) => text.trim().replace(/^no fresh answer for \d+ s: /, "").slice(0, 300);
+
 function explain(error: unknown): string {
+  if (error instanceof NoNews) return `The status API has no news: ${error.message}`;
   if (error instanceof ContractError) return `The status API sent something unexpected: ${error.message}.`;
   if (error instanceof SyntaxError) return "The status API sent something that isn’t JSON.";
   if (error instanceof DOMException && error.name === "TimeoutError") return "The status API took too long to answer.";

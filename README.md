@@ -33,11 +33,11 @@ Resurgo is being built for the virtax holiday hackathon. This is what exists tod
 |---|---|
 | Test cluster scripts | Working |
 | Lifeline | Working on the test cluster, with real power cuts. See [its first tests](results/manual-2026-12-26-lifeline/README.md), and [the bugs we found after them, acted out before and after the fix](results/manual-2026-12-26-restore-fixes/README.md). |
-| Strict mode | Lifeline's half works, tested with a stand-in for the proxy. The proxy is in review, so strict mode can't be used yet. |
+| Strict mode | Working on the test cluster. In [ten power cuts](results/manual-2026-12-27-gate-4/README.md), 0 of 2,803 confirmed writes were lost, and a write was confirmed again after 18.5 s (median). The clients of that test had no pause between writes, which can hide a mistake. The final runs will have one. See [the proxy](crates/proxy/README.md). |
 | Demo service and load clients | Working. The service stores numbered writes, and the clients send them and record every answer. See [the service](crates/kv-demo/README.md) and [the clients](crates/load/README.md). |
 | Report generator | Working |
-| Control room | Working on recorded and sample data. The status API that it reads live is in review, and doesn't read Lifeline yet. |
-| Quorum | Being built. The text below describes the plan. |
+| Control room | Working on recorded and sample data. [The status API](crates/api/README.md) that it reads works too, but serves only sample data: it doesn't read Lifeline yet. |
+| Quorum | Being built. Its history reader is in review. The text below describes the plan. |
 
 ## What it promises
 
