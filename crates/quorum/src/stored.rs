@@ -1,9 +1,8 @@
 //! Reads what the service still has: its whole log, asked for after the recovery.
 //!
-//! A write with the wrong text is not a damaged file. The file is right and the service is wrong, so the write is marked
-//! and left to the checks. Refusing it would hide a real failure behind an unreadable file.
-
-use std::collections::HashSet;
+//! A write with the wrong text is not a damaged file, and neither is one that is stored twice or an index that is
+//! missing. The file is right and the service is wrong, so they are left to the judge. Refusing them would hide a real
+//! failure behind an unreadable file. A file that was cut off is noticed all the same, because its end is missing.
 
 use serde::Deserialize;
 
@@ -31,20 +30,11 @@ struct Entry {
 /// Reads the service's whole log, as `GET /log?from=0` answers it. `file` is its name, for messages, and `value_bytes`
 /// is how long the load clients were told to make each text.
 pub fn read(file: &str, value_bytes: usize, text: &str) -> Result<Vec<Stored>, Damage> {
-    let damage = |place: String, what| Damage { place, what };
-    let writes: Vec<Entry> = serde_json::from_str(text)
-        .map_err(|error| damage(format!("{file}, column {}", error.column()), not_agreed(&error)))?;
-    let mut seen = HashSet::new();
-    for (place, write) in (0_u64..).zip(&writes) {
-        // The service numbers its writes from 0 without a gap, so another number shows that some are missing here.
-        if write.index != place {
-            return Err(damage(format!("{file}, write {place}"), format!("it has index {}", write.index)));
-        }
-        if !seen.insert((&write.client, write.seq)) {
-            let what = format!("write {} of {} is stored twice", write.seq, write.client);
-            return Err(damage(format!("{file}, write {place}"), what));
-        }
-    }
+    let damage = |error: serde_json::Error| Damage {
+        place: format!("{file}, column {}", error.column()),
+        what: not_agreed(&error),
+    };
+    let writes: Vec<Entry> = serde_json::from_str(text).map_err(damage)?;
     let marked = writes.into_iter().map(|Entry { index, client, seq, value }| {
         let intact = value == sent(&client, seq, value_bytes);
         Stored { index, client, seq, intact }
