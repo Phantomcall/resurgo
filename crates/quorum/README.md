@@ -22,6 +22,8 @@ Isaac owns it, together with [`scripts/`](../../scripts/README.md) (Q1 to Q8 in 
 | Snapshot | A machine's memory and disks at one instant. Virtax calls it a point. It is of use only once it is ready: fully in shared storage. |
 | Old copy, new copy | The machine before the recovery, and the one restored from a snapshot |
 | Confirmed write | A write that the client was told is saved |
+| History | What the clients were told: one line for each call, in `history.jsonl` |
+| Stored log | What the service still has after the recovery, in `stored.json` |
 | Fault | The damage we do on purpose |
 | Run | One experiment, from a healthy cluster to a verdict |
 | Evidence | Everything recorded during a run. The verdict comes from this and nothing else. |
@@ -30,7 +32,7 @@ Isaac owns it, together with [`scripts/`](../../scripts/README.md) (Q1 to Q8 in 
 ## One run
 
 1. **Prepare.** Both workers are healthy. The demo service runs, is protected, and has ready snapshots.
-2. **Load.** Clients write numbered records and log every call. A probe keeps asking the service whether it is there.
+2. **Load.** Clients write numbered records and log every call. A probe asks the service for `GET /memory` every 200 ms, and waits 1 second at most.
 3. **Break.** Quorum causes one fault, at the moment that the seed gives.
 4. **Wait.** Lifeline recovers with no help, or a time limit ends the run.
 5. **Read back.** Quorum asks the service for every write it still has.
@@ -48,19 +50,20 @@ Isaac owns it, together with [`scripts/`](../../scripts/README.md) (Q1 to Q8 in 
 
 ## The five promises
 
-The promises are quoted from section 5 of the PRD. The last column is how we plan to decide.
+The promises are quoted from section 5 of the PRD. The last column is how the checker will decide.
 
 | Promise | It fails if |
 |---|---|
-| **1. Bounded loss.** Every write confirmed before the restored snapshot began is still there. | One of those writes is missing |
-| **2. No holes.** If a client's write survived, all its earlier confirmed writes did too. | A write confirmed by the old copy survived, but an earlier one from the same client did not |
+| **1. Bounded loss.** Every write confirmed before the restored snapshot began is still there. | One of those writes is missing or has the wrong text. Or `started_at` from `GET /memory` changed, so the machine restarted and lost its memory. |
+| **2. No holes.** If a write confirmed by the old copy survived, all of that client's earlier ones did too. | A write confirmed by the old copy survived, but an earlier one from the same client did not |
 | **3. One copy.** The old and new copies never both accept writes. | A write confirmed after the old copy's power was off is missing, so another copy took it. Or the old copy accepts a write that we send straight to it. |
-| **4. Automatic return.** The service answers again without human help, within the time we publish. | The new copy gives no good answer within the limit, counted from the fault |
+| **4. Automatic return.** The service answers again without human help, within the time we publish. | There is no good answer within 30 seconds of the fault. Only requests sent after the power-off was confirmed count. |
 | **5. Strict mode.** No confirmed write is ever lost when a worker dies. | Any confirmed write is missing. Checked only when strict mode is on. |
 
-Two details that are easy to get wrong:
+Three details that are easy to get wrong:
 
 - **Numbers may skip after a recovery.** A client may have writes 1 to 500, lose 501 to 547, and carry on with 548. That is the loss promise 1 allows, not a hole. So promise 2 looks only at writes that the old copy confirmed.
+- **The old copy ends when its power-off is confirmed, not when the cut starts.** It can go on confirming writes in between. On a real run, splitting too early reported holes that weren't there.
 - **An index may repeat.** The service can give a lost write's index to a later one. So writes are matched by client and number, never by index.
 
 ## Rules
@@ -68,22 +71,23 @@ Two details that are easy to get wrong:
 1. **Don't take Lifeline's word.** What Quorum can see for itself, such as when the power went off, it sees for itself. A checker that trusts what it is testing proves nothing.
 2. **No evidence is never a pass.** With too little to go on, a promise is `not_run`, and a run with an unchecked promise doesn't pass. This happened on 26 December: `strict-094103` found "0 lost", but it could not have found a loss.
 3. **Judging is separate from breaking.** The checker sees only evidence. It has no network, files or clock of its own. So it treats a live run, a saved run and a made-up one the same.
-4. **The checker is tested too.** We feed it runs that are broken on purpose. If it passes one, the checker is wrong.
-5. **A seed repeats the plan, not the result.** A replay does the same faults at the same offsets. Real servers never behave exactly the same twice.
-6. **Failed runs stay.** They are saved and shown, never removed.
+4. **A damaged file is refused. Damaged data is judged.** If our own record lost lines, we can't judge the run. If the service gives back the wrong text, it broke a promise, and the run has to say so.
+5. **The checker is tested too.** We feed it runs that are broken on purpose. If it passes one, the checker is wrong.
+6. **A seed repeats the plan, not the result.** A replay does the same faults at the same offsets. Real servers never behave exactly the same twice.
+7. **Failed runs stay.** They are saved and shown, never removed.
 
 ## What the PRD asks for
 
-| | We must deliver | Done when | Priority | Today |
-|---|---|---|---|---|
-| Q1 | One script that builds the test cluster from nothing | A teammate runs it on another computer without help | Must | A first version is in `scripts/` |
-| Q2 | Power control for each worker: off, on, status | It says "off" only when the server's process is really gone | Must | `scripts/power` works on the test cluster |
-| Q3 | Three faults: power cut, network cut, paused worker program | Each runs from one command, and its exact time is logged | Must | Only the power cut has a command |
-| Q4 | A checker for promises 1 to 4, and 5 in strict mode | It catches a lost write, a hole, two copies and a late return | Must | Started: it reads the history and the stored log (`src/history.rs`) |
-| Q5 | Save every run, and replay one by its id | `quorum replay <id>` repeats the same faults at the same offsets | Must | Not started |
-| Q6 | One command for the judged scenario | `quorum demo` runs load, power cut, recovery and check, then prints pass or fail | Must | Not started |
-| Q7 | The cost of snapshots | Throughput with and without Resurgo is in `results/` | Should | Not started |
-| Q8 | Harder cases: a second failure during a recovery, and the old worker returning in the middle of one | Promise 3 holds in both | Should | Not started |
+| | We must deliver | Done when | Priority |
+|---|---|---|---|
+| Q1 | One script that builds the test cluster from nothing | A teammate runs it on another computer without help | Must |
+| Q2 | Power control for each worker: off, on, status | It says "off" only when the server's process is really gone | Must |
+| Q3 | Three faults: power cut, network cut, paused worker program | Each runs from one command, and its exact time is logged | Must |
+| Q4 | A checker for promises 1 to 4, and 5 in strict mode | It catches a lost write, a hole, two copies and a late return | Must |
+| Q5 | Save every run, and replay one by its id | `quorum replay <id>` repeats the same faults at the same offsets | Must |
+| Q6 | One command for the judged scenario | `quorum demo` runs load, power cut, recovery and check, then prints pass or fail | Must |
+| Q7 | The cost of snapshots | Throughput with and without Resurgo is in `results/` | Should |
+| Q8 | Harder cases: a second failure during a recovery, and the old worker returning in the middle of one | Promise 3 holds in both | Should |
 
 Nobody starts a Should before gate 4 has passed.
 
@@ -106,17 +110,6 @@ At least 40, all made after the code freeze:
 | Paused worker program | No | 10 |
 | Power cut | Yes | 10 |
 
-### Dates
-
-| When | What |
-|---|---|
-| Sun 27 Dec | Three faults and the checker (Q3, Q4) |
-| Mon 28 Dec | Saved runs (Q5). **Gate 3:** one automatic recovery passes promises 1 to 4. |
-| Tue 29 Dec | Demo command (Q6). **Gate 4:** 10 power cuts in strict mode with no confirmed write lost. |
-| Wed 30 Dec | Q7 and Q8. **Gate 5:** every Must is done, and 3 runs of each fault pass. **Code freeze at 20:00 in Lagos.** |
-| Thu 31 Dec | The 40 final runs, and the demo for the video |
-| Fri 1 Jan | Submit by 18:00 |
-
 ## How it fits with the others
 
 | From or to | What |
@@ -131,27 +124,33 @@ Quorum and the load clients run on the host, outside the cluster, so a power cut
 
 ```json
 { "run": "r-0012", "fault": "power", "strict": false, "seed": 7, "commit": "…",
-  "fault_at": "…", "first_good_answer_ms": 0, "data_lost_ms": 0, "writes_confirmed": 0,
+  "fault_at": "…", "first_good_answer_ms": 0, "first_confirmed_write_ms": 0,
+  "data_lost_ms": 0, "writes_confirmed": 0,
   "promises": { "1": "pass", "2": "pass", "3": "pass", "4": "fail", "5": "not_run" },
   "recovery": "rec_0007", "result": "fail" }
 ```
+
+`first_confirmed_write_ms` is the time from the fault to the first write that the new copy confirmed. It is `null` if there was none, but the field is always there. In strict mode it comes later than the first good answer, because that reply waits for a snapshot.
 
 `crates/report` refuses a run that contradicts itself, such as a pass with a promise that failed or wasn't checked.
 
 ## The shape of the code
 
-| Part | Job | Needs a cluster |
-|---|---|---|
-| **Break** | Turns a seed into a plan, and carries it out | To carry it out |
-| **Watch** | Collects the evidence: calls, probe answers, power, snapshots, the recovery | Yes |
-| **Judge** | Turns evidence into five verdicts | No |
-| **Keep** | Saves a run, and reads it again | No |
+| Part | Job | Needs a cluster | Code |
+|---|---|---|---|
+| **Break** | Turns a seed into a plan, and carries it out | To carry it out | Not written yet |
+| **Watch** | Collects the evidence: calls, probe answers, power, snapshots, the recovery | Yes | Not written yet |
+| **Read** | Reads the evidence, and refuses damaged files | No | `history.rs`, `stored.rs` and `damage.rs` |
+| **Judge** | Turns evidence into five verdicts | No | Not written yet |
+| **Keep** | Saves a run, and finds it again | No | Not written yet |
 
-They meet in one place, the evidence. Break and Watch produce it, Judge reads it, Keep stores it. So each part can be built and tested without the others, and Judge can come first.
+They meet in one place, the evidence. Break and Watch produce it, Keep stores it, Read checks it, and Judge decides from it. So each part can be built and tested without the others, and Read and Judge can come first.
+
+Each file does one job, and its first line says what. The reader starts at [`src/lib.rs`](src/lib.rs).
 
 ## What we found out
 
-From virtax 0.1.21's docs and source and our own scripts, read on 27 December. **None of it is tested on the cluster yet.**
+From virtax 0.1.21's docs and source and our own scripts, read on 27 December. The team has moved to 0.1.23 since. **The first four are not tested on a cluster yet.**
 
 **A pause leaves the old copy running.** A worker runs two services, `virtax-storage` and `virtax-worker`, and each machine is a process of its own, `virtax-vmm`. The docs say that machines' traffic continues while `virtax-worker` is away. So we freeze only `virtax-worker`. We freeze it and don't kill it, because systemd starts a killed one again after 2 seconds.
 
@@ -172,10 +171,8 @@ On the cluster:
 1. Does a machine really go on taking writes while `virtax-worker` is frozen, and for how long?
 2. Can ctl-0 write straight to the old copy?
 3. How far apart are the clocks of ctl-0 and the host, and does that change during a run?
-4. The host's disk sometimes stops for seconds. How do we notice it, and repeat such a run without hiding the first one?
+4. The rented host sometimes loses processor time, or its disk stops for seconds. One recovery took 65.7 s because of it. We will save `st` and `wa` from `vmstat` with every run. From which value on do we repeat a run, without hiding the first one?
 
 With the team:
 
-5. The exact words of promise 2, and a field for the delay in strict mode.
-6. The limit for promise 4. The PRD aims for 20 s in a typical run, and recoveries so far took 10.0 to 21.3 s. We suggest failing a run after 30 s.
-7. A way to slow the load clients down, so that 40 runs fit in git.
+5. A way to slow the load clients down, so that 40 runs fit in git. `resurgo-load` has no option for it yet.
