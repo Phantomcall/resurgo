@@ -13,7 +13,7 @@ Shows what Resurgo is doing, as a scene and in words. It only reads: nothing her
 | A dim cube that isn't red | Nobody knows: no contact with Resurgo, a server that doesn't answer, or a restore by hand |
 | A solved cube with nothing in the water | No machine is protected |
 
-The pattern comes from the time of the snapshot, so everybody sees the same one, also after a reload and in a replay. Every state is also written beside the cube and in the list of servers, with its own mark, so nothing depends on colour.
+The pattern comes from the time of the snapshot, so everybody sees the same one, also after a reload. A replay shows the pattern of the snapshot that was restored if the page was open when it was taken. Otherwise it guesses, because a recovery only names its snapshot. Every state is also written beside the cube and in the list of servers, with its own mark, so nothing depends on colour.
 
 You can drag the cube to turn it. "Light mode" and "Less motion" are in the corner, and the page remembers them.
 
@@ -33,7 +33,7 @@ For the live pages without a cluster, use the sample status API instead of the t
 
 ```bash
 npm run api            # a power cut every 40 seconds, with the times of a real one
-npm run api -- stuck   # also: two, broken, back, restart, hand, stopped, calm, empty, many
+npm run api -- stuck   # also: two, broken, back, restart, hand, stopped, blind, calm, empty, many
 ```
 
 `npm run build` writes `dist/`. Any web server can host it. The Evidence page and the recorded power cut work with no cluster at all. For the live pages, that server must also pass `/v1` on to the status API.

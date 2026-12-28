@@ -9,6 +9,7 @@
  *   npm run api -- restart the server restarts before virtax notices, so its machine loses its memory
  *   npm run api -- hand    nothing breaks: someone runs `resurgo restore`, the first time with a typo
  *   npm run api -- stopped someone stops a protected machine, and starts it again 20 seconds later
+ *   npm run api -- blind   Resurgo loses sight of virtax, so the API only says why it has no news
  *   npm run api -- calm    nothing goes wrong
  *   npm run api -- empty   nothing is protected yet
  *   npm run api -- many    four servers and ten machines
@@ -67,7 +68,7 @@ const RETURNS = 12.5;
 const BOOTED = 10, NOTICED = 13;
 const CALM = 6;
 const AGAIN = 40;
-const SCENES = ["cut", "two", "stuck", "broken", "back", "restart", "hand", "stopped", "calm", "empty", "many"] as const;
+const SCENES = ["cut", "two", "stuck", "broken", "back", "restart", "hand", "stopped", "blind", "calm", "empty", "many"] as const;
 type Scene = (typeof SCENES)[number];
 type Recovery = { id: string; machine: string; from: string; to: string | null; point: string | null; result: string; reason: string | null; may_retry: boolean; refused: boolean; called_off: boolean; restarted: boolean; steps: { step: string; at: string }[] };
 
@@ -87,6 +88,12 @@ async function replay(scene: Scene) {
     const round = Math.floor((now - began) / 1000 / AGAIN);
     const cut = began + (round * AGAIN + CALM) * 1000;
     const breaks = scene === "cut" || scene === "two" || scene === "stuck" || scene === "broken" || scene === "back" || scene === "restart" || scene === "hand";
+    if (scene === "blind" && now >= cut && now < cut + 20_000) {
+      const none = { code: 503, raw: `no fresh answer for ${2 + Math.floor((now - cut) / 1000)} s: cannot reach virtax at 10.77.0.10`, headers: { "content-type": "text/plain; charset=utf-8" } };
+      api.status(none);
+      api.recoveries(none);
+      return;
+    }
     const victims = scene === "two" ? ["mail", "shop"] : ["shop"];
 
     const restart: Recovery = {

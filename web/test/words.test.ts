@@ -176,10 +176,21 @@ test("one server left is worth a warning, once the return has been read", () => 
 
 test("no news is never shown as good news", () => {
   assert.equal(say(live([machine("shop")], two, [], { link: "lost", heardAt: NOW - 70_000 })).head, "Lost contact with Resurgo.");
-  assert.match(say(live([machine("shop")], two, [], { link: "lost", heardAt: NOW - 70_000 })).detail, /stood 1 min ago/);
+  assert.match(say(live([machine("shop")], two, [], { link: "lost", heardAt: NOW - 70_000 })).detail, /last news came 1 min ago/);
   const never = say({ ...live([], []), status: null, link: "lost", heardAt: null });
   assert.equal(never.head, "Can’t reach Resurgo.");
   assert.equal(never.offer, "recording");
+});
+
+test("an API without news is not called lost contact, and sends nobody to a tunnel", () => {
+  const told = "cannot reach virtax at 10.77.0.10", lost = live([machine("shop")], two, [], { link: "lost", heardAt: NOW - 70_000, told });
+  const s = say(lost), never = say({ ...lost, status: null, heardAt: null });
+  assert.equal(s.head, "No fresh news from Resurgo.");
+  assert.match(s.detail, /“cannot reach virtax at 10\.77\.0\.10\.” The last news came 1 min ago\.$/);
+  assert.equal(never.head, "No news from Resurgo.");
+  assert.match(never.detail, /“cannot reach virtax at 10\.77\.0\.10\.”$/);
+  assert.deepEqual([s, never].map((x) => [x.tone, x.command, x.offer]), [["alarm", "resurgo status", null], ["alarm", "resurgo status", "recording"]]);
+  assert.equal(say({ ...lost, link: "live" }).head, say(live([machine("shop")], two)).head, "one answer without news is no outage");
 });
 
 test("an answer in the wrong shape is named, not called lost contact", () => {
