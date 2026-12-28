@@ -1,0 +1,9 @@
+#!/bin/bash
+# Stands in for scripts/power. Whether a server is on is written in a file with its name.
+case $1 in
+status) cat "$CLUSTER_DIR/$2";;
+on | off)
+  [ -e "$CLUSTER_DIR/stubborn" ] && { echo "$2 still runs after being killed" >&2; exit 3; }
+  [ -e "$CLUSTER_DIR/unsure" ] && { echo unknown; exit; }
+  echo "$1" | tee "$CLUSTER_DIR/$2";;
+esac

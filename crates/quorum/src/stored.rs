@@ -44,7 +44,7 @@ pub fn read(file: &str, value_bytes: usize, text: &str) -> Result<Vec<Stored>, D
 
 /// The text that a client sends with a write: `<client>-<seq>-`, filled up with `x` to `bytes`. The history doesn't need
 /// to hold it, because it follows from the client and the number.
-fn sent(client: &str, seq: u64, bytes: usize) -> String {
+pub(crate) fn sent(client: &str, seq: u64, bytes: usize) -> String {
     let mut text = format!("{client}-{seq}-");
     text.extend(std::iter::repeat_n('x', bytes.saturating_sub(text.len())));
     text

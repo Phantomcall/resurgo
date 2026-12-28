@@ -1,0 +1,8 @@
+#!/bin/bash
+# Stands in for Lifeline. It says how it was started, and runs until it is asked to stop.
+here=$(dirname "$0")
+echo $$ > "$here/process"
+echo "started with $*, api $VIRTAX_API, and a key of ${#VIRTAX_API_KEY} letters"
+[ -e "$here/broken" ] && { echo "cannot connect to virtax" >&2; exit 1; }
+[ -e "$here/stubborn" ] && trap '' TERM || trap 'echo stopped; exit' TERM
+while :; do sleep 0.02; done

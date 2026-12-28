@@ -1,0 +1,4 @@
+#!/bin/bash
+# Stands in for sudo on a worker. All it can do is list what the worker's kernel runs.
+[ "$*" = "-n ls /sys/kernel/debug/kvm" ] || { echo "sudo: not allowed: $*" >&2; exit 1; }
+cat "$(dirname "$0")/../kvm"

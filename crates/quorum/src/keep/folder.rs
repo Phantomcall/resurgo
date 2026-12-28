@@ -25,6 +25,11 @@ impl Folder {
     pub const DIRECT: &str = "direct.jsonl";
     /// What the probe saw.
     pub const PROBE: &str = "probe.jsonl";
+    /// How busy the host was. A slow host explains a slow recovery.
+    pub const HOST: &str = "host.jsonl";
+    /// The settings that Lifeline ran with, and what it said.
+    pub const LIFELINE: &str = "lifeline.toml";
+    pub const LIFELINE_LOG: &str = "lifeline.log";
     /// The service's whole log, exactly as it answered.
     pub const STORED: &str = "stored.json";
     /// Lifeline's own record of the recovery. The report makes the run's timeline from it.

@@ -1,0 +1,5 @@
+#!/bin/bash
+# Stands in for vx. Its answers are the ones that the real vx gave on the test cluster on 28 December.
+here=$(dirname "$0")
+echo "$* | api $VIRTAX_API, key $VIRTAX_API_KEY" >> "$here/calls"
+cat "$here/answers/$1-$2.json" 2>/dev/null || { echo "error: there is no such $1" >&2; exit 1; }

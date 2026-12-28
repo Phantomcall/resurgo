@@ -147,11 +147,11 @@ Quorum and the load clients run on the host, outside the cluster, so a power cut
 
 | Part | Job | Needs a cluster | Code |
 |---|---|---|---|
-| **Break** | Turns a seed into a plan, and carries it out | To carry it out | Not written yet |
-| **Watch** | Collects the evidence: calls, probe answers, power, snapshots, the recovery | Yes | Not written yet |
+| **Break** | Turns a seed into a plan, and carries it out | To carry it out | `run/plan.rs`. Carrying it out is not written yet |
+| **Watch** | Collects the evidence: calls, probe answers, power, snapshots, the recovery | Yes | `watch/` for what goes on during a run, and `lab/` for asking the cluster |
 | **Read** | Reads the evidence, and refuses damaged files | No | `history.rs`, `stored.rs` and `damage.rs` |
 | **Judge** | Turns evidence into five verdicts, and the numbers for the report | No | `evidence.rs`, `judge.rs`, and one file for each promise in `judge/` |
-| **Keep** | Saves a run, and finds it again | No | Not written yet |
+| **Keep** | Saves a run, and finds it again | No | `keep.rs`, and one file for each job in `keep/` |
 
 They meet in one place, the evidence. Break and Watch produce it, Keep stores it, Read checks it, and Judge decides from it. So each part can be built and tested without the others, and Read and Judge can come first.
 

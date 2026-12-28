@@ -12,12 +12,16 @@
 //! that write them, so that a mistake there is not repeated here.
 //!
 //! Together with the times of the fault and the recovery, they are the [`evidence`]. The [`judge`] decides from that
-//! alone. A run is saved and read again by [`keep`], so that anyone can judge it later.
+//! alone. [`lab`] is how Quorum asks and breaks the cluster, and [`watch`] is what goes on during a run. A run is saved and read again by [`keep`], so that anyone can judge it later.
 
 pub mod damage;
 pub mod evidence;
 pub mod history;
+pub mod http;
 pub mod judge;
 pub mod keep;
+pub mod lab;
 pub mod run;
 pub mod stored;
+pub mod time;
+pub mod watch;
