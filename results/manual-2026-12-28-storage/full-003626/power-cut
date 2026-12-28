@@ -1,0 +1,20 @@
+Lifeline still runs
+confirmed writes so far: 1308
+off
+[00:41:59] POWER CUT on worker-0
+writes confirmed again after 18 s
+2026-12-28T00:42:16.014622Z  INFO resurgo_lifeline::recover: retiring recovery="rec_1798418535966" machine="shop"
+2026-12-28T00:42:16.030455Z  INFO resurgo_lifeline::recover: restoring recovery="rec_1798418535966" machine="shop"
+2026-12-28T00:42:16.665020Z  INFO resurgo_lifeline::recover: rerouting recovery="rec_1798418535966" machine="shop"
+2026-12-28T00:42:17.389581Z  INFO resurgo_lifeline::recover: done recovery="rec_1798418535966" machine="shop"
+2026-12-28T00:42:17.391234Z  INFO resurgo_lifeline::recover: recovered recovery="rec_1798418535966" machine="shop" worker="worker-1" seconds=1.422849762
+2026-12-28T00:42:17.466386Z  INFO resurgo_lifeline::snapshots: protecting machine="shop" id="mch_5d8ec8f5fdbc59fe8463" every=5s strict=false
+ID                        NAME    KIND  PHASE              CPUS  MEMORY   WORKER
+mch_4273ad5dbc5121d8285f  fill-0  oci   running → stopped  1     256 MiB  worker-0
+mch_e4234c2da58611a503b4  fill-1  oci   running → stopped  1     256 MiB  worker-0
+mch_931c52446e1760e5a2ac  fill-2  oci   running → stopped  1     256 MiB  worker-0
+mch_2e306fc5e419191e495a  fill-3  oci   running → stopped  1     256 MiB  worker-0
+mch_5d8ec8f5fdbc59fe8463  shop    oci   running            1     512 MiB  worker-1
+VOLUME     SIZE     USED       HANDED   FREE      WORKERS
+storage-1  200 GiB  104.3 GiB  200 GiB  95.8 GiB  worker-0 104.1 GiB of 136 GiB, worker-1 192 MiB of 64 GiB
+Kept for new disks, points and memory: 50 GiB.

@@ -22,7 +22,7 @@ off)
 on)
   case $(state) in on) echo on; exit;; unknown) fail "cannot tell whether $n is on";; esac
   t=tap$b; ip link show $t >/dev/null 2>&1 || { sudo ip tuntap add $t mode tap; sudo ip link set $t master br0 up; }
-  pool=(); [ $n = ctl-0 ] && pool=(-drive file=$W/pool.raw,format=raw,if=none,id=p,discard=unmap,cache=writeback -device virtio-blk-pci,drive=p)
+  pool=(); [ $n = ctl-0 ] && pool=(-drive file=$W/pool.raw,format=raw,if=none,id=p,discard=unmap,cache=writeback -device virtio-blk-pci,drive=p,serial=pool)
   sudo qemu-system-x86_64 -name $n -machine q35,accel=kvm -cpu host -smp $c -m $m -display none \
     -drive file=$W/$n.qcow2,if=none,id=root,discard=unmap -device virtio-blk-pci,drive=root,bootindex=1 -drive file=$W/$n.seed,if=virtio,format=raw,readonly=on "${pool[@]}" \
     -netdev tap,id=n,ifname=$t,script=no,downscript=no -device virtio-net-pci,netdev=n,mac=52:54:00:77:00:$b \

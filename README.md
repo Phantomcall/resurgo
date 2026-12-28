@@ -142,6 +142,7 @@ If a saved run is incomplete or contradicts itself, the report names the file an
 - After a recovery that failed, Resurgo takes no new snapshots of that machine until you act, so the good ones are kept. `resurgo status` says what to do.
 - If a worker restarts faster than virtax notices, its machines lose their memory. Resurgo raises an alert and keeps the last good snapshots, but it doesn't restore by itself: run `resurgo restore`. We saw this with virtax's default `dead_after` of 30 seconds, and not in [four tries with our 15](results/manual-2026-12-27-quick-restart/README.md). The alert came in [all six tests](results/manual-2026-12-27-restart-fix/README.md).
 - A recovery keeps the old machine's disks. Remove them by hand.
+- Snapshots fill virtax's shared storage. Each keeps about 128 MiB until the machine's disks are removed, which is about 1.5 GiB a minute in normal mode and 16 GiB in strict mode. When the storage is full, the machine freezes, and virtax still says that it runs. `resurgo status` then calls the last snapshot late. [What we measured, and what to do](results/manual-2026-12-28-storage/README.md).
 - Public ports and internal names move with a machine. Virtax hosts and SSH gateways don't.
 - Open network connections break during a recovery. Clients have to reconnect.
 - Resurgo can't undo messages, payments or emails that a machine already sent before it was restored to an earlier moment.
