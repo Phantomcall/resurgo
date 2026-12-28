@@ -56,6 +56,11 @@ fn a_run_that_could_not_fail_is_no_pass() {
     run.fault_ns = at(120);
     assert_eq!(said(&run), nobody);
 
+    // Refused, so they never reached the service either.
+    let mut run = strict();
+    run.calls.iter_mut().filter(|call| call.end_ns == at(304)).for_each(|call| call.answer = Answer::Failed);
+    assert_eq!(said(&run), nobody);
+
     let mut run = strict();
     run.calls.iter_mut().filter(|call| call.end_ns < at(200)).for_each(|call| call.answer = Answer::Unknown);
     assert_eq!(said(&run), "not_run: No write was confirmed before the fault, so none could be lost.");

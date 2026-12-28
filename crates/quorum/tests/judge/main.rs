@@ -10,8 +10,9 @@ mod run;
 mod strange;
 mod strict_mode;
 
-use resurgo_quorum::judge::judge;
-use run::{failed, normal, strict};
+use resurgo_quorum::evidence::Evidence;
+use resurgo_quorum::judge::{Numbers, judge};
+use run::{at, failed, garble, normal, strict};
 
 #[test]
 fn a_good_run_passes() {
@@ -87,4 +88,37 @@ fn a_run_without_evidence_does_not_pass() {
     let judged = judge(&run);
     assert!(judged.promises.iter().all(|verdict| verdict.to_string().starts_with("not_run")));
     assert!(!judged.passed);
+}
+
+/// Our own record is wrong then. A power-off that is noted just before the fault would turn an answer of the old copy
+/// into a return after 0.0 seconds.
+#[test]
+fn times_that_contradict_each_other_prove_nothing() {
+    type Mistake = fn(&mut Evidence);
+    let mistakes: [(&str, Mistake); 3] = [
+        ("the power-off is before the fault", |run| run.power_off_ns = Some(at(200) - 1)),
+        ("the restored snapshot began after the power-off", |run| run.snapshot_ns = Some(at(300) + 1)),
+        ("the old worker was back before its power-off", |run| run.returned.as_mut().unwrap().back_ns = at(300) - 1),
+    ];
+    for (what, make) in mistakes {
+        let mut run = normal();
+        make(&mut run);
+        garble(&mut run, "a", 5);
+        let judged = judge(&run);
+        assert_eq!(judged.strange.len(), 1, "what is strange is still worth knowing");
+        let said = format!("not_run: The times contradict each other: {what}.");
+        assert!(judged.promises.iter().all(|promise| promise.to_string() == said), "{judged:#?}");
+        assert!(!judged.passed);
+        let nothing = Numbers {
+            first_good_answer_ms: None,
+            first_confirmed_write_ms: None,
+            data_lost_ms: None,
+            writes_confirmed: 10,
+        };
+        assert_eq!(judged.numbers, nothing);
+    }
+    // At the same moment is possible: Quorum cuts the power itself.
+    let mut run = normal();
+    run.fault_ns = at(300);
+    assert!(judge(&run).passed, "{:#?}", judge(&run));
 }

@@ -3,7 +3,7 @@
 use super::answers;
 use super::writes::Write;
 use crate::evidence::Evidence;
-use crate::history::Answer;
+use crate::history::{Answer, Call};
 
 /// The numbers of `summary.json`, as section 8 of the PRD names them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -17,16 +17,27 @@ pub struct Numbers {
     pub writes_confirmed: u64,
 }
 
+impl Numbers {
+    /// For a run whose times can't be trusted.
+    pub(super) fn none(evidence: &Evidence) -> Self {
+        let writes_confirmed = confirmed(evidence).count() as u64;
+        Self { first_good_answer_ms: None, first_confirmed_write_ms: None, data_lost_ms: None, writes_confirmed }
+    }
+}
+
+fn confirmed(evidence: &Evidence) -> impl Iterator<Item = &Call> {
+    evidence.calls.iter().filter(|call| matches!(call.answer, Answer::Confirmed { .. }))
+}
+
 pub(super) fn measure(evidence: &Evidence, writes: Option<&[Write]>) -> Numbers {
-    let confirmed = || evidence.calls.iter().filter(|call| matches!(call.answer, Answer::Confirmed { .. }));
     // A write that was sent earlier and confirmed later may still be the old copy's.
-    let of_new = confirmed().filter(|call| evidence.power_off_ns.is_some_and(|off| call.start_ns > off));
+    let of_new = confirmed(evidence).filter(|call| evidence.power_off_ns.is_some_and(|off| call.start_ns > off));
     let first = of_new.map(|call| call.end_ns).min().map(|end| end.saturating_sub(evidence.fault_ns));
     Numbers {
         first_good_answer_ms: answers::first_good_ns(evidence).map(ms),
         first_confirmed_write_ms: first.map(ms),
         data_lost_ms: writes.and_then(|writes| data_lost_ns(evidence, writes)).map(ms),
-        writes_confirmed: confirmed().count() as u64,
+        writes_confirmed: confirmed(evidence).count() as u64,
     }
 }
 

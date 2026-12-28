@@ -3,6 +3,7 @@
 use super::verdict::Verdict;
 use super::writes::{NO_LOG, Write};
 use crate::evidence::Evidence;
+use crate::history::Answer;
 
 pub(super) fn check(evidence: &Evidence, writes: Option<&[Write]>) -> Verdict {
     if !evidence.strict {
@@ -26,8 +27,9 @@ pub(super) fn check(evidence: &Evidence, writes: Option<&[Write]>) -> Verdict {
         );
     };
     // A proxy that answers too early is only found out by a write that the snapshot may not hold. A good proxy never
-    // confirms such a write before the fault, so every call counts here, whatever the client was told.
-    let at_risk = evidence.calls.iter().filter(|call| (snapshot..evidence.fault_ns).contains(&call.start_ns)).count();
+    // confirms such a write before the fault, so an unknown one counts too. A failed one never reached the service.
+    let reached = evidence.calls.iter().filter(|call| call.answer != Answer::Failed);
+    let at_risk = reached.filter(|call| (snapshot..evidence.fault_ns).contains(&call.start_ns)).count();
     if at_risk == 0 {
         return Verdict::not_run("No write was sent between the restored snapshot and the fault, so none was at risk.");
     }
