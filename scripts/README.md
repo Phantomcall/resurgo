@@ -25,8 +25,11 @@ boxd machine cp -r scripts MACHINE:/home/boxd/     # the host is a boxd machine
 Then, on the host:
 
 ```bash
+tmux new -s build               # keeps the build running if your connection drops
 cd ~/scripts && ./build.sh      # everything, in about 8 minutes
 ```
+
+If the connection drops, connect again and run `tmux attach -t build`.
 
 `build.sh` checks the host before it changes anything, and says what is missing. Then it runs three scripts, and stops at the first one that fails. The last line says `BUILT` or `STOPPED`. Everything is in `~/cluster`, with what it printed in `build-….log`.
 
