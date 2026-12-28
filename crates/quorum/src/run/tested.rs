@@ -17,15 +17,20 @@ pub fn build(root: &Path) -> Result<()> {
     Ok(())
 }
 
-/// The commit, such as "332681c0a1b2", with "-dirty" behind it if files were changed since.
+/// What decides how a run goes. On the day of the final runs, saved runs are committed and the report writes the README,
+/// and neither makes it another version.
+const TESTED: [&str; 5] = ["Cargo.lock", "Cargo.toml", "rust-toolchain.toml", "crates", "scripts"];
+
+/// The commit that last changed any of that, such as "332681c0a1b2", with "-dirty" behind it if it was changed since.
 pub fn commit(root: &Path) -> Result<String> {
     let git = |words: &[&str]| {
         let said = Command::new("git").args(words).current_dir(root).output().context("cannot start git")?;
         ensure!(said.status.success(), "git: {}", String::from_utf8_lossy(&said.stderr).trim());
         Ok(String::from_utf8_lossy(&said.stdout).trim().to_owned())
     };
-    let commit = git(&["rev-parse", "--short=12", "HEAD"])?;
-    // Saved runs are new files, so those don't count.
-    let changed = git(&["status", "--porcelain", "--untracked-files=no"])?;
+    let of_tested = |words: &[&str]| git(&[words, &["--"], &TESTED].concat());
+    let commit = of_tested(&["log", "-1", "--abbrev=12", "--format=%h"])?;
+    ensure!(!commit.is_empty(), "git: no commit has the code that is tested");
+    let changed = of_tested(&["status", "--porcelain"])?;
     Ok(if changed.is_empty() { commit } else { format!("{commit}-dirty") })
 }

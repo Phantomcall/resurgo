@@ -17,16 +17,29 @@ fn a_changed_file_makes_it_another_version() {
     let folder = tempfile::tempdir().unwrap();
     let folder = folder.path();
     git(folder, &["init", "--quiet"]);
-    fs::write(folder.join("code"), "one").unwrap();
-    git(folder, &["add", "code"]);
+    fs::create_dir(folder.join("crates")).unwrap();
+    fs::write(folder.join("crates/code"), "one").unwrap();
+    fs::write(folder.join("README.md"), "no runs").unwrap();
+    git(folder, &["add", "."]);
     git(folder, &["commit", "--quiet", "--message", "one"]);
     let version = commit(folder).unwrap();
     assert!(version.len() == 12 && version.chars().all(|c| c.is_ascii_hexdigit()), "{version}");
-    // Saved runs are new files. They change nothing about the program.
+    // A saved run and the report change nothing about the program, before and after they are committed.
     fs::write(folder.join("results"), "a run").unwrap();
+    fs::write(folder.join("README.md"), "1 of 1 run passed").unwrap();
     assert_eq!(commit(folder).unwrap(), version);
-    fs::write(folder.join("code"), "two").unwrap();
+    git(folder, &["add", "."]);
+    git(folder, &["commit", "--quiet", "--message", "the first run"]);
+    assert_eq!(commit(folder).unwrap(), version);
+    // A new file can be part of the program before git knows it.
+    fs::write(folder.join("crates/more"), "new").unwrap();
     assert_eq!(commit(folder).unwrap(), format!("{version}-dirty"));
+    fs::remove_file(folder.join("crates/more")).unwrap();
+    fs::write(folder.join("crates/code"), "two").unwrap();
+    assert_eq!(commit(folder).unwrap(), format!("{version}-dirty"));
+    git(folder, &["commit", "--quiet", "--all", "--message", "two"]);
+    let next = commit(folder).unwrap();
+    assert!(next.len() == 12 && next != version, "{next}");
 }
 
 #[test]
