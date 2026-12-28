@@ -36,7 +36,7 @@ Resurgo is being built for the virtax holiday hackathon. This is what exists tod
 | Strict mode | Working on the test cluster. In [ten power cuts](results/manual-2026-12-27-gate-4/README.md), 0 of 2,803 confirmed writes were lost, and a write was confirmed again after 18.5 s (median). The clients of that test had no pause between writes, which can hide a mistake. The final runs will have one. See [the proxy](crates/proxy/README.md). |
 | Demo service and load clients | Working. The service stores numbered writes, and the clients send them and record every answer. See [the service](crates/kv-demo/README.md) and [the clients](crates/load/README.md). |
 | Report generator | Working |
-| Control room | Working on recorded and sample data. [The status API](crates/api/README.md) that it reads works too, but serves only sample data: it doesn't read Lifeline yet. |
+| Control room | Working on live, recorded and sample data. [The status API](crates/api/README.md) that it reads takes its answers from Lifeline and virtax, and was watched during [two real power cuts](crates/api/README.md#live). |
 | Quorum | Being built. [It makes whole runs with a power cut](crates/quorum/README.md) on the test cluster, judges them, saves them, and can repeat a saved one. Its first two both kept promises 1 to 4. The other two faults, strict mode and `quorum demo` come next. |
 
 ## What it promises

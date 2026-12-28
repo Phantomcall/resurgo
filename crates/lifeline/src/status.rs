@@ -76,8 +76,10 @@ impl Status {
         let latest: BTreeMap<_, _> =
             recoveries.iter().filter(|one| !one.refused).map(|one| (one.machine.as_str(), one)).collect();
         let ask = |what: &'static str| move |why: Failure| anyhow!("{why}").context(what);
-        let machines = cluster.machines().await.map_err(ask("cannot list the machines"))?;
-        let workers = cluster.workers().await.map_err(ask("cannot list the workers"))?;
+        // At once: the status API reads this five times a second, and gives each read less than a second.
+        let (machines, workers) = tokio::join!(cluster.machines(), cluster.workers());
+        let machines = machines.map_err(ask("cannot list the machines"))?;
+        let workers = workers.map_err(ask("cannot list the workers"))?;
         let protected: Vec<_> = machines.iter().filter(|machine| machine.is_protected()).collect();
         // As in `Engine::snapshot`: one that cannot be protected counts too.
         let names: Vec<_> = protected.iter().map(|machine| machine.name.as_str()).collect();
@@ -103,9 +105,10 @@ impl Status {
             rows.entry(&one.machine).or_insert(None);
         }
 
+        let points = futures_util::future::join_all(rows.keys().map(|name| cluster.points(name))).await;
         let mut machines = Vec::new();
-        for (name, machine) in rows {
-            let points = cluster.points(name).await.map_err(ask("cannot list the snapshots"))?;
+        for ((name, machine), points) in rows.into_iter().zip(points) {
+            let points = points.map_err(ask("cannot list the snapshots"))?;
             let newest = usable(points).into_iter().next();
             let last = latest.get(name);
             // Lifeline protects none of them, because it could not tell their snapshots apart.
