@@ -1,0 +1,33 @@
+[12:00:10.764]    T [["b66b12", "worker-0", "running", "running", "None"]] null {"worker-0": "alive", "worker-1": "alive"}
+[12:00:10.904]    T [["b66b12", "worker-0", "running", "stopped", "None"]] null {"worker-0": "alive", "worker-1": "alive"}
+[12:00:11.122]    T [] null {"worker-0": "alive", "worker-1": "alive"}
+[12:00:12.367]    T [["59c9db", "worker-0", "stopped", "running", "None"]] null {"worker-0": "alive", "worker-1": "alive"}
+[12:00:18.729]    T [["59c9db", "worker-0", "running", "running", "None"]] null {"worker-0": "alive", "worker-1": "alive"}
+[12:00:20.598]    T [["59c9db", "worker-0", "running", "running", "None"]] ["59c9db", "6863be72", "9c7ac1", 1] {"worker-0": "alive", "worker-1": "alive"}
+[12:00:25.282]    T [["59c9db", "worker-0", "running", "running", "None"]] ["59c9db", "6863be72", "a9ded7", 2] {"worker-0": "alive", "worker-1": "alive"}
+[12:00:30.199]    T [["59c9db", "worker-0", "running", "running", "None"]] ["59c9db", "6863be72", "0bd866", 3] {"worker-0": "alive", "worker-1": "alive"}
+[12:00:33.318] --- second 1. POWER CUT on worker-0, boot 5ce20d0a
+[12:00:41.194]    T [["59c9db", "worker-0", "running", "running", "None"]] ["59c9db", "6863be72", "0bd866", 3] {"worker-0": "dead", "worker-1": "alive"}
+[12:00:43.360]    T [["9eb775", "worker-1", "stopped", "running", "None"]] ["59c9db", "6863be72", "0bd866", 3] {"worker-0": "dead", "worker-1": "alive"}
+[12:00:43.571]    T [["9eb775", "worker-1", "running", "running", "None"]] ["9eb775", "6863be72", "0bd866", 3] {"worker-0": "dead", "worker-1": "alive"}
+[12:00:43.640] worker-1 loses power too, at the step rerouting
+[12:00:51.216]    T [["9eb775", "worker-1", "running", "running", "None"]] ["9eb775", "6863be72", "0bd866", 3] {"worker-0": "dead", "worker-1": "dead"}
+[12:01:01.221]    T [["9eb775", "worker-1", "running", "running", "None"]] ["9eb775", "6863be72", "0bd866", 3] {"worker-0": "dead", "worker-1": "alive"}
+[12:01:59.858] recoveries: [('failed', False, 'rerouting'), ('failed', True, 'suspected')] boot now 72758999 points of before left: 3 of 3 in all 3
+[12:01:59.858] noticed: True
+[12:01:59.858] ok    second 1: the memory is there, or somebody is told and good points are left 
+[12:01:59.863] MACHINE              WORKER       STATE        LAST SNAPSHOT
+shop                 worker-1     failed       90 s ago, pnt_24ae6e711036ff0bd866
+  shop started again on worker-1 without its memory. Its last good snapshot, pnt_24ae6e711036ff0bd866, is kept, and no new ones are taken
+  Next: run `resurgo restore shop` to go back to that snapshot, without what shop did since. To go on without the old memory, take the label resurgo/protect off, and put it back 5 seconds later
+[12:02:17.342]    T [["9eb775", "worker-1", "running", "running", "None"]] ["9eb775", "6863be72", "0bd866", 3] {"worker-0": "alive", "worker-1": "alive"}
+[12:02:17.810]    T [["9eb775", "worker-1", "running", "stopped", "None"]] ["9eb775", "6863be72", "0bd866", 3] {"worker-0": "alive", "worker-1": "alive"}
+[12:02:18.017]    T [["9eb775", null, "stopped", "stopped", "None"]] ["9eb775", "6863be72", "0bd866", 3] {"worker-0": "alive", "worker-1": "alive"}
+[12:02:18.289]    T [["9eb775", null, "stopped", "stopped", "None"]] null {"worker-0": "alive", "worker-1": "alive"}
+[12:02:50.156]    T [["3e0e44", "worker-0", "stopped", "running", "None"]] null {"worker-0": "alive", "worker-1": "alive"}
+[12:02:50.507]    T [["3e0e44", "worker-0", "running", "running", "None"]] null {"worker-0": "alive", "worker-1": "alive"}
+[12:02:51.436] ok    second 1: resurgo restore brings the memory back 2:02:50.038025283Z  retiring
+2026-12-27T12:02:50.080159578Z  restoring
+2026-12-27T12:02:50.507572886Z  rerouting
+2026-12-27T12:02:51.28078099Z  done
+shop runs on worker-0 from pnt_24ae6e711036ff0bd866

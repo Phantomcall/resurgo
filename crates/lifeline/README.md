@@ -41,6 +41,7 @@ It fits in 80 columns, and says the same without colour. Set `NO_COLOR=1` to tur
   - The good points stay, and there are no new ones until you decide. In strict mode, no reply goes out until then.
   - `resurgo restore <machine>` goes back to the last good point, without what the machine did since. To go on without the old memory, take the label off, and put it back 5 seconds later.
   - If the worker dies meanwhile, the machine is recovered from the last good point as usual.
+  - This also covers a restart during a recovery or right after it. The recovery then still ends as `done`, and the first snapshot raises the alert.
 - A machine that you stop and start with virtax is not reported, and its new snapshots replace the old ones. If virtax cannot look inside a machine, a restart goes unnoticed, and the log says so once.
 - Recovery ids come from the clock (`rec_` and milliseconds), so a new `state_dir` repeats none.
 - `restore` on a running machine stops that copy first, then watches its worker for `dead_after` and 2 more seconds. A worker whose network was just cut still looks alive that long.

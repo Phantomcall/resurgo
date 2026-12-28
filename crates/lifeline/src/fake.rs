@@ -27,6 +27,8 @@ pub struct State {
     pub executing: BTreeMap<String, String>,
     /// Which boot is in the memory of each machine and each point.
     pub boots: BTreeMap<String, u32>,
+    /// The boot id in each of those memories. Linux makes it when it is first read.
+    boot_ids: BTreeMap<String, u32>,
     /// Virtax cannot look inside the machines.
     pub closed_machines: bool,
     /// The machines do not say which boot they are in.
@@ -54,6 +56,10 @@ pub struct State {
     /// How many captures were asked for.
     pub captures: usize,
     pub capture_takes: Duration,
+    /// Virtax calls a restored machine stopped for this long, until it runs.
+    pub start_takes: Duration,
+    /// When each of those runs.
+    runs_at: BTreeMap<String, Instant>,
     /// The writes that each machine and each point has.
     pub writes: BTreeMap<String, BTreeSet<u32>>,
     /// The replies the strict proxy holds: the write, and the snapshot that covers it.
@@ -108,7 +114,14 @@ impl State {
         self.points.insert(id.clone(), point);
         self.writes.insert(id.clone(), self.writes.get(machine).cloned().unwrap_or_default());
         self.boots.insert(id.clone(), self.boots.get(machine).copied().unwrap_or_default());
+        self.copy_boot_id(machine, &id);
         id
+    }
+
+    fn copy_boot_id(&mut self, from: &str, to: &str) {
+        if let Some(known) = self.boot_ids.get(from).copied() {
+            self.boot_ids.insert(to.into(), known);
+        }
     }
 
     /// A client's write, through the strict proxy and the public port.
@@ -152,6 +165,7 @@ impl State {
             if self.executing.insert(machine.id.clone(), worker.into()).is_none() {
                 self.next += 1;
                 self.boots.insert(machine.id.clone(), self.next);
+                self.boot_ids.remove(&machine.id);
             }
         }
     }
@@ -300,6 +314,15 @@ impl Fake {
         }
         let noticed: Vec<_> = state.dies_at.extract_if(.., |_, at| *at <= now).collect();
         noticed.iter().for_each(|(worker, _)| state.seem_dead(worker));
+        let started: Vec<_> = state.runs_at.extract_if(.., |_, at| *at <= now).collect();
+        for (id, _) in started {
+            if !state.executing.contains_key(&id) {
+                continue;
+            }
+            if let Some(machine) = state.machines.get_mut(&id) {
+                machine.phase = Phase::Running;
+            }
+        }
         let answer = act(&mut state);
         state.check_one_copy();
         Some(answer)
@@ -491,13 +514,17 @@ impl Cluster for Fake {
                 // It is cut off with the machine running: only power can stop that copy.
                 state.seem_dead(&restore.worker);
             }
+            let at_once = state.start_takes.is_zero();
+            if there && !broken && !trapped && !at_once {
+                state.runs_at.insert(id.clone(), Instant::now() + state.start_takes);
+            }
             let machine = Machine {
                 id: id.clone(),
                 name: restore.name,
                 labels: restore.labels,
                 tags: restore.tags,
                 worker: (!broken).then_some(restore.worker),
-                phase: if there && !broken && !trapped { Phase::Running } else { Phase::Stopped },
+                phase: if there && !broken && !trapped && at_once { Phase::Running } else { Phase::Stopped },
                 nets: vec![Net { name: "eth0".into(), names: Vec::new() }],
                 memory: point.memory,
                 called_off: broken.then(|| "the point is broken".to_owned()),
@@ -505,6 +532,7 @@ impl Cluster for Fake {
             state.machines.insert(id.clone(), machine);
             state.writes.insert(id.clone(), state.writes[&restore.point].clone());
             state.boots.insert(id.clone(), state.boots[&restore.point]);
+            state.copy_boot_id(&restore.point, &id);
             Ok(id)
         })
         .await
@@ -541,7 +569,11 @@ impl Cluster for Fake {
     async fn boot(&self, machine: &str) -> Answer<Option<String>> {
         self.ask(|state| match state.boots.get(machine) {
             _ if state.closed_machines => Ok(None),
-            Some(boot) if state.reaches(machine) && !state.mute_machines => Ok(Some(boot.to_string())),
+            Some(_) if state.reaches(machine) && !state.mute_machines => {
+                state.next += 1;
+                let new = state.next;
+                Ok(Some(state.boot_ids.entry(machine.into()).or_insert(new).to_string()))
+            }
             _ => Err(Failure::Later("the machine does not answer".into())),
         })
         .await

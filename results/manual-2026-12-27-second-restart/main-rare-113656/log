@@ -1,0 +1,11 @@
+[11:37:21.676] --- second 1. POWER CUT on worker-0, boot 156717e0
+[11:37:21.780] worker-1 loses power too
+[11:38:41.952] recoveries: [('done', False, 'done'), ('done', False, 'done'), ('done', False, 'done'), ('done', False, 'done'), ('done', False, 'done'), ('done', False, 'done'), ('done', False, 'done'), ('done', False, 'done'), ('done', False, 'done'), ('done', False, 'done'), ('done', False, 'done')] boot now 156717e0 points of before left: 0 of 3 in all 3
+[11:38:41.953] noticed: False
+[11:38:41.953] ok    second 1: the memory is there, or somebody is told and good points are left 
+[11:38:41.958] MACHINE              WORKER       STATE        LAST SNAPSHOT
+shop                 worker-1     protected    4 s ago, pnt_eed08d3725b662b7d50e
+[11:39:45.117] --- quick 2 ['--force']: stop took 0.02 s, start answered 0.22 s later, running after 8.35 s; false alert: False
+[11:40:08.238] --- quick 2 ['--force']: stop took 0.01 s, start answered 0.25 s later, running after 7.88 s; false alert: False
+[11:40:40.335] --- quick 2 []: stop took 0.02 s, start answered 10.60 s later, running after 17.64 s; false alert: False
+[11:40:40.366] 1 of 1 checks passed

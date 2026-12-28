@@ -1,0 +1,20 @@
+[19:56:00.041] --- second 1. POWER CUT on worker-0, boot 7957a5d3
+[19:56:13.594] worker-1 loses power too, at the step rerouting
+[19:57:27.961] recoveries: [('failed', False, 'rerouting'), ('failed', True, 'suspected')] boot now 14df22a8 points of before left: 3 of 3 in all 3
+[19:57:27.961] noticed: True
+[19:57:27.961] ok    second 1: the memory is there, or somebody is told and good points are left 
+[19:57:27.972] MACHINE  WORKER    STATE   LAST SNAPSHOT
+shop     worker-1  failed  1 min ago      pnt_e26221e94584c22116ff
+
+shop restarted and lost its memory
+  Why:  shop started again on worker-1 without its memory. Its last good
+        snapshot, pnt_e26221e94584c22116ff, is kept, and no new ones are taken
+  Next: run `resurgo restore shop` to go back to that snapshot, without what
+        shop did since. To go on without the old memory, take the label
+        resurgo/protect off, and put it back 5 seconds later
+[19:58:28.441] ok    second 1: resurgo restore brings the memory back s traffic to worker-0
+ 36.2 s  done       shop answers
+shop is back on worker-0, with its memory.
+That took 36.2 s. shop goes on from snapshot pnt_e26221e94584c22116ff, without
+what it did after that.
+[19:58:28.559] 2 of 2 checks passed

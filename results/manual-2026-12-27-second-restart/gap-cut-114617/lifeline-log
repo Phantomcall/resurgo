@@ -1,0 +1,163 @@
+2026-12-27T11:46:53.512579Z  INFO resurgo_lifeline::snapshots: protecting machine="shop-1" id="mch_19130a669aa68b455411" every=5s strict=false
+2026-12-27T11:46:53.512577Z  INFO resurgo_lifeline::snapshots: protecting machine="shop-0" id="mch_a7431f65a7fed545d585" every=5s strict=false
+2026-12-27T11:46:55.199063Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop-1" point="pnt_f63ab1f7804c10f65de0" ms=1685
+2026-12-27T11:46:55.239440Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop-0" point="pnt_1da60b04e17af763fb3e" ms=1725
+2026-12-27T11:46:59.557166Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop-1" point="pnt_0fd1969964af8c15f9ff" ms=1010
+2026-12-27T11:46:59.750786Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop-0" point="pnt_34a9030ab6a11bbea55e" ms=1199
+2026-12-27T11:47:04.406103Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop-1" point="pnt_c1925e2a63ae5a5f4990" ms=891
+2026-12-27T11:47:04.526476Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop-0" point="pnt_3a8549a31bab3903ba75" ms=1011
+2026-12-27T11:47:10.131405Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop-1" point="pnt_b853d4953245a88f131a" ms=1581
+2026-12-27T11:47:10.268885Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop-0" point="pnt_96034d6847adaff2dfd9" ms=1718
+2026-12-27T11:47:13.958266Z  WARN resurgo_lifeline::snapshots: snapshots skipped: the last one took too long machine="shop-1" skipped=1
+2026-12-27T11:47:15.247310Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop-0" point="pnt_429641f5993e9f2fa35c" ms=1723
+2026-12-27T11:47:19.782080Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop-0" point="pnt_be6fa258856e120d2cc3" ms=1267
+2026-12-27T11:47:19.782295Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop-1" point="pnt_98da78602cc3bc43b6b1" ms=1267
+2026-12-27T11:47:35.799280Z  WARN resurgo_lifeline::detect: suspected: virtax reports the worker as dead worker="worker-0"
+2026-12-27T11:47:35.799345Z  INFO resurgo_lifeline::engine: snapshots stopped machine="shop-0" id="mch_a7431f65a7fed545d585"
+2026-12-27T11:47:35.799368Z  INFO resurgo_lifeline::engine: snapshots stopped machine="shop-1" id="mch_19130a669aa68b455411"
+2026-12-27T11:47:37.807561Z  INFO resurgo_lifeline::recover: fencing recovery="rec_1798372057803" machine="shop-0"
+2026-12-27T11:47:37.821168Z  INFO resurgo_lifeline::recover: fencing recovery="rec_1798372057807" machine="shop-1"
+2026-12-27T11:47:37.976928Z  INFO resurgo_lifeline::recover: power off confirmed worker="worker-0"
+2026-12-27T11:47:37.976957Z  INFO resurgo_lifeline::recover: choosing recovery="rec_1798372057803" machine="shop-0"
+2026-12-27T11:47:38.001111Z  INFO resurgo_lifeline::recover: retiring recovery="rec_1798372057803" machine="shop-0"
+2026-12-27T11:47:38.173390Z  INFO resurgo_lifeline::recover: power off confirmed worker="worker-0"
+2026-12-27T11:47:38.176722Z  INFO resurgo_lifeline::recover: choosing recovery="rec_1798372057807" machine="shop-1"
+2026-12-27T11:47:38.205540Z  INFO resurgo_lifeline::recover: retiring recovery="rec_1798372057807" machine="shop-1"
+2026-12-27T11:47:38.435979Z  INFO resurgo_lifeline::recover: restoring recovery="rec_1798372057803" machine="shop-0"
+2026-12-27T11:47:38.509414Z  INFO resurgo_lifeline::recover: restoring recovery="rec_1798372057807" machine="shop-1"
+2026-12-27T11:47:40.790969Z  INFO resurgo_lifeline::recover: rerouting recovery="rec_1798372057803" machine="shop-0"
+2026-12-27T11:47:41.369263Z  INFO resurgo_lifeline::recover: rerouting recovery="rec_1798372057807" machine="shop-1"
+2026-12-27T11:47:45.792384Z  INFO resurgo_lifeline::recover: done recovery="rec_1798372057803" machine="shop-0"
+2026-12-27T11:47:45.798907Z  INFO resurgo_lifeline::recover: recovered recovery="rec_1798372057803" machine="shop-0" worker="worker-1" seconds=7.991366058
+2026-12-27T11:47:45.917794Z  INFO resurgo_lifeline::snapshots: protecting machine="shop-0" id="mch_5bb0fe7cb202e4a672a2" every=5s strict=false
+2026-12-27T11:47:47.017256Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop-0" point="pnt_3b4cf2dd4a3ecc18c87a" ms=1094
+2026-12-27T11:47:48.259837Z  INFO resurgo_lifeline::recover: done recovery="rec_1798372057807" machine="shop-1"
+2026-12-27T11:47:48.267030Z  INFO resurgo_lifeline::recover: recovered recovery="rec_1798372057807" machine="shop-1" worker="worker-1" seconds=10.445860675
+2026-12-27T11:47:48.419367Z  INFO resurgo_lifeline::snapshots: protecting machine="shop-1" id="mch_40ba10e518e8df70c143" every=5s strict=false
+2026-12-27T11:47:49.715658Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop-1" point="pnt_fe480efcad23f1f38f6c" ms=1285
+2026-12-27T11:47:52.420063Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop-0" point="pnt_673ac02229b77c027b13" ms=1496
+2026-12-27T11:47:54.469659Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop-1" point="pnt_2b4e2d87fe671cf8bbd1" ms=1037
+2026-12-27T11:47:56.638745Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop-0" point="pnt_9e7be2cb0d60b7770683" ms=714
+2026-12-27T11:47:59.578919Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop-1" point="pnt_9531bc4a0b3a23791ffe" ms=1146
+2026-12-27T11:48:02.195582Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop-0" point="pnt_d77dcf631c9c82fa61f7" ms=1272
+2026-12-27T11:48:04.365303Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop-1" point="pnt_0a268053c70462bff35c" ms=934
+2026-12-27T11:48:06.896977Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop-0" point="pnt_7e9561c0d96828eeb60e" ms=973
+2026-12-27T11:48:09.092824Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop-1" point="pnt_7277499d296a5d4215c6" ms=661
+2026-12-27T11:48:11.841285Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop-0" point="pnt_37690e7eec56574c9ddf" ms=917
+2026-12-27T11:48:14.457170Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop-1" point="pnt_fac52adb08628e53d117" ms=1026
+2026-12-27T11:48:16.941542Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop-0" point="pnt_c89e4e54a98f9fe4aa81" ms=1017
+2026-12-27T11:48:19.570380Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop-1" point="pnt_ecc0ed18cd4eefcc174d" ms=1130
+2026-12-27T11:48:21.660371Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop-0" point="pnt_62dbd844c3be865175b5" ms=730
+2026-12-27T11:48:24.453197Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop-1" point="pnt_f0e6e53248874af2eab3" ms=1020
+2026-12-27T11:48:27.467175Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop-0" point="pnt_0ef0756126b89ef60a99" ms=1543
+2026-12-27T11:48:29.524321Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop-1" point="pnt_4763f0b549ec187de7e1" ms=1093
+2026-12-27T11:48:31.947597Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop-0" point="pnt_4aa93fc1e5bb5ffe4c82" ms=1023
+2026-12-27T11:48:34.269637Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop-1" point="pnt_24dfeb82f8b664ae4b32" ms=837
+2026-12-27T11:48:36.995364Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop-0" point="pnt_8e73be21e927379707d0" ms=1071
+2026-12-27T11:48:39.174798Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop-1" point="pnt_c2f0b4586f566b9f3d8d" ms=742
+2026-12-27T11:48:41.993905Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop-0" point="pnt_0144b5002301e5bb6b4c" ms=1070
+2026-12-27T11:48:44.454883Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop-1" point="pnt_12990f956884fe1c2fa0" ms=1024
+2026-12-27T11:48:47.270817Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop-0" point="pnt_e85d2a1b8df9a43f3d69" ms=1346
+2026-12-27T11:48:49.593113Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop-1" point="pnt_37379f5326beafa666c3" ms=1162
+2026-12-27T11:48:51.656038Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop-0" point="pnt_f7713fca636cdc8a0b5f" ms=726
+2026-12-27T11:48:54.203093Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop-1" point="pnt_f91b45082c505a9d5138" ms=769
+2026-12-27T11:48:57.253644Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop-0" point="pnt_9bf3b5e612089f77f817" ms=1329
+2026-12-27T11:49:00.398067Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop-1" point="pnt_1eb81c59686d8fdc1821" ms=1966
+2026-12-27T11:49:01.927279Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop-0" point="pnt_944503abf7cd9b24f679" ms=1003
+2026-12-27T11:49:06.265649Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop-1" point="pnt_1b0337a3118e891c0809" ms=2834
+2026-12-27T11:49:08.654747Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop-0" point="pnt_aad45c25617422a27e0a" ms=2730
+2026-12-27T11:49:08.797731Z  WARN resurgo_lifeline::snapshots: snapshots skipped: the last one took too long machine="shop-1" skipped=1
+2026-12-27T11:49:13.004157Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop-0" point="pnt_92ae76f750d49fe76dbd" ms=2039
+2026-12-27T11:49:14.907666Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop-1" point="pnt_842182fbd1182d463fb2" ms=1477
+2026-12-27T11:49:16.832969Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop-0" point="pnt_ea96a1be8db907000352" ms=909
+2026-12-27T11:49:19.369175Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop-1" point="pnt_59403b2e510f8f6e81e0" ms=937
+2026-12-27T11:49:22.102636Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop-0" point="pnt_3359703849d52c22e2d5" ms=1175
+2026-12-27T11:49:23.907657Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop-1" point="pnt_ca4b43d2c88bd4e55692" ms=477
+2026-12-27T11:49:26.753377Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop-0" point="pnt_a595aa77a6a4f2a4da95" ms=830
+2026-12-27T11:49:28.309623Z  INFO resurgo_lifeline::detect: the worker is alive again worker="worker-0"
+2026-12-27T11:49:29.315070Z  INFO resurgo_lifeline::engine: snapshots stopped machine="shop-0" id="mch_5bb0fe7cb202e4a672a2"
+2026-12-27T11:49:29.587096Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop-1" point="pnt_1281196487cd3073b68e" ms=1155
+2026-12-27T11:49:29.812682Z  WARN resurgo_lifeline::snapshots: no snapshot: it is not there machine="shop-1"
+2026-12-27T11:49:30.322369Z  INFO resurgo_lifeline::engine: snapshots stopped machine="shop-1" id="mch_40ba10e518e8df70c143"
+2026-12-27T11:49:48.337025Z  INFO resurgo_lifeline::snapshots: protecting machine="shop" id="mch_f5227eb43e071945eb1f" every=5s strict=false
+2026-12-27T11:49:49.916652Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_b27989a4c9cbaf9172dd" ms=1573
+2026-12-27T11:49:54.165116Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_bd2db85c881acf405b57" ms=821
+2026-12-27T11:49:59.363926Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_4b6c8c149b409b057866" ms=1017
+2026-12-27T11:50:12.388928Z  WARN resurgo_lifeline::detect: suspected: virtax reports the worker as dead worker="worker-0"
+2026-12-27T11:50:12.388993Z  INFO resurgo_lifeline::engine: snapshots stopped machine="shop" id="mch_f5227eb43e071945eb1f"
+2026-12-27T11:50:14.866220Z  INFO resurgo_lifeline::recover: fencing recovery="rec_1798372214861" machine="shop"
+2026-12-27T11:50:14.952547Z  INFO resurgo_lifeline::recover: power off confirmed worker="worker-0"
+2026-12-27T11:50:14.952581Z  INFO resurgo_lifeline::recover: choosing recovery="rec_1798372214861" machine="shop"
+2026-12-27T11:50:14.971931Z  INFO resurgo_lifeline::recover: retiring recovery="rec_1798372214861" machine="shop"
+2026-12-27T11:50:15.196349Z  INFO resurgo_lifeline::recover: restoring recovery="rec_1798372214861" machine="shop"
+2026-12-27T11:50:16.771316Z  INFO resurgo_lifeline::recover: rerouting recovery="rec_1798372214861" machine="shop"
+2026-12-27T11:50:27.353979Z ERROR resurgo_lifeline::recover: ALERT: recovery failed: the machine runs, but port 8080 does not answer: worker-1 died too. Next: nothing to do: Lifeline carries on by itself recovery="rec_1798372214861" machine="shop" step="rerouting"
+2026-12-27T11:50:27.370671Z ERROR resurgo_lifeline::detect: ALERT: every worker looks dead. Lifeline cuts no power until one is alive again
+2026-12-27T11:50:50.385034Z  WARN resurgo_lifeline::detect: suspected: virtax reports the worker as dead worker="worker-0"
+2026-12-27T11:50:50.385180Z  INFO resurgo_lifeline::snapshots: protecting machine="shop" id="mch_00a0cfdccf7ee5d25410" every=5s strict=false
+2026-12-27T11:51:03.872598Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_30968da177366f5d9afc" ms=13484
+2026-12-27T11:51:11.232611Z  WARN resurgo_lifeline::snapshots: snapshots skipped: the last one took too long machine="shop" skipped=4
+2026-12-27T11:51:16.795547Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_37f437fc6ef1f10d6b1d" ms=1401
+2026-12-27T11:51:21.588801Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_68b4fba322f531469cbf" ms=1195
+2026-12-27T11:51:26.358905Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_3e8b9ab77e2ddd156b8f" ms=970
+2026-12-27T11:51:31.159148Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_676f8362e13f3122b8ff" ms=769
+2026-12-27T11:51:36.978275Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_c18863e3abf4cfff2702" ms=1589
+2026-12-27T11:51:41.680993Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_1d4a11ba341e8f24c211" ms=1289
+2026-12-27T11:51:47.389385Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_b3428e3babb3057c16d9" ms=1999
+2026-12-27T11:51:51.129027Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_19e7d384c49ddc9651b5" ms=739
+2026-12-27T11:51:56.592204Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_1eec9d601d4567a79729" ms=1200
+2026-12-27T11:52:01.241989Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_b903f7b98c75440360fb" ms=852
+2026-12-27T11:52:06.646259Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_8f9ba1adcdf1ac10ce45" ms=1257
+2026-12-27T11:52:14.911094Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_07672d924327ac5d2c10" ms=4521
+2026-12-27T11:52:16.480983Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_3983ae493b084affbbc8" ms=1092
+2026-12-27T11:52:24.786661Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_14bf2e95cf66ebf75462" ms=4397
+2026-12-27T11:52:25.962723Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_a8203a3cac825f19b097" ms=573
+2026-12-27T11:52:31.125839Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_0746292f6eba75b467c4" ms=727
+2026-12-27T11:52:36.106685Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_27c609bb1b290c866a9d" ms=715
+2026-12-27T11:52:41.097673Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_05c2c0ba817e029af303" ms=708
+2026-12-27T11:52:46.372691Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_cf1a08bd9afae6ab9236" ms=982
+2026-12-27T11:52:51.212429Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_d666eb063bae3aa845f1" ms=823
+2026-12-27T11:52:52.473653Z  INFO resurgo_lifeline::detect: the worker is alive again worker="worker-0"
+2026-12-27T11:52:53.473068Z  INFO resurgo_lifeline::engine: snapshots stopped machine="shop" id="mch_00a0cfdccf7ee5d25410"
+2026-12-27T11:53:07.977134Z  INFO resurgo_lifeline::snapshots: protecting machine="shop" id="mch_c4aaebd415ac85d96166" every=5s strict=false
+2026-12-27T11:53:08.864376Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_a4b8445433f7e8b1eb36" ms=885
+2026-12-27T11:53:13.471240Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_0cfed8ccd520a719f20e" ms=490
+2026-12-27T11:53:18.303905Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_bb96cfe373d7046a49ae" ms=323
+2026-12-27T11:53:37.483358Z  WARN resurgo_lifeline::detect: suspected: virtax reports the worker as dead worker="worker-0"
+2026-12-27T11:53:37.483419Z  INFO resurgo_lifeline::engine: snapshots stopped machine="shop" id="mch_c4aaebd415ac85d96166"
+2026-12-27T11:53:39.490385Z  INFO resurgo_lifeline::recover: fencing recovery="rec_1798372419488" machine="shop"
+2026-12-27T11:53:39.572349Z  INFO resurgo_lifeline::recover: power off confirmed worker="worker-0"
+2026-12-27T11:53:39.572377Z  INFO resurgo_lifeline::recover: choosing recovery="rec_1798372419488" machine="shop"
+2026-12-27T11:53:39.594736Z  INFO resurgo_lifeline::recover: retiring recovery="rec_1798372419488" machine="shop"
+2026-12-27T11:53:39.793356Z  INFO resurgo_lifeline::recover: restoring recovery="rec_1798372419488" machine="shop"
+2026-12-27T11:53:40.923853Z  INFO resurgo_lifeline::recover: rerouting recovery="rec_1798372419488" machine="shop"
+2026-12-27T11:53:55.513533Z ERROR resurgo_lifeline::detect: ALERT: every worker looks dead. Lifeline cuts no power until one is alive again
+2026-12-27T11:53:57.245756Z ERROR resurgo_lifeline::recover: ALERT: recovery failed: the machine runs, but port 8080 does not answer: worker-1 died too. Next: nothing to do: Lifeline carries on by itself recovery="rec_1798372419488" machine="shop" step="rerouting"
+2026-12-27T11:54:26.706419Z  WARN resurgo_lifeline::detect: suspected: virtax reports the worker as dead worker="worker-0"
+2026-12-27T11:54:26.706557Z  INFO resurgo_lifeline::snapshots: protecting machine="shop" id="mch_b3bb0c53e5ff5d97cc3e" every=5s strict=false
+2026-12-27T11:54:41.223186Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_edd2aa8ce59bcbc2d010" ms=14512
+2026-12-27T11:54:58.147312Z  WARN resurgo_lifeline::snapshots: snapshots skipped: the last one took too long machine="shop" skipped=6
+2026-12-27T11:55:03.508208Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_9e6b6b76acbd0ed8a21e" ms=1795
+2026-12-27T11:55:08.170671Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_25b06a05188074710e78" ms=1459
+2026-12-27T11:55:12.677932Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_81a04d32facf90e65c41" ms=963
+2026-12-27T11:55:18.534183Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_ad1ea81e95192ace1d54" ms=1821
+2026-12-27T11:55:23.261287Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_b5fae148c820e7133c51" ms=1547
+2026-12-27T11:55:27.318402Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_1f172d8022c717ed99de" ms=606
+2026-12-27T11:55:32.827238Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_e13d92fe7255933d6849" ms=1115
+2026-12-27T11:55:37.762114Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_2878104dfd367ed87359" ms=1050
+2026-12-27T11:55:42.195790Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_57611080705d2d08934d" ms=483
+2026-12-27T11:55:47.824865Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_ce3258ad688dfd608a1f" ms=1112
+2026-12-27T11:55:52.492659Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_ae3f2111e19cd7c32eea" ms=780
+2026-12-27T11:55:57.480838Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_8b749bc321022bd58360" ms=768
+2026-12-27T11:56:02.249237Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_7b3e267ae43fdecdf535" ms=536
+2026-12-27T11:56:07.672113Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_c7784934e43bc7d9cc8f" ms=959
+2026-12-27T11:56:12.343614Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_8dd494cb4cc4b6b136e8" ms=631
+2026-12-27T11:56:17.348967Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_522ec3d32a787cf90582" ms=637
+2026-12-27T11:56:22.534641Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_1642cc3ea143503e27e1" ms=823
+2026-12-27T11:56:27.947990Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_2fb9e252be1f5cf6cbe9" ms=1234
+2026-12-27T11:56:32.218472Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_7d13d06cb6f9ae8fb4cf" ms=506
+2026-12-27T11:56:37.119649Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_dc8ad08e4fef5447aaa7" ms=408
+2026-12-27T11:56:42.247067Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_ce855fac9f4f69427ec3" ms=533
+2026-12-27T11:56:43.962197Z  INFO resurgo_lifeline::detect: the worker is alive again worker="worker-0"
+2026-12-27T11:56:44.959552Z  INFO resurgo_lifeline::engine: snapshots stopped machine="shop" id="mch_b3bb0c53e5ff5d97cc3e"
+2026-12-27T11:56:50.210004Z  INFO resurgo: stopped. A recovery under way carries on when Lifeline starts again

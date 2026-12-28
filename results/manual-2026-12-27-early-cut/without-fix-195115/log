@@ -1,0 +1,6 @@
+[19:51:20.656] FAIL  early 1: the test ran to its end RuntimeError('vx disk wait dsk_cbfbd8882a854d04cfa5: │ Waiting for the disk dsk_cbfbd8882a854d04cfa5…\nerror: no such disk\n  disk: dsk_cbfbd8882a854d04cfa5')
+[19:51:32.806] --- early 2: POWER CUT with 1 ready point(s), boot c0c0f2fc
+[19:52:04.096] recoveries: [('done', False, 'done'), ('failed', True, 'suspected')] boot now c0c0f2fc ids {'shop': {'machine': 'mch_6e96e362370d3ca815a6', 'boot': '96388fa5-069d-497a-83b3-9f9511c08a6a', 'point': 'pnt_986226ceb5bab6b64005', 'made': {'secs_since_epoch': 1798401091, 'nanos_since_epoch': 497014926}, 'checked': [['pnt_986226ceb5bab6b64005', '96388fa5-069d-497a-83b3-9f9511c08a6a']]}} snapshots: 2
+[19:52:04.096] ok    early 2: the memory is back 
+[19:52:04.096] FAIL  early 2: nobody is told that it is lost ['2026-12-27T19:51:51.487473Z ERROR resurgo::engine: ALERT: shop started again on worker-1 without its memory. Its last good snapshot, pnt_986226ceb5bab6b64005, is kept, and no new ones are taken. Next: run `resurgo restore shop` to go back to that snapshot, without what shop did since. To go on without the old memory, take the label resurgo/protect off, and put it back 5 seconds later recovery="rec_1798401111487" machine="shop"']
+[19:52:04.217] 1 of 3 checks passed

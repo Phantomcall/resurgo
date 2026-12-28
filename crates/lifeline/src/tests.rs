@@ -1577,6 +1577,116 @@ fn a_restart_at_any_moment_keeps_a_good_point() {
     assert!(hits.contains(&true) && hits.contains(&false), "some hit a snapshot, some came between two");
 }
 
+/// `boots.json` as the first version wrote it, without the boot of each point. Only the last few points are remembered.
+#[test]
+fn the_boot_of_each_point_is_remembered() {
+    let dir = state_dir();
+    let old = r#"{"shop": {"machine": "mch_1", "boot": "a", "point": "pnt_1",
+        "made": {"secs_since_epoch": 1, "nanos_since_epoch": 0}}}"#;
+    std::fs::write(dir.path().join("boots.json"), old).unwrap();
+    let journal = Journal::open(dir.path()).unwrap();
+    let known = journal.boot("shop").unwrap();
+    assert_eq!((known.of("pnt_1"), known.of("pnt_2")), (Some("a"), None));
+    for (point, boot) in [("pnt_2", "a"), ("pnt_3", "b"), ("pnt_4", "b")] {
+        journal.save_boot("shop", "mch_1", boot, (point, SystemTime::now()), 2).unwrap();
+    }
+    let known = Journal::open(dir.path()).unwrap().boot("shop").unwrap();
+    assert_eq!(["pnt_2", "pnt_3", "pnt_4"].map(|point| known.knows(point)), [false, true, true]);
+    assert_eq!(known.of("pnt_3"), Some("b"));
+}
+
+/// The worker that gets the machine restarts at every moment of the recovery and of the seconds after it. Lifeline keeps
+/// running, or is started again at that moment. A snapshot of the machine without its memory must not count as good.
+#[test]
+fn a_restart_of_the_new_worker_does_not_cost_the_memory() {
+    let cases: Vec<_> = (0..120)
+        .flat_map(|at| [(at * 100, false, 0), (at * 100, true, 0), (at * 100, false, 1200), (at * 100, true, 1200)])
+        .collect();
+    let alerts = each(&cases, |&(at, lifeline_too, start_takes)| {
+        simulated(async {
+            let (fake, shop, _) = cluster();
+            let dir = state_dir();
+            let start = || tokio::spawn(Engine::start(setting(&fake, dir.path())).unwrap().run());
+            let mut running = start();
+            sleep(Duration::from_secs(20)).await;
+            let boot = fake.state().boots[&shop];
+            fake.state().start_takes = Duration::from_millis(start_takes);
+            fake.state().cut_power("w0");
+            sleep(Duration::from_millis(at)).await;
+            if lifeline_too {
+                running.abort();
+                let _ = (&mut running).await;
+            }
+            fake.state().restart("w1");
+            if lifeline_too {
+                running = start();
+            }
+            sleep(Duration::from_secs(90)).await;
+            running.abort();
+            let context = format!("{at} ms, Lifeline too: {lifeline_too}, a start takes {start_takes} ms");
+            assert!(good_points(&fake, boot) > 0, "{context}");
+            let last = recoveries(dir.path()).pop().unwrap();
+            assert!(boot_of_shop(&fake) == boot || last.restarted, "{context}: nobody noticed: {last:#?}");
+            last.restarted
+        })
+    });
+    let noticed = alerts.iter().filter(|restarted| **restarted).count();
+    assert!(noticed > 0 && noticed < cases.len(), "both before and after the machine was restored: {noticed}");
+}
+
+/// The power is cut while there are only one or a few points. The memory comes back, so nobody is told that it is lost.
+#[test]
+fn a_power_cut_soon_after_the_first_point_is_no_restart() {
+    let cases: Vec<_> = (1..=60).flat_map(|at| [(at * 200, false), (at * 200, true)]).collect();
+    each(&cases, |&(at, strict)| {
+        simulated(async {
+            let (fake, dir) = (strict_cluster(), state_dir());
+            let boot = boot_of_shop(&fake);
+            let setting = setting_with(&fake, dir.path(), Duration::from_secs(2), strict);
+            let running = tokio::spawn(Engine::start(setting).unwrap().run());
+            sleep(Duration::from_millis(at)).await;
+            fake.state().cut_power("w0");
+            sleep(Duration::from_secs(90)).await;
+            running.abort();
+            let last = recoveries(dir.path()).pop().unwrap();
+            assert_eq!(boot_of_shop(&fake), boot, "{at} ms, strict: {strict}: {last:#?}");
+            assert!(!last.restarted, "{at} ms, strict: {strict}: the memory is there, and Lifeline says it is lost");
+        })
+    });
+}
+
+/// The newest point was not checked for a restart, so an older one that was is used first.
+#[tokio::test(start_paused = true)]
+async fn a_point_that_was_not_checked_comes_last() {
+    let (fake, shop, points) = cluster();
+    let dir = state_dir();
+    let made = fake.state().points[&points[1]].made;
+    let journal = Journal::open(dir.path()).unwrap();
+    journal.save_boot("shop", &shop, "a", (&points[1], made), 8).unwrap();
+    fake.state().cut_power("w0");
+    lifeline(&fake, dir.path(), 60).await;
+    whole(&fake, "from the checked point");
+    assert_eq!(recoveries(dir.path())[0].point.as_ref(), Some(&points[1]));
+}
+
+/// After a restart, the newer points of that machine are removed, but not those of another one that had its name.
+#[tokio::test(start_paused = true)]
+async fn a_restart_does_not_remove_another_machines_points() {
+    let (fake, ..) = cluster();
+    let dir = state_dir();
+    let running = tokio::spawn(Engine::start(setting(&fake, dir.path())).unwrap().run());
+    sleep(Duration::from_secs(20)).await;
+    let mut other = fake.state().points.values().next().unwrap().clone();
+    (other.id, other.of) = ("pnt_other".into(), "mch_other".into());
+    other.made = SystemTime::now() + Duration::from_secs(3600);
+    fake.state().points.insert(other.id.clone(), other);
+    fake.state().restart("w0");
+    sleep(Duration::from_secs(20)).await;
+    running.abort();
+    assert!(recoveries(dir.path())[0].restarted);
+    assert!(fake.state().points.contains_key("pnt_other"));
+}
+
 /// In strict mode, the writes that were confirmed are in the point that is kept. The machine restarts at every moment.
 #[test]
 fn a_restart_in_strict_mode_loses_no_confirmed_write() {
