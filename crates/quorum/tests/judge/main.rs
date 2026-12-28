@@ -21,7 +21,7 @@ fn a_good_run_passes() {
         judged.promises.map(|verdict| verdict.to_string()),
         [
             "pass: All 3 writes confirmed before the snapshot are there, and the memory was kept.",
-            "pass: 2 writes of the old copy survived with every earlier write of their client.",
+            "pass: 4 writes of the old copy survived, each with all the earlier ones of its client.",
             "pass: The new copy has all 2 writes confirmed after the power-off. The old worker came back without a machine, \
              and no other copy took 1 write sent to the old address.",
             "pass: The first good answer came 10.6 s after the fault.",

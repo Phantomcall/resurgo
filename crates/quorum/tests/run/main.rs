@@ -1,0 +1,15 @@
+//! Whole runs on this computer. The cluster is only a pretence, but the demo service, the load clients and everything of
+//! Quorum are real: a power cut really ends the service, and the new copy really starts from an older copy of its files.
+
+mod broken_off;
+mod clean_later;
+mod cluster;
+mod demo;
+mod judged;
+mod left;
+mod leftover;
+mod lifeline;
+mod ready;
+mod replay;
+mod tested;
+mod virtax;

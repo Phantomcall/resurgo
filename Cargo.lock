@@ -1097,9 +1097,17 @@ dependencies = [
 name = "resurgo-quorum"
 version = "0.1.0"
 dependencies = [
+ "anyhow",
  "axum",
+ "clap",
+ "http-body-util",
+ "hyper",
+ "hyper-util",
+ "jiff",
  "resurgo-kv-demo",
+ "resurgo-lifeline",
  "resurgo-load",
+ "resurgo-report",
  "serde",
  "serde_json",
  "tempfile",

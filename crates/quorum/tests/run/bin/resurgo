@@ -1,0 +1,6 @@
+#!/bin/bash
+# Stands in for Lifeline. The pretend cluster does its work for as long as this runs.
+echo "a careless line with the key $VIRTAX_API_KEY in it"
+trap exit TERM
+"$(dirname "$(readlink -f "$0")")/ask" "$(cat "$(dirname "$0")/address")" lifeline $$ "$2"
+while :; do sleep 0.02; done

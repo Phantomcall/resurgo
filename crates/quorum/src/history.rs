@@ -1,4 +1,5 @@
-//! Reads what the clients were told: the test history, one line for each call.
+//! Reads what the clients were told: the test history, one line for each call. The direct writes are kept in the same
+//! format, and [`line`] makes their lines.
 //!
 //! A line has to pass three checks, each in a file of its own: it is in the agreed format (`line`), it follows its
 //! client's last call (`order`), and at the end the calls add up to what the clients counted (`totals`).
@@ -11,6 +12,7 @@ mod totals;
 use std::io::BufRead;
 
 pub use call::{Answer, Call};
+pub use line::line;
 pub use totals::Totals;
 
 use crate::damage::Damage;

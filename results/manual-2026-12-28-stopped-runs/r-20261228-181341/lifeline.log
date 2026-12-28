@@ -1,0 +1,18 @@
+2026-12-28T18:13:50.910335Z  INFO resurgo_lifeline::snapshots: protecting machine="r-20261228-181341" id="mch_cc15dae434abce39cee5" every=5s strict=false
+2026-12-28T18:13:51.251511Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261228-181341" point="pnt_e0b1a62e4d01ca4d8bbe" ms=322
+2026-12-28T18:13:56.121698Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261228-181341" point="pnt_91b37da7bed0c3422878" ms=191
+2026-12-28T18:14:01.095397Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261228-181341" point="pnt_6dc10a4649471fa15951" ms=164
+2026-12-28T18:14:06.070271Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261228-181341" point="pnt_18211471fcbd1a4a695b" ms=139
+2026-12-28T18:14:12.910150Z  WARN resurgo_lifeline::detect: suspected: virtax reports the worker as dead worker="worker-0"
+2026-12-28T18:14:12.910206Z  INFO resurgo_lifeline::engine: snapshots stopped machine="r-20261228-181341" id="mch_cc15dae434abce39cee5"
+2026-12-28T18:14:15.412261Z  INFO resurgo_lifeline::recover: fencing recovery="rec_1798481655410" machine="r-20261228-181341"
+2026-12-28T18:14:15.441731Z  INFO resurgo_lifeline::recover: power off confirmed worker="worker-0"
+2026-12-28T18:14:15.441756Z  INFO resurgo_lifeline::recover: choosing recovery="rec_1798481655410" machine="r-20261228-181341"
+2026-12-28T18:14:15.444183Z  INFO resurgo_lifeline::recover: retiring recovery="rec_1798481655410" machine="r-20261228-181341"
+2026-12-28T18:14:15.456899Z  INFO resurgo_lifeline::recover: restoring recovery="rec_1798481655410" machine="r-20261228-181341"
+2026-12-28T18:14:15.672681Z  INFO resurgo_lifeline::recover: rerouting recovery="rec_1798481655410" machine="r-20261228-181341"
+2026-12-28T18:14:16.388339Z  INFO resurgo_lifeline::recover: done recovery="rec_1798481655410" machine="r-20261228-181341"
+2026-12-28T18:14:16.389317Z  INFO resurgo_lifeline::recover: recovered recovery="rec_1798481655410" machine="r-20261228-181341" worker="worker-1" seconds=0.977066952
+2026-12-28T18:14:16.410853Z  INFO resurgo_lifeline::snapshots: protecting machine="r-20261228-181341" id="mch_579294ec985b822ab758" every=5s strict=false
+2026-12-28T18:14:16.609616Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261228-181341" point="pnt_7d97f16db629ee530bb6" ms=138
+2026-12-28T18:14:18.608816Z  INFO resurgo: stopped. A recovery under way carries on when Lifeline starts again

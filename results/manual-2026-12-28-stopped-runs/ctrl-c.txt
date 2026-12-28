@@ -1,0 +1,58 @@
+worker-0: 0 machines in its kernel
+worker-1: 1 machines in its kernel
+[18:11:26.856] run r-20261228-181126, Quorum is process 958
+[18:12:12.518] sent INT. In virtax at that moment: mch_eff1c88a2d4ce0f0b913 on worker-1 stopped (new copy)
+[18:12:12.527]   mch_eff1c88a2d4ce0f0b913 on worker-1 stopped (new copy)
+[18:12:12.787]   mch_eff1c88a2d4ce0f0b913 on worker-1 stopped (new copy)
+[18:12:13.046]   mch_eff1c88a2d4ce0f0b913 on worker-1 running (new copy)
+[18:12:13.307]   mch_eff1c88a2d4ce0f0b913 on worker-1 running (new copy)
+[18:12:13.567]   mch_eff1c88a2d4ce0f0b913 on worker-1 running (new copy)
+[18:12:13.826]   mch_eff1c88a2d4ce0f0b913 on worker-1 running (new copy)
+[18:12:14.084]   mch_eff1c88a2d4ce0f0b913 on worker-1 running (new copy)
+[18:12:14.343]   mch_eff1c88a2d4ce0f0b913 on worker-1 running (new copy)
+[18:12:14.608]   mch_eff1c88a2d4ce0f0b913 on worker-1 running (new copy)
+[18:12:14.866]   mch_eff1c88a2d4ce0f0b913 on worker-1 running (new copy)
+[18:12:15.123]   mch_eff1c88a2d4ce0f0b913 on worker-1 running (new copy)
+[18:12:15.381]   mch_eff1c88a2d4ce0f0b913 on worker-1 running (new copy)
+[18:12:29.158] Quorum ended with 2
+[18:12:29.160] right after:
+nothing left behind or missing
+worker-0: 0 machines in its kernel
+worker-1: 1 machines in its kernel
+[18:13:31.151] a minute later:
+nothing left behind or missing
+worker-0: 0 machines in its kernel
+worker-1: 1 machines in its kernel
+ctl-0 on
+worker-0 on
+worker-1 on
+no Quorum or Lifeline left running
+== Quorum said
+[18:11:26] run r-20261228-181126: making a machine on worker-0
+[18:11:38] it is protected. The clients write, and the fault comes in 18.1 s
+[18:11:56] worker-0 is off. Now Lifeline is alone
+[18:12:12] removing what this run made
+Error: run r-20261228-181126 broke off, so it has no verdict: it was stopped by hand
+== saved
+broke-off.txt
+direct.jsonl
+history.jsonl
+host.jsonl
+lifeline.log
+lifeline.toml
+moments.json
+plan.json
+probe.jsonl
+it was stopped by hand
+== Lifeline's log
+18:11:51.613891Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261228-181126" point="pnt_053b9c14ae22c979af2c" ms=168
+18:11:56.634593Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261228-181126" point="pnt_6685538d46978fc965d3" ms=189
+18:12:10.427175Z  WARN resurgo_lifeline::detect: suspected: virtax reports the worker as dead worker="worker-0"
+18:12:10.427239Z  INFO resurgo_lifeline::engine: snapshots stopped machine="r-20261228-181126" id="mch_1b0a9ee99b5bb0bd65b2"
+18:12:12.428766Z  INFO resurgo_lifeline::recover: fencing recovery="rec_1798481532427" machine="r-20261228-181126"
+18:12:12.465222Z  INFO resurgo_lifeline::recover: power off confirmed worker="worker-0"
+18:12:12.465250Z  INFO resurgo_lifeline::recover: choosing recovery="rec_1798481532427" machine="r-20261228-181126"
+18:12:12.467949Z  INFO resurgo_lifeline::recover: retiring recovery="rec_1798481532427" machine="r-20261228-181126"
+18:12:12.482394Z  INFO resurgo_lifeline::recover: restoring recovery="rec_1798481532427" machine="r-20261228-181126"
+0
+FINISHED

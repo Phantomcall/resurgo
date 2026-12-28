@@ -2,10 +2,12 @@
 
 use std::fmt;
 
+use serde::{Deserialize, Serialize};
+
 use super::call::Answer;
 
 /// How many calls ended in each way. The load clients count them too, and say so when they are done.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Totals {
     pub confirmed: u64,
     pub failed: u64,
@@ -13,7 +15,7 @@ pub struct Totals {
 }
 
 impl Totals {
-    pub(super) fn add(&mut self, answer: Answer) {
+    pub fn add(&mut self, answer: Answer) {
         match answer {
             Answer::Confirmed { .. } => self.confirmed += 1,
             Answer::Failed => self.failed += 1,

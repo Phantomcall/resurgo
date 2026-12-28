@@ -16,20 +16,21 @@ pub(super) fn check(evidence: &Evidence, writes: Option<&[Write]>) -> Verdict {
     }
     // Each client's writes come in the order of their numbers, so one pass is enough.
     let mut first_lost: HashMap<&str, &Write> = HashMap::new();
-    let mut checked = 0;
+    let (mut survived, mut had_earlier) = (0, false);
     for write in writes.iter().filter(|write| write.from_old) {
         if write.lost() {
             first_lost.entry(write.client).or_insert(write);
         } else if let Some(lost) = first_lost.get(write.client) {
             return Verdict::fail(format!("A hole: {lost}, but its later write {} is there.", write.seq));
-        } else if write.seq > 1 {
-            checked += 1;
+        } else {
+            survived += 1;
+            had_earlier |= write.seq > 1;
         }
     }
-    if checked == 0 {
+    if !had_earlier {
         return Verdict::not_run(
             "No write of the old copy survived that had an earlier one, so there was no place for a hole.",
         );
     }
-    Verdict::pass(format!("{checked} writes of the old copy survived with every earlier write of their client."))
+    Verdict::pass(format!("{survived} writes of the old copy survived, each with all the earlier ones of its client."))
 }

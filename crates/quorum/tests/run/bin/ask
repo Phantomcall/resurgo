@@ -1,0 +1,6 @@
+#!/bin/bash
+# Asks the pretend cluster of a test: ask <its address> <program> <words...>. Says what that program would say.
+answer=$(printf '%s\n' "${@:3}" | curl -sS --data-binary @- -w '\n%{http_code}' "http://$1/$2") || exit 1
+text=${answer%$'\n'*}
+[ "${answer##*$'\n'}" = 200 ] || { echo "$text" >&2; exit 1; }
+echo "$text"
