@@ -2,7 +2,7 @@
 set -e
 modprobe nvmet; modprobe nvmet-tcp
 C=/sys/kernel/config/nvmet; Q=nqn.2026-12.resurgo:pool
-[ -d $C/subsystems/$Q ] && exit 0
+[ -e $C/ports/1/subsystems/$Q ] && exit 0   # the last thing made below, so all of it is there
 mkdir $C/subsystems/$Q; echo 1 > $C/subsystems/$Q/attr_allow_any_host
 N=$C/subsystems/$Q/namespaces/1; mkdir $N
 dev=$(lsblk -bdno NAME,SIZE | awk '$2==214748364800{print $1}')

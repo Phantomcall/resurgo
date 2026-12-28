@@ -8,4 +8,9 @@ Host 10.77.0.*
   UserKnownHostsFile /dev/null
   LogLevel ERROR
 Y
-grep -q config.resurgo ~/.ssh/config 2>/dev/null || { printf 'Include config.resurgo\n' | cat - ~/.ssh/config 2>/dev/null > /tmp/c || true; mv /tmp/c ~/.ssh/config; chmod 600 ~/.ssh/config; }
+if ! grep -q config.resurgo ~/.ssh/config 2>/dev/null; then
+  new=$(mktemp ~/.ssh/config.XXXXXX)      # takes the place of the old file only once it is complete
+  echo 'Include config.resurgo' > $new
+  [ ! -f ~/.ssh/config ] || cat ~/.ssh/config >> $new
+  mv $new ~/.ssh/config
+fi
