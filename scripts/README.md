@@ -31,14 +31,18 @@ The numbered scripts are short lists. Each line in them loads one file, which do
 
 | Folder | What is in it |
 |---|---|
-| `lib/` | What the scripts share: names, the virtax version, how to reach the servers and `vx` |
+| `lib/` | What the scripts share: names, the virtax version, how to reach the servers and `vx`, and the wait for the servers |
 | `steps/` | The jobs of `1-servers.sh` and `2-virtax.sh`, such as `network.sh` and `storage.sh` |
-| `gate1/` | The parts of `3-gate1.sh`, and `app.py`, the small machine that it protects |
+| `gate1/` | The parts of `3-gate1.sh`, one file for each of its three checks, and `app.py`, the small machine that it protects |
+| `tests/` | `checks.sh` tries those checks on made-up results, such as a machine that never comes back. It needs no cluster and changes nothing. |
 
 So when `2-virtax.sh` stops after `shared storage`, look in `steps/storage.sh`. The pieces are not made to run alone: they use what the ones before them set.
 
 ## Good to know
 
+- `3-gate1.sh` ends without an error only if the machine answers again, with the same memory, and exactly one copy runs, on worker-1. Its last line says `GATE 1 PASSED` or `GATE 1 FAILED`.
+- `2-virtax.sh` stops at a server that isn't ready, and says which one and where to look.
+- Ubuntu's automatic updates are off in the three servers, so that none starts in the middle of a test.
 - `3-gate1.sh` is a test script, not Lifeline. It protects one machine, and it doesn't handle a failure in the middle of a recovery.
 - `dead_after` is 15 seconds on purpose. Workers report every 10 seconds, so a lower value marks healthy workers as dead.
 - `./watch 10.77.0.100:30001 [history.jsonl]` shows a power cut from the outside, one line a second: whether the [demo service](../crates/kv-demo/README.md) answers, and whether it still has its memory. Start it before the power cut. We film our video with it.

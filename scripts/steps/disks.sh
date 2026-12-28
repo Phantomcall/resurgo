@@ -12,6 +12,8 @@ packages: [linux-image-generic, linux-headers-generic]
 bootcmd: ["sysctl -w net.ipv4.conf.all.rp_filter=2"]
 write_files:
   - {path: /etc/sysctl.d/99-rp.conf, content: "net.ipv4.conf.all.rp_filter=2\n"}
+  # Ubuntu must not update itself in the middle of a test.
+  - {path: /etc/apt/apt.conf.d/99-no-automatic-updates, content: "APT::Periodic::Enable \"0\";\n"}
 Y
   local extra=""; [ $n = ctl-0 ] && extra=", 10.77.0.11/24, 10.77.0.100/24"
   cat > $n.net <<Y
