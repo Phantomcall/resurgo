@@ -116,7 +116,9 @@ target/release/resurgo status            # after half a minute, it runs on worke
 
 ### Open the control room
 
-You need Node 24, but no cluster to watch the recorded power cut:
+**[See it in your browser](https://phantomcall.github.io/resurgo/)**, with nothing to install: the recorded power cut, and every saved run.
+
+To run it yourself, you need Node 24. The recorded power cut needs no cluster:
 
 ```bash
 cd web && npm install && npm run dev     # then open http://localhost:7610/#/recording

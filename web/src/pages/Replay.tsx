@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { Steps } from "../parts/Steps.tsx";
+import { ONLINE, REPOSITORY } from "../online.ts";
 import type { Playback } from "../playback.ts";
 import { to } from "../route.ts";
 import { list, tell } from "../words.ts";
@@ -27,10 +28,12 @@ export function Replay({ playback, recorded }: { playback: Playback; recorded: b
           {script.marks.map((m, n) => <i key={n} style={{ left: `calc(4px + ${m / script.length} * (100% - 8px))` }} />)}
         </div>
         <p>
-          {recorded
+          {ONLINE
+            ? "When a virtax server dies, Resurgo brings its machines back on another one, with their memory. This is a real power cut from 26 December, slowed down. The step times are Resurgo’s own records."
+            : recorded
             ? "A real power cut from 26 December, slowed down. Resurgo noticed it and moved both machines by itself. The step times are its own records. The two eye machines were only there to watch."
             : "Slowed down so you can follow it. The step times are real."}
-          {" "}<a href={to("recoveries")}>All recoveries</a>
+          {" "}{ONLINE ? <a href={REPOSITORY}>Run it yourself</a> : <a href={to("recoveries")}>All recoveries</a>}
         </p>
       </div>
       <Table live={live} now={now} ages={script.ages} />

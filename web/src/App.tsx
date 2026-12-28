@@ -8,13 +8,16 @@ import { Replay } from "./pages/Replay.tsx";
 import { Mark } from "./parts/Mark.tsx";
 import { Stage } from "./cube/Stage.tsx";
 import { useLight } from "./cube/useLight.ts";
+import { ONLINE } from "./online.ts";
 import { Playback } from "./playback.ts";
 import { recording, script, together } from "./replay.ts";
 import { to, useRoute } from "./route.ts";
 import type { View } from "./cube/follow.ts";
 import { age } from "./words.ts";
 
-const PLACES = [["overview", "Overview"], ["recoveries", "Recoveries"], ["evidence", "Evidence"]] as const;
+const PLACES = ONLINE
+  ? [["recording", "A power cut"], ["evidence", "Evidence"]] as const
+  : [["overview", "Overview"], ["recoveries", "Recoveries"], ["evidence", "Evidence"]] as const;
 const LESS = "(prefers-reduced-motion: reduce)";
 
 function useStill() {
@@ -51,7 +54,7 @@ export function App() {
     return { live: news, now: clusterNow(news, Date.now()), ages: true, down };
   }, [playback, down]);
 
-  const place = route.page === "recording" ? "recoveries" : route.page;
+  const place = route.page === "recording" && !ONLINE ? "recoveries" : route.page;
   useEffect(() => {
     document.title = `${playback ? "Replay" : PLACES.find(([p]) => p === place)![1]}, Resurgo`;
     scrollTo(0, 0);
@@ -61,7 +64,7 @@ export function App() {
     <div className="room" data-flat={flat || undefined} data-page={down ? "book" : "scene"}>
       <Stage subject={playback ? `replay ${wanted}` : "live"} read={read} tick={useCallback((dt: number) => playback?.tick(dt), [playback])} still={still} light={light} onFail={setFlat} />
       <header>
-        <a className="name" href={to("overview")} aria-label="Resurgo, overview">Resurgo</a>
+        <a className="name" href={to("overview")} aria-label={ONLINE ? "Resurgo, start" : "Resurgo, overview"}>Resurgo</a>
         <nav aria-label="Main">
           {PLACES.map(([page, name]) => <a key={page} href={to(page)} aria-current={place === page ? "page" : undefined}>{name}</a>)}
         </nav>
