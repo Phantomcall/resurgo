@@ -1878,3 +1878,73 @@ async fn a_lack_of_room_is_known_before_the_worker_dies() {
     let none = lacking().await;
     assert!(none.len() == 2 && none[0].1.contains("no other worker"), "{none:?}");
 }
+
+thread_local! {
+    /// What was logged on this thread. Every test has a thread of its own.
+    static LOG: std::cell::RefCell<Vec<u8>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+struct Here;
+
+impl std::io::Write for Here {
+    fn write(&mut self, text: &[u8]) -> std::io::Result<usize> {
+        LOG.with_borrow_mut(|log| log.write(text))
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+/// What Lifeline logs in this much simulated time, line by line.
+async fn logged(fake: &Fake, dir: &Path, seconds: u64) -> Vec<String> {
+    // One logger for all tests: with one for each, tracing loses lines when tests run at the same time.
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| tracing_subscriber::fmt().with_ansi(false).with_writer(|| Here).init());
+    LOG.take();
+    lifeline(fake, dir, seconds).await;
+    String::from_utf8(LOG.take()).unwrap().lines().map(Into::into).collect()
+}
+
+/// The worker dies while no other has room. The log warned before, and does not call that room when it happens.
+#[tokio::test(start_paused = true)]
+async fn the_log_warns_once_and_does_not_take_it_back_when_the_worker_dies() {
+    let (fake, dir) = (cluster().0, state_dir());
+    fake.state().workers.get_mut("w1").unwrap().room = Some(100 * fake::MIB);
+    let later = fake.clone();
+    tokio::spawn(async move {
+        sleep(Duration::from_secs(30)).await;
+        later.state().cut_power("w0");
+    });
+    let log = logged(&fake, dir.path(), 90).await;
+    let count = |words: &str| log.iter().filter(|line| line.contains(words)).count();
+    assert_eq!(count("shop would not come back if w0 died"), 1, "{log:#?}");
+    assert_eq!(count("no healthy worker has room"), 1, "{log:#?}");
+    assert_eq!(count("has room for it again"), 0, "{log:#?}");
+}
+
+/// After a recovery on two workers there is nowhere left to go, until the dead worker is back.
+#[tokio::test(start_paused = true)]
+async fn after_a_recovery_a_dead_worker_is_no_room() {
+    let (fake, dir) = (cluster().0, state_dir());
+    let config = setting(&fake, dir.path()).config.clone();
+    fake.state().cut_power("w0");
+    let log = logged(&fake, dir.path(), 60).await;
+    assert_eq!(log.iter().filter(|line| line.contains("shop would not come back if w1 died")).count(), 1, "{log:#?}");
+    let shop = Status::read(&fake, &config).await.unwrap().machines.remove(0);
+    assert!(shop.state == State::Protected && shop.no_room.is_some(), "{shop:?}");
+}
+
+/// Machines that share a name are not restored, so they take no room from the others.
+#[tokio::test(start_paused = true)]
+async fn machines_that_share_a_name_take_no_room() {
+    let (fake, dir) = (cluster().0, state_dir());
+    let config = setting(&fake, dir.path()).config.clone();
+    fake.state().workers.get_mut("w1").unwrap().room = Some(1000 * fake::MIB);
+    for _ in 0..2 {
+        let cart = fake.state().add_machine("cart", "w0");
+        fake.state().machines.get_mut(&cart).unwrap().memory = 600 * fake::MIB;
+    }
+    let machines = Status::read(&fake, &config).await.unwrap().machines;
+    assert!(machines.iter().all(|one| one.no_room.is_none()), "{machines:?}");
+}

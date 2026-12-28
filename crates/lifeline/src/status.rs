@@ -76,13 +76,15 @@ impl Status {
         let machines = cluster.machines().await.map_err(ask("cannot list the machines"))?;
         let workers = cluster.workers().await.map_err(ask("cannot list the workers"))?;
         let protected: Vec<_> = machines.iter().filter(|machine| machine.is_protected()).collect();
-        let no_room = room::lacking(&workers, &protected);
         let mut rows = BTreeMap::new();
         let mut same_name: BTreeMap<_, usize> = BTreeMap::new();
-        for machine in protected {
-            rows.insert(machine.name.as_str(), Some(machine));
+        for machine in &protected {
+            rows.insert(machine.name.as_str(), Some(*machine));
             *same_name.entry(machine.name.as_str()).or_default() += 1;
         }
+        // Lifeline restores none of those that share a name, so they take no room.
+        let alone: Vec<_> = protected.into_iter().filter(|machine| same_name[machine.name.as_str()] == 1).collect();
+        let no_room = room::lacking(&workers, &alone);
         // A recovery that failed late has no machine to show for it.
         for one in latest.values().filter(|one| one.is_running() || one.blocks()) {
             rows.entry(&one.machine).or_insert(None);

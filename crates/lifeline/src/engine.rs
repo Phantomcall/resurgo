@@ -215,7 +215,10 @@ impl<C: Cluster, P: Power> Engine<C, P> {
         let changed = self.no_room.look(Instant::now(), &lacking);
         for machine in machines.iter().filter(|machine| changed.contains(&machine.id)) {
             let Some(problem) = lacking.get(machine.id.as_str()) else {
-                tracing::info!(machine = machine.name, "another worker has room for it again");
+                // Once its own worker looks dead, nothing is known about room any more.
+                if workers.iter().any(|worker| worker.alive && Some(&worker.name) == machine.worker.as_ref()) {
+                    tracing::info!(machine = machine.name, "another worker has room for it again");
+                }
                 continue;
             };
             tracing::warn!(
