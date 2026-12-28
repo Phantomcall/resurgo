@@ -29,7 +29,8 @@ It fits in 80 columns, and says the same without colour. Set `NO_COLOR=1` to tur
 
 ## Good to know
 
-- Protected machines need names that differ. Points are found by the machine's name, because its id changes in a recovery.
+- Protected machines need names that differ. Points are found by the machine's name, because its id changes in a recovery. Machines that share a name are not protected, and `status` says so.
+- If a worker's protected machines would not all fit on the other healthy workers, the log warns and `status` shows which would not come back. Snapshots go on. The warning also comes when there is no other healthy worker, so expect it after a recovery on two workers, until the dead one is back.
 - After it starts, or after it lost sight of the control server, Lifeline waits 15 seconds before it believes that a worker is dead. The worker may just not have reported yet.
 - While virtax cannot be reached, a recovery waits and then carries on. While every worker looks dead, no power is cut.
 - After a recovery that failed, no new snapshots are taken, because they would push out the good ones. `status` says why it failed and what to do.

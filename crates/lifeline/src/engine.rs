@@ -16,6 +16,7 @@ use crate::detect::{AWAY, Detector};
 use crate::journal::{Outcome, Recovery, Step, StepAt};
 use crate::power::Power;
 use crate::recover::{self, Context};
+use crate::room;
 use crate::snapshots::{self, Restarted};
 
 const LOOK_EVERY: Duration = Duration::from_millis(500);
@@ -54,6 +55,7 @@ pub struct Engine<C, P> {
     /// The snapshot loop of each machine, by name, with the machine's id and whether it is in strict mode.
     snapshots: BTreeMap<String, (String, bool, JoinHandle<Restarted>)>,
     warned: BTreeSet<String>,
+    no_room: room::Watch,
 }
 
 impl<C, P> Drop for Engine<C, P> {
@@ -74,6 +76,7 @@ impl<C: Cluster, P: Power> Engine<C, P> {
             running: JoinSet::new(),
             snapshots: BTreeMap::new(),
             warned: BTreeSet::new(),
+            no_room: room::Watch::default(),
             context,
         };
         for recovery in engine.context.journal.load()? {
@@ -154,6 +157,7 @@ impl<C: Cluster, P: Power> Engine<C, P> {
             }
         }
         self.requests(&machines).await;
+        self.room(&workers, &protected);
         let labelled: Vec<_> = machines.iter().filter(|machine| machine.is_protected()).collect();
         self.snapshot(&workers, &protected, &labelled).await;
         Ok(())
@@ -201,6 +205,28 @@ impl<C: Cluster, P: Power> Engine<C, P> {
             }
         }
         protected
+    }
+
+    /// Warns once when a machine could not come back if its worker died, and says when it could again.
+    fn room(&mut self, workers: &[Worker], protected: &[Machine]) {
+        let settled = |machine: &&Machine| !self.latest.get(&machine.name).is_some_and(Recovery::is_running);
+        let machines: Vec<_> = protected.iter().filter(settled).collect();
+        let lacking = room::lacking(workers, &machines);
+        let changed = self.no_room.look(Instant::now(), &lacking);
+        for machine in machines.iter().filter(|machine| changed.contains(&machine.id)) {
+            let Some(problem) = lacking.get(machine.id.as_str()) else {
+                tracing::info!(machine = machine.name, "another worker has room for it again");
+                continue;
+            };
+            tracing::warn!(
+                machine = machine.name,
+                "{} would not come back if {} died: {}. Next: {}",
+                machine.name,
+                machine.worker.as_deref().unwrap_or("its worker"),
+                problem.reason,
+                problem.advice
+            );
+        }
     }
 
     /// After a recovery that failed, new snapshots would push out the points that a person may still want. They may go

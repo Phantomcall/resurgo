@@ -246,6 +246,17 @@ impl Screen {
             out += "\n";
             out += &self.details(view, every);
         }
+        for machine in &status.machines {
+            let Some(problem) = &machine.no_room else { continue };
+            let worker = machine.worker.as_deref().unwrap_or("its worker");
+            let _ = writeln!(
+                out,
+                "\n{}",
+                self.paint(Tone::Wait, &format!("{} would not come back if {worker} died", machine.name))
+            );
+            out += &self.labelled("Why:", &problem.reason);
+            out += &self.labelled("Next:", &problem.advice);
+        }
         let back: String = views.iter().filter_map(|view| view.came_back(now)).collect();
         if !back.is_empty() {
             out += "\n";
@@ -297,6 +308,12 @@ impl Screen {
                 let what = view.last.map_or_else(|| format!("{name} was not restored"), title);
                 self.trouble(&Trouble { why: reason(&problem.reason), ..Trouble::new(what, &problem.advice) })
             }
+            Kind::Shared => {
+                let Some(problem) = &view.machine.problem else { return String::new() };
+                head(Tone::Bad, &format!("{name} is not protected"))
+                    + &self.labelled("Why:", &problem.reason)
+                    + &self.labelled("Next:", &problem.advice)
+            }
             Kind::Recovering => {
                 let Some(last) = view.last else { return String::new() };
                 let so_far = last.steps.first().map_or(Duration::ZERO, |first| between(first.at, view.now));
@@ -344,6 +361,8 @@ impl Screen {
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum Kind {
     Failed,
+    /// Not protected, because another protected machine has its name.
+    Shared,
     Recovering,
     /// Protected, but the newest snapshot is old.
     Late,
@@ -358,7 +377,7 @@ impl Kind {
     fn tone(self) -> Tone {
         match self {
             Self::Good => Tone::Good,
-            Self::Failed => Tone::Bad,
+            Self::Failed | Self::Shared => Tone::Bad,
             _ => Tone::Wait,
         }
     }
@@ -386,6 +405,7 @@ impl<'a> View<'a> {
             State::Failed => Kind::Failed,
             State::Protected if quiet.is_some_and(|quiet| quiet > every + LATE) => Kind::Late,
             State::Protected => Kind::Good,
+            State::Unprotected if machine.problem.is_some() => Kind::Shared,
             // One that was paused is still on its worker.
             State::Unprotected if machine.worker.is_none() || made.is_some() => Kind::Off,
             State::Unprotected => Kind::Waiting,
@@ -447,7 +467,14 @@ mod tests {
             disks: Vec::new(),
             memory: 0,
         });
-        MachineStatus { name: name.to_owned(), worker: worker.map(Into::into), state, newest, problem: None }
+        MachineStatus {
+            name: name.to_owned(),
+            worker: worker.map(Into::into),
+            state,
+            newest,
+            problem: None,
+            no_room: None,
+        }
     }
 
     fn failed(name: &str, worker: Option<&str>, last: &Recovery) -> MachineStatus {
@@ -596,6 +623,31 @@ shop gets no new snapshots
         assert!(!shown(vec![on("shop", "worker-1", 34.0)], vec![]).contains("late"));
         let just_back = recovery(Outcome::Done, &[(Step::Suspected, 60.0), (Step::Done, 3.0)]);
         assert!(!shown(vec![on("shop", "worker-0", 66.0)], vec![just_back]).contains("late"), "it has just come back");
+    }
+
+    #[test]
+    fn a_shared_name_and_a_lack_of_room_say_what_to_do() {
+        let problem = |reason: &str, advice: &str| Some(Problem { reason: reason.into(), advice: advice.into() });
+        let shared = MachineStatus {
+            problem: problem("2 protected machines have this name", "rename all but one"),
+            ..machine("cart", None, State::Unprotected, Some(9.0))
+        };
+        let shop =
+            MachineStatus { no_room: problem("it needs 512 MiB", "add a worker"), ..on("shop", "worker-1", 3.0) };
+        let expected = "\
+MACHINE  WORKER    STATE        LAST SNAPSHOT
+cart     -         unprotected  9 s ago        pnt_9216323d979ab255d466
+shop     worker-1  protected    3 s ago        pnt_9216323d979ab255d466
+
+cart is not protected
+  Why:  2 protected machines have this name
+  Next: rename all but one
+
+shop would not come back if worker-1 died
+  Why:  it needs 512 MiB
+  Next: add a worker
+";
+        assert_eq!(shown(vec![shared, shop], vec![]), expected);
     }
 
     #[test]

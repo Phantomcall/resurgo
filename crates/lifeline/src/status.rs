@@ -4,10 +4,11 @@ use std::collections::BTreeMap;
 
 use anyhow::{Context, Result, anyhow};
 
-use crate::cluster::{Cluster, Failure, Phase, Point};
+use crate::cluster::{Cluster, Failure, PROTECT, Phase, Point};
 use crate::config::Config;
 use crate::journal::{Journal, Recovery};
 use crate::recover::usable;
+use crate::room;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum State {
@@ -40,13 +41,16 @@ pub struct Problem {
 #[derive(Clone, Debug)]
 pub struct MachineStatus {
     pub name: String,
-    /// None when it is on no worker, or when a recovery failed after the machine's record was removed.
+    /// None when it is on no worker, when a recovery failed after the machine's record was removed, or when several
+    /// machines have this name.
     pub worker: Option<String>,
     pub state: State,
     /// The newest ready point.
     pub newest: Option<Point>,
-    /// Only when the state is [`State::Failed`].
+    /// Why it is [`State::Failed`], or [`State::Unprotected`] when it shares its name.
     pub problem: Option<Problem>,
+    /// Why it could not come back if its worker died now. It can be protected all the same: snapshots go on.
+    pub no_room: Option<Problem>,
 }
 
 #[derive(Clone, Debug)]
@@ -70,9 +74,14 @@ impl Status {
             recoveries.iter().filter(|one| !one.refused).map(|one| (one.machine.as_str(), one)).collect();
         let ask = |what: &'static str| move |why: Failure| anyhow!("{why}").context(what);
         let machines = cluster.machines().await.map_err(ask("cannot list the machines"))?;
+        let workers = cluster.workers().await.map_err(ask("cannot list the workers"))?;
+        let protected: Vec<_> = machines.iter().filter(|machine| machine.is_protected()).collect();
+        let no_room = room::lacking(&workers, &protected);
         let mut rows = BTreeMap::new();
-        for machine in machines.iter().filter(|machine| machine.is_protected()) {
+        let mut same_name: BTreeMap<_, usize> = BTreeMap::new();
+        for machine in protected {
             rows.insert(machine.name.as_str(), Some(machine));
+            *same_name.entry(machine.name.as_str()).or_default() += 1;
         }
         // A recovery that failed late has no machine to show for it.
         for one in latest.values().filter(|one| one.is_running() || one.blocks()) {
@@ -84,19 +93,32 @@ impl Status {
             let points = cluster.points(name).await.map_err(ask("cannot list the snapshots"))?;
             let newest = usable(points).into_iter().next();
             let last = latest.get(name);
+            // Lifeline protects none of them, because it could not tell their snapshots apart.
+            let shared = same_name.get(name).copied().filter(|count| *count > 1);
             let state = match last {
                 Some(one) if one.is_running() => State::Recovering,
                 Some(one) if one.blocks() => State::Failed,
+                _ if shared.is_some() => State::Unprotected,
                 _ if newest.is_some() && machine.is_some_and(|machine| machine.phase == Phase::Running) => {
                     State::Protected
                 }
                 _ => State::Unprotected,
             };
-            let problem = last
+            let failed = last
                 .filter(|one| one.blocks())
                 .map(|one| Problem { reason: one.reason.clone().unwrap_or_default(), advice: one.advice() });
+            let problem = match (state, shared) {
+                (State::Unprotected, Some(count)) => Some(Problem {
+                    reason: format!("{count} protected machines have this name, so Lifeline protects none of them"),
+                    advice: format!("rename all but one, or take the label {PROTECT} off them"),
+                }),
+                _ => failed,
+            };
+            let machine = machine.filter(|_| shared.is_none());
+            let no_room = machine.filter(|_| state != State::Recovering).and_then(|one| no_room.get(one.id.as_str()));
             let worker = machine.and_then(|machine| machine.worker.clone());
-            machines.push(MachineStatus { name: name.to_owned(), worker, state, newest, problem });
+            let no_room = no_room.cloned();
+            machines.push(MachineStatus { name: name.to_owned(), worker, state, newest, problem, no_room });
         }
         Ok(Self { machines, recoveries })
     }

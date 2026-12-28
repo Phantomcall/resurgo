@@ -13,6 +13,7 @@ pub mod journal;
 pub mod power;
 pub mod proxy;
 pub mod recover;
+pub mod room;
 pub mod show;
 pub mod snapshots;
 pub mod status;

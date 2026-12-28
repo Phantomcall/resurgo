@@ -1656,13 +1656,14 @@ fn a_power_cut_soon_after_the_first_point_is_no_restart() {
 }
 
 /// The newest point was not checked for a restart, so an older one that was is used first.
+/// The last good point is of a restored copy that is now gone, as after a recovery.
 #[tokio::test(start_paused = true)]
 async fn a_point_that_was_not_checked_comes_last() {
-    let (fake, shop, points) = cluster();
+    let (fake, _, points) = cluster();
     let dir = state_dir();
     let made = fake.state().points[&points[1]].made;
     let journal = Journal::open(dir.path()).unwrap();
-    journal.save_boot("shop", &shop, "a", (&points[1], made), 8).unwrap();
+    journal.save_boot("shop", "mch_new", "a", (&points[1], made), 8).unwrap();
     fake.state().cut_power("w0");
     lifeline(&fake, dir.path(), 60).await;
     whole(&fake, "from the checked point");
@@ -1797,4 +1798,83 @@ async fn status_says_what_a_person_has_to_know() {
     let gone = shop().await;
     assert_eq!((gone.state, gone.worker), (State::Failed, None), "it is still shown");
     running.abort();
+}
+
+/// The states that a recovery from start to end does not show.
+#[tokio::test(start_paused = true)]
+async fn status_tells_the_states_apart() {
+    let (fake, shop, points) = cluster();
+    let dir = state_dir();
+    let context = setting(&fake, dir.path());
+    let read = async || Status::read(&fake, &context.config).await.unwrap().machines;
+    let state = async || read().await.remove(0).state;
+    let other = fake.state().add_machine("other", "w1");
+    fake.state().machines.get_mut(&other).unwrap().labels.clear();
+    let [one] = &read().await[..] else { panic!("only machines with the label") };
+    assert_eq!(one.newest.as_ref().map(|point| &point.id), points.last());
+
+    // Neither a request that was turned down nor a failure that Lifeline gets over by itself needs a person.
+    let mut last = new_recovery(&context, &fake.state().machines[&shop].clone(), Timestamp::now(), None);
+    last.result = Outcome::Failed;
+    for (refused, may_retry) in [(true, false), (false, true)] {
+        (last.refused, last.may_retry) = (refused, may_retry);
+        context.journal.save(&last).unwrap();
+        let one = read().await.remove(0);
+        assert!(one.state == State::Protected && one.problem.is_none(), "{refused} {may_retry}: {one:?}");
+    }
+
+    fake.state().machines.get_mut(&shop).unwrap().phase = Phase::Stopped;
+    assert_eq!(state().await, State::Unprotected, "it does not run");
+    fake.state().machines.get_mut(&shop).unwrap().phase = Phase::Running;
+    fake.state().points.clear();
+    assert_eq!(state().await, State::Unprotected, "there is no snapshot");
+
+    // The old copy is gone, and the new one is not there yet.
+    last.result = Outcome::Running;
+    context.journal.save(&last).unwrap();
+    fake.state().machines.remove(&shop);
+    let one = read().await.remove(0);
+    assert_eq!((one.state, one.worker), (State::Recovering, None));
+}
+
+/// Lifeline protects neither, so `resurgo status` may not call them protected.
+#[tokio::test(start_paused = true)]
+async fn status_does_not_call_two_machines_with_one_name_protected() {
+    let (fake, dir) = (cluster().0, state_dir());
+    let other = fake.state().add_machine("shop", "w1");
+    let config = setting(&fake, dir.path()).config.clone();
+    let read = async || Status::read(&fake, &config).await.unwrap().machines;
+    let [one] = &read().await[..] else { panic!("one row for the name") };
+    assert_eq!((one.state, &one.worker), (State::Unprotected, &None));
+    assert!(one.problem.as_ref().unwrap().reason.contains("2 protected machines"));
+    fake.state().machines.get_mut(&other).unwrap().labels.clear();
+    let one = read().await.remove(0);
+    assert!(one.state == State::Protected && one.problem.is_none(), "{one:?}");
+}
+
+/// The warning comes before any failure, and only while there is a lack of room. Every machine of a worker has to fit.
+#[tokio::test(start_paused = true)]
+async fn a_lack_of_room_is_known_before_the_worker_dies() {
+    let (fake, dir) = (cluster().0, state_dir());
+    let config = setting(&fake, dir.path()).config.clone();
+    let lacking = async || {
+        let all = Status::read(&fake, &config).await.unwrap().machines;
+        all.into_iter().filter_map(|one| Some((one.name, one.no_room?.reason))).collect::<Vec<_>>()
+    };
+    let room = |mib: u64| fake.state().workers.get_mut("w1").unwrap().room = Some(mib * fake::MIB);
+    room(512);
+    assert_eq!(lacking().await, []);
+    room(511);
+    let [(name, reason)] = &lacking().await[..] else { panic!("shop does not fit") };
+    assert!(name == "shop" && reason.contains("needs 512 MiB") && reason.contains("511 MiB left, on w1"), "{reason}");
+
+    // Each of the two fits, but not both.
+    fake.state().add_machine("cart", "w0");
+    room(1023);
+    assert_eq!(lacking().await.len(), 1);
+    room(1024);
+    assert_eq!(lacking().await, []);
+    fake.state().workers.get_mut("w1").unwrap().open = false;
+    let none = lacking().await;
+    assert!(none.len() == 2 && none[0].1.contains("no other worker"), "{none:?}");
 }
