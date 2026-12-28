@@ -32,7 +32,7 @@ Isaac owns it, together with [`scripts/`](../../scripts/README.md) (Q1 to Q8 in 
 ## One run
 
 1. **Prepare.** Both workers are healthy. The demo service runs, is protected, and has ready snapshots.
-2. **Load.** Clients write numbered records and log every call. A probe asks the service for `GET /memory` every 200 ms, and waits 1 second at most.
+2. **Load.** Clients write numbered records and log every call. A probe asks the service for `GET /memory` every 200 ms, and waits 1 second at most. In strict mode, each client waits a random moment between writes (`--pause 1s`). Without it they all write at once, just before a snapshot, and a broken proxy goes unnoticed.
 3. **Break.** Quorum causes one fault, at the moment that the seed gives.
 4. **Wait.** Lifeline recovers with no help, or a time limit ends the run.
 5. **Read back.** Quorum asks the service for every write it still has.
@@ -160,7 +160,7 @@ From virtax 0.1.21's docs and source and our own scripts, read on 27 December. T
 
 **The old copy can probably be reached directly.** Only the cluster's own servers may open a connection to a machine's own address. The host is not one of them, so we ask from ctl-0.
 
-**A history compresses to a ninth.** One minute at 1,900 writes a second is 17 MB, or 1.9 MB compressed (measured on made-up lines in the same format). Over 40 runs that is still 76 MB. At 200 writes a second it would be about 8 MB.
+**A history compresses to a ninth.** One minute at 1,900 writes a second is 17 MB, or 1.9 MB compressed (measured on made-up lines in the same format). Over 40 runs that is still 76 MB. At 200 writes a second it would be about 8 MB. With `--pause 1s`, 8 clients write at most about 16 times a second, so size is no problem there.
 
 **Others judge as we plan to.** [Jepsen](https://github.com/jepsen-io/jepsen), the best-known tool of this kind, also tells confirmed, failed and unknown calls apart, and answers "unknown" when the data was never read back. It also reports writes that nobody sent. We should do that too.
 
@@ -172,7 +172,3 @@ On the cluster:
 2. Can ctl-0 write straight to the old copy?
 3. How far apart are the clocks of ctl-0 and the host, and does that change during a run?
 4. The rented host sometimes loses processor time, or its disk stops for seconds. One recovery took 65.7 s because of it. We will save `st` and `wa` from `vmstat` with every run. From which value on do we repeat a run, without hiding the first one?
-
-With the team:
-
-5. A way to slow the load clients down, so that 40 runs fit in git. `resurgo-load` has no option for it yet.
