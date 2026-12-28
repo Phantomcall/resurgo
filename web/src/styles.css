@@ -145,6 +145,10 @@ h2 { font: 600 32px/1.1 var(--display); }
 .scale { position: relative; height: 22px; }
 .scale i { position: absolute; top: 0; bottom: 0; }
 .line .steps { margin-top: 18px; }
+.broke { margin-top: 28px; color: var(--muted); }
+.broke ul { margin: 8px 0 0; padding: 0; list-style: none; }
+.broke li { display: flex; flex-wrap: wrap; gap: 0 16px; }
+.broke b { font-weight: 600; color: var(--text); }
 .bar { display: flex; align-items: center; justify-content: space-between; margin-top: 64px; }
 .bar label { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; }
 .bar input { width: 18px; height: 18px; accent-color: var(--good); }
@@ -197,11 +201,12 @@ h2 { font: 600 32px/1.1 var(--display); }
   .moves .time { margin: 8px 0 4px; }
   .moves .stopped { padding: 4px 0 0; }
   .runs, .runs :is(thead, tbody) { display: block; }
-  .runs tr { display: grid; grid-template-columns: 72px 1fr auto; align-items: baseline; gap: 0 12px; padding: 6px 12px 10px; }
+  /* A run's name is long, so it shares its line only with the time. The result and the fault come below. */
+  .runs tr { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 0 12px; padding: 6px 12px 10px; }
   .runs :is(thead, tbody) tr > * { height: auto; padding: 0; }
-  .runs :is(th, td):nth-child(4) { grid-area: 1 / 3; text-align: right; }
-  .runs td:nth-child(3) { grid-area: 2 / 2 / auto / span 2; margin-top: -8px; color: var(--muted); font-size: 16px; }
-  .runs thead th:nth-child(3), .runs :is(th, td):nth-child(n + 5) { display: none; }
+  .runs :is(th, td):nth-child(4) { grid-area: 1 / 2; text-align: right; }
+  .runs td:nth-child(3) { text-align: right; color: var(--muted); font-size: 16px; }
+  .runs thead th:is(:nth-child(2), :nth-child(3)), .runs :is(th, td):nth-child(n + 5) { display: none; }
   .runs td[colspan] { grid-column: 1 / -1; }
   .run { padding: 20px; }
   .found li { grid-template-columns: max-content 1fr; }

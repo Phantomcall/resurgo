@@ -6,7 +6,7 @@ use jiff::Timestamp;
 
 use crate::{
     Problem, README,
-    read::{Fault, Outcome, Run, Saved},
+    read::{BrokenOff, Fault, Outcome, Run, Saved},
     stats::{Spread, seconds, spread},
 };
 
@@ -50,7 +50,26 @@ fn or(value: Option<u64>, missing: &str) -> String {
     value.map_or_else(|| missing.to_owned(), seconds)
 }
 
-pub fn section(all: &[Run], counted_from: Timestamp) -> String {
+pub fn section(saved: &Saved, counted_from: Timestamp) -> String {
+    let mut out = results(&saved.runs, counted_from);
+    out.push_str(&broken_off(&saved.broken_off));
+    out
+}
+
+/// The runs without a verdict. Leaving them out would look as if we hid them.
+fn broken_off(runs: &[BrokenOff]) -> String {
+    if runs.is_empty() {
+        return String::new();
+    }
+    let (they, count) = if runs.len() == 1 { ("it has", "doesn't") } else { ("they have", "don't") };
+    let mut out = format!("\n{} broke off, so {they} no verdict and {count} count:\n\n", runs_word(runs.len()));
+    for BrokenOff { run, why } in runs {
+        let _ = writeln!(out, "- [`{run}`](results/{run}): {why}.");
+    }
+    out
+}
+
+fn results(all: &[Run], counted_from: Timestamp) -> String {
     let runs: Vec<_> = all.iter().filter(|r| r.counted).collect();
     let practice = all.len() - runs.len();
     let from = counted_from.strftime("%-d %B %Y, %H:%M UTC");
@@ -246,6 +265,12 @@ pub fn terminal(saved: &Saved) -> String {
         out.push_str("\nFailed:\n");
         for run in failed {
             let _ = writeln!(out, "  {}: {}", run.run, why(run));
+        }
+    }
+    if !saved.broken_off.is_empty() {
+        out.push_str("\nBroke off, so there is no verdict:\n");
+        for BrokenOff { run, why } in &saved.broken_off {
+            let _ = writeln!(out, "  {run}: {why}.");
         }
     }
     out

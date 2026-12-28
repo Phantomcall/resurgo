@@ -58,9 +58,9 @@ pub fn run(options: &Options) -> Result<String, Vec<Problem>> {
     let readme_path = options.root.join(README);
     let old_readme =
         fs::read_to_string(&readme_path).map_err(|e| vec![Problem::new(README, format!("Can't read it: {e}"))])?;
-    let section = tables::section(&saved.runs, options.counted_from);
+    let section = tables::section(&saved, options.counted_from);
     let readme = tables::insert(&old_readme, &section).map_err(|p| vec![p])?;
-    let evidence = evidence::json(&saved.runs, options.counted_from);
+    let evidence = evidence::json(&saved, options.counted_from);
 
     // Both files are ready before either is touched, so a problem never leaves half a report.
     let files = [(README, readme), (EVIDENCE, evidence)];
