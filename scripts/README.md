@@ -14,26 +14,37 @@ The scripts change the host: they install packages, add a network bridge and fir
 
 ## Run
 
-First, copy the scripts to `~/scripts` on the host. If that folder is already there, rename it, so that old files don't mix with new ones. From the root of this repository, use one of these:
+Steps 1 and 2 run on your laptop, and step 3 on the host. If the host is the computer in front of you, run `cp -r scripts ~/scripts` from the root of this repository and go to step 3.
+
+**1. On your laptop, copy the scripts to the host.** Do it from the root of this repository. If the host already has a `~/scripts`, rename that first, so that old files don't mix with new ones.
 
 ```bash
-cp -r scripts ~/scripts                            # the host is this computer
-scp -r scripts you@host:                           # the host is another computer
-boxd machine cp -r scripts MACHINE:/home/boxd/     # the host is a boxd machine
+scp -r scripts you@host:                           # any host
+boxd machine cp -r scripts MACHINE:/home/boxd/     # a boxd machine
 ```
 
-Then, on the host:
+**2. On your laptop, connect to the host.** After this, what you type runs on the host.
 
 ```bash
-tmux new -s build               # keeps the build running if your connection drops
-cd ~/scripts && ./build.sh      # everything, in about 8 minutes
+ssh you@host                       # any host
+boxd machine connect MACHINE       # a boxd machine
 ```
 
-If the connection drops, connect again and run `tmux attach -t build`.
+**3. On the host, build the cluster.** Run these one at a time:
+
+```bash
+tmux new -A -s build               # keeps the build running if your connection drops
+```
+
+```bash
+cd ~/scripts && ./build.sh         # everything, in 6 to 8 minutes
+```
+
+If the connection drops, connect again and run the `tmux` command again: it brings you back to the build. To scroll up in `tmux`, press `Ctrl`+`b`, then `[`. Press `q` to stop scrolling.
 
 `build.sh` checks the host before it changes anything, and says what is missing. Then it runs three scripts, and stops at the first one that fails. The last line says `BUILT` or `STOPPED`. Everything is in `~/cluster`, with what it printed in `build-….log`.
 
-You can also run the three yourself:
+You can also run the three yourself, on the host:
 
 ```bash
 ./1-servers.sh      # packages, Ubuntu image, network, disks (under a minute)
@@ -68,5 +79,6 @@ So when `2-virtax.sh` stops after `shared storage`, look in `steps/storage.sh`. 
 - `./watch 10.77.0.100:30001 [history.jsonl]` shows a power cut from the outside, one line a second: whether the [demo service](../crates/kv-demo/README.md) answers, and whether it still has its memory. Start it before the power cut. We film our video with it.
 - After the host was stopped, run `1-servers.sh`, then `power on` for `ctl-0`, `worker-0` and `worker-1`. In [David's tests](../results/manual-2026-12-26-lifeline/README.md), that had the cluster back in about 20 seconds.
 - To move to another virtax version, build a new cluster: `power off` all three servers, rename `~/cluster` to `~/cluster-old`, then run `build.sh`. It refuses to build over a cluster of another version, because we haven't tried to upgrade one in place.
+- If `boxd` often says `can't reach boxd.sh: its name doesn't resolve` while the rest of your internet works, your router may not answer all of its lookups. On Ubuntu, `sudo resolvectl dns CARD 1.1.1.1` on your laptop asks another server until you reconnect. `ip route show default` shows the name of your network card, after `dev`.
 - `power` looks for the cluster in `~/cluster`. Another user, or `sudo`, has another home folder, so set `CLUSTER_DIR` for them. Without it, `power` answers `unknown`, and Lifeline then restores nothing.
 - `~/cluster/virtax/.virtax-state` holds the cluster's keys. Never commit it.
