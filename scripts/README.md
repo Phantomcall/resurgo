@@ -25,6 +25,18 @@ The scripts expect to be in `~/scripts` on the host. They keep everything else i
 
 `run.sh` deletes the `shop-…` machines left by earlier tests, then runs `3-gate1.sh` and writes its output to `~/cluster/3.log`.
 
+## Where things are
+
+The numbered scripts are short lists. Each line in them loads one file, which does one job and says so in its first line.
+
+| Folder | What is in it |
+|---|---|
+| `lib/` | What the scripts share: names, the virtax version, how to reach the servers and `vx` |
+| `steps/` | The jobs of `1-servers.sh` and `2-virtax.sh`, such as `network.sh` and `storage.sh` |
+| `gate1/` | The parts of `3-gate1.sh`, and `app.py`, the small machine that it protects |
+
+So when `2-virtax.sh` stops after `shared storage`, look in `steps/storage.sh`. The pieces are not made to run alone: they use what the ones before them set.
+
 ## Good to know
 
 - `3-gate1.sh` is a test script, not Lifeline. It protects one machine, and it doesn't handle a failure in the middle of a recovery.
