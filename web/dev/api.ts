@@ -9,6 +9,7 @@
  *   npm run api -- restart the server restarts before virtax notices, so its machine loses its memory
  *   npm run api -- hand    nothing breaks: someone runs `resurgo restore`, the first time with a typo
  *   npm run api -- stopped someone stops a protected machine, and starts it again 20 seconds later
+ *   npm run api -- twins   two protected machines have the same name, so Lifeline protects neither
  *   npm run api -- blind   Resurgo loses sight of virtax, so the API only says why it has no news
  *   npm run api -- calm    nothing goes wrong
  *   npm run api -- empty   nothing is protected yet
@@ -68,7 +69,7 @@ const RETURNS = 12.5;
 const BOOTED = 10, NOTICED = 13;
 const CALM = 6;
 const AGAIN = 40;
-const SCENES = ["cut", "two", "stuck", "broken", "back", "restart", "hand", "stopped", "blind", "calm", "empty", "many"] as const;
+const SCENES = ["cut", "two", "stuck", "broken", "back", "restart", "hand", "stopped", "twins", "blind", "calm", "empty", "many"] as const;
 type Scene = (typeof SCENES)[number];
 type Recovery = { id: string; machine: string; from: string; to: string | null; point: string | null; result: string; reason: string | null; may_retry: boolean; refused: boolean; called_off: boolean; restarted: boolean; steps: { step: string; at: string }[] };
 
@@ -139,9 +140,17 @@ async function replay(scene: Scene) {
       const at = stopped ? every(cut - 7000, now, cut) : every(now < cut ? cut - 7000 : cut + 20_000, now);
       protectedOnes[0] = machine("shop", stopped ? null : "worker-0", at, stopped ? { state: "unprotected" } : {});
     }
+    if (scene === "twins") {
+      protectedOnes[0] = machine("shop", null, every(began - 3000, now, began), {
+        state: "unprotected", warning: "2 protected machines have this name, so Lifeline protects none of them. Next: rename all but one, or take the label resurgo/protect off them",
+      });
+    }
     /** Resurgo's own check of each server, once a second. worker-0 answers none from the power cut on. */
     const heard = (until = now) => iso(began + Math.floor((Math.min(now, until) - began) / 1000) * 1000);
     const silent = breaks && scene !== "hand" && now >= cut && !returned && !(scene === "restart" && now >= cut + BOOTED * 1000);
+    // The power control knows of a power cut within a second. In "back" only the network fails, and in "stuck" the control doesn't answer.
+    const pulled = now >= cut + 700 && (scene === "cut" || scene === "two" || scene === "broken" || (scene === "restart" && now < cut + 3000));
+    const power = pulled || off ? "off" : scene === "stuck" && now >= cut ? "unknown" : "on";
     const worker = (name: string) => ({ name, health: "alive", power: "on", last_heard_at: heard() });
     api.status({
       body: scene === "empty" ? { machines: [machine("scratch", "worker-0", null)], workers: [worker("worker-0"), worker("worker-1")] }
@@ -151,7 +160,7 @@ async function replay(scene: Scene) {
             machine(name, `worker-${n % 4}`, n > 7 ? null : every(began - n * 600 - 3000, now), name === "ledger" ? { strict: true } : {})),
         } : {
           machines: [...protectedOnes, machine("ledger", "worker-1", every(began - 3000, now), { strict: true }), machine("scratch", "worker-0", null)],
-          workers: [{ name: "worker-0", health: dead ? "dead" : "alive", power: !dead ? "on" : off ? "off" : "unknown", last_heard_at: heard(silent ? cut : now) }, worker("worker-1")],
+          workers: [{ name: "worker-0", health: dead ? "dead" : "alive", power, last_heard_at: heard(silent ? cut : now) }, worker("worker-1")],
         },
     });
     for (const r of running) if (r.result !== "running" && !past.some((p) => p.id === r.id)) past.push(r);

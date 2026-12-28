@@ -49,7 +49,7 @@ export function App() {
 
   const down = !playback && (route.page === "recoveries" || route.page === "evidence");
   const read = useCallback((): View => {
-    if (playback) return { live: playback.script.live(playback.t), now: playback.script.now(playback.t), ages: playback.script.ages, down, unseen: playback.script.unseen(playback.t) };
+    if (playback) return { live: playback.script.live(playback.t), now: playback.script.now(playback.t), ages: playback.script.ages, down };
     const news = liveNow();
     return { live: news, now: clusterNow(news, Date.now()), ages: true, down };
   }, [playback, down]);

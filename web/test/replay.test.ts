@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { facts } from "../src/cube/follow.ts";
 import type { Recovery } from "../src/live/contract.ts";
-import { recorded, script, together } from "../src/replay.ts";
+import { recorded, recording, script, together } from "../src/replay.ts";
 import { tell } from "../src/words.ts";
 
 test("a replay shows every step long enough to read, in order, with the real clock", () => {
@@ -18,7 +18,7 @@ test("a replay shows every step long enough to read, in order, with the real clo
 test("a replay shows the snapshot that was restored, if this page saw it", () => {
   const [r] = recorded as [Recovery], at = r.steps[0]!.at - 40_000;
   const film = script([r], { readyAt: new Map([[r.point!, at]]) });
-  for (const t of [0, film.length / 2, film.length]) assert.equal(facts({ live: film.live(t), now: film.now(t), ages: film.ages, down: false, unseen: null }).saved, at);
+  for (const t of [0, film.length / 2, film.length]) assert.equal(facts({ live: film.live(t), now: film.now(t), ages: film.ages, down: false }).saved, at);
   assert.equal(film.ages, false, "the snapshots after it are still not known");
 });
 
@@ -52,13 +52,23 @@ test("machines that lost the same server are replayed together", () => {
   assert.deepEqual(together(recorded, "missing"), []);
 });
 
+test("the recorded power cut says so before virtax notices, in the words of the live page", () => {
+  const film = recording(), said = (t: number) => tell(film.live(t), film.now(t), film.now(t), film.ages);
+  assert.notEqual(said(2.9).head, "worker-0 has lost its power.");
+  for (const t of [3.05, 8.9]) {
+    assert.equal(said(t).head, "worker-0 has lost its power.");
+    assert.equal(said(t).detail, "virtax hasn’t noticed, so it still calls the server running. The newest snapshots of shop-0 and shop-1 are already in the pool.");
+  }
+  assert.equal(said(9.1).head, "worker-0 looks dead.");
+});
+
 test("a replayed restore by hand keeps both servers running", () => {
   const asked: Recovery = { ...recorded[0]!, steps: recorded[0]!.steps.slice(1) };
   const film = script([asked]), seen = new Set<string>();
   for (let t = 0; t < film.length; t += 1 / 30) {
     const now = film.live(t);
     assert.ok(now.status!.workers.every((w) => w.health === "alive"));
-    seen.add(facts({ live: now, now: film.now(t), ages: false, down: false, unseen: film.unseen(t) }).power);
+    seen.add(facts({ live: now, now: film.now(t), ages: false, down: false }).power);
   }
   assert.deepEqual([...seen], ["on", "unsure"], "nobody cut any power, so the cube never goes dark");
   assert.equal(film.live(film.length).status!.machines[0]!.worker, "worker-1");

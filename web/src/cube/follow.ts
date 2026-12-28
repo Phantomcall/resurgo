@@ -1,15 +1,13 @@
 /** What the cube has to know, read from the cluster's answers. No movement and no drawing here. */
 import type { Live } from "../live/connection.ts";
 import type { Machine } from "../live/contract.ts";
-import { byHand, isOff, lostMemory, newest, serverOf, silentFor } from "../live/view.ts";
+import { asItIs, byHand, isOff, lostMemory, newest, serverOf, silentFor } from "../live/view.ts";
 import { type Mark, age, list, machineWords, snapshotWords } from "../words.ts";
 
 export type View = {
   live: Live; now: number; ages: boolean;
   /** Look down into the water, for the pages to read. */
   down: boolean;
-  /** Only in a replay: the server that has lost its power while virtax doesn't know it yet. */
-  unseen?: string | null;
 };
 export type Words = { name: string; mark: Mark; text: string };
 export type Facts = {
@@ -30,22 +28,22 @@ export type Facts = {
  * The cube is the memory of the machines that Resurgo protects. When something happens to some of them, it is about those.
  * If nothing is protected it shows whether the servers run, and there is nothing in the water.
  */
-export function facts({ live, now, ages, unseen }: View): Facts {
+export function facts({ live, now, ages }: View): Facts {
   const { status, recoveries } = live, contact = live.link === "live";
   if (!status) return { known: false, power: "unsure", saved: null, whole: true, top: null, low: null };
 
-  const server = (m: Machine) => status.workers.find((w) => w.name === m.worker);
+  const workers = status.workers.map((w) => asItIs(w, live)), server = (m: Machine) => workers.find((w) => w.name === m.worker);
   const recovery = (m: Machine) => recoveries.find((r) => r.machine === m.name && r.result === "running" && r.steps.length > 0);
   const broken = (m: Machine) => {
     const r = recovery(m);
     if (m.state === "unprotected" && isOff(m)) return false; // someone stopped it
-    return isOff(m) || (m.worker !== null && m.worker === unseen) || server(m)?.health === "dead" || m.state === "failed" || lostMemory(m.name, recoveries) !== null || (r ? !byHand(r) : m.state === "recovering");
+    return isOff(m) || server(m)?.health === "dead" || m.state === "failed" || lostMemory(m.name, recoveries) !== null || (r ? !byHand(r) : m.state === "recovering");
   };
   const quiet = (m: Machine) => { const w = server(m); return w !== undefined && silentFor(w, live) !== null; };
   const covered = status.machines.filter((m) => m.state !== "unprotected"), all = covered.length ? covered : status.machines;
   const down = all.filter(broken), moving = all.filter(recovery), silent = all.filter(quiet);
   const mine = [down, moving, silent, all].find((group) => group.length) ?? all;
-  const dead = status.workers.filter((w) => w.health === "dead" || w.name === unseen);
+  const dead = workers.filter((w) => w.health === "dead");
 
   const words = (): Omit<Words, "name"> => {
     if (!contact) return { mark: "wait", text: "Not known" };

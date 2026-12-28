@@ -1,7 +1,7 @@
 /** The words on the screen, worked out from the API's answers. No layout and no colour here. */
 import type { Live } from "./live/connection.ts";
 import type { Machine, Recovery, Step, Worker } from "./live/contract.ts";
-import { byHand, ending, isOff, lostMemory, showing, silentFor, snapshotAge, timings } from "./live/view.ts";
+import { blocked, byHand, ending, isOff, lostMemory, lostPower, showing, silentFor, snapshotAge, switchedOn, timings } from "./live/view.ts";
 
 /** Snapshots come every 5 seconds and take under one to be ready. Later than this, something is wrong. */
 export const LATE = 8;
@@ -35,6 +35,8 @@ export const stepWords = (r: Pick<Recovery, "machine" | "from" | "to">, hand = f
 });
 
 export function workerWords(w: Worker, live: Live): Said {
+  if (lostPower(w, live)) return { mark: "bad", text: "Power off" };
+  if (switchedOn(w, live)) return { mark: "wait", text: "Power is on again" };
   const silent = silentFor(w, live);
   if (silent !== null) return { mark: "wait", text: `No answer for ${age(silent)}` };
   if (w.health === "alive") return { mark: "good", text: "Running" };
@@ -46,6 +48,7 @@ export function machineWords(m: Machine, worker: Worker | undefined, starting: b
   if (lostMemory(m.name, recoveries)) return { mark: "bad", text: down ? "Down" : "Restarted, memory lost" };
   if (m.state === "failed") return { mark: "bad", text: "Not restored" };
   if (m.state === "recovering") return { mark: "wait", text: "Recovering" };
+  if (blocked(m)) return { mark: "wait", text: "Not protected, with a warning" };
   if (m.state === "unprotected" && isOff(m)) return { mark: "none", text: "Not running" };
   if (m.state === "unprotected") return down ? { mark: "bad", text: "Down, no snapshot" } : { mark: "none", text: "Not protected" };
   if (down) return { mark: "bad", text: "Down" };
@@ -89,6 +92,9 @@ const stoppedAt = (r: Recovery): Step | null => timings(r, 0).steps.find((s) => 
 
 /** Virtax's own message can be empty, and then Lifeline's sentence ends in a colon. */
 export const reasonWords = (reason: string) => reason.replace(/[\s:.]+$/, "") + ".";
+
+/** The API's warnings are sentences, but some come without a capital and a full stop. */
+const sentence = (text: string) => text.charAt(0).toUpperCase() + reasonWords(text).slice(1);
 
 /** What went wrong, and the same way out that `resurgo status` gives. */
 function whyNot(r: Recovery | undefined, machine: string): Pick<Story, "detail" | "next" | "command" | "reason"> {
@@ -218,6 +224,18 @@ export function tell(live: Live, now: number, thisComputer = Date.now(), ages = 
     };
   }
 
+  const cut = workers.filter((w) => lostPower(w, live));
+  if (cut.length) {
+    const many = cut.length > 1, there = covered.filter((m) => cut.some((w) => w.name === m.worker));
+    const kept = there.filter((m) => m.last_ready_at !== null).map((m) => m.name);
+    return {
+      ...base, tone: "alarm", head: `${list(cut.map((w) => w.name))} ${many ? "have lost their" : "has lost its"} power.`,
+      detail: `virtax hasn’t noticed, so it still calls the ${many ? "servers" : "server"} running. `
+        + (kept.length ? `The newest ${kept.length > 1 ? "snapshots" : "snapshot"} of ${list(kept)} ${kept.length > 1 ? "are" : "is"} already in the pool.`
+          : there.length ? `${list(there.map((m) => m.name))} ${there.length > 1 ? "have" : "has"} no snapshot yet.` : "No protected machine runs there."),
+    };
+  }
+
   const silent = workers.filter((w) => silentFor(w, live) !== null);
   if (silent.length > 1 && silent.length === workers.length) {
     return { ...base, tone: "calm", head: "No server answers Resurgo.", detail: "virtax still calls them alive, so the fault is probably between Resurgo and the servers." };
@@ -248,8 +266,8 @@ export function tell(live: Live, now: number, thisComputer = Date.now(), ages = 
     };
   }
 
-  const warned = covered.filter((m) => m.warning);
-  if (warned.length) return { ...base, tone: "calm", head: `${list(warned.map((m) => m.name))} ${warned.length > 1 ? "need" : "needs"} a look.`, detail: warned.map((m) => m.warning).join(" ") };
+  const warned = machines.filter((m) => m.warning);
+  if (warned.length) return { ...base, tone: "calm", head: `${list(warned.map((m) => m.name))} ${warned.length > 1 ? "need" : "needs"} a look.`, detail: warned.map((m) => sentence(m.warning!)).join(" ") };
 
   const late = covered.filter((m) => ages && isLate(m, now, past));
   if (late.length) {

@@ -52,6 +52,42 @@ test("a server that stops answering shows before virtax notices, and before a la
   assert.equal(workerWords(down.status!.workers[0]!, down).text, "Dead, power not confirmed");
 });
 
+test("a power cut shows before virtax notices, and before the server counts as silent", () => {
+  const off = (name: string) => worker(name, { power: "off", last_heard_at: NOW - 2500 });
+  const shop = machine("shop", { last_ready_at: NOW - 9000 }), mail = machine("mail"), bare = machine("bare", { state: "unprotected", last_ready_at: null });
+  const cut = live([shop, bare, machine("ledger", { worker: "worker-1" })], [off("worker-0"), worker("worker-1")]);
+  assert.deepEqual([say(cut).tone, say(cut).head], ["alarm", "worker-0 has lost its power."]);
+  assert.equal(say(cut).detail, "virtax hasn’t noticed, so it still calls the server running. The newest snapshot of shop is already in the pool.");
+  assert.deepEqual(workerWords(cut.status!.workers[0]!, cut), { mark: "bad", text: "Power off" });
+
+  const said = (machines: Machine[], workers: Worker[]) => say(live(machines, workers));
+  assert.match(said([shop, mail], [off("worker-0"), worker("worker-1")]).detail, /The newest snapshots of shop and mail are already in the pool\.$/);
+  assert.match(said([machine("shop", { last_ready_at: null })], [off("worker-0"), worker("worker-1")]).detail, /shop has no snapshot yet\.$/);
+  assert.match(said([shop], [worker("worker-0"), off("worker-1")]).detail, /No protected machine runs there\.$/);
+  assert.equal(said([shop], [off("worker-0"), off("worker-1")]).head, "worker-0 and worker-1 have lost their power.");
+  // Its power control says off, but the server answers. One of the two is wrong, and nothing has died.
+  assert.equal(said([mail], [worker("worker-0", { power: "off" }), worker("worker-1")]).head, "Everything is running.");
+});
+
+test("a server that is switched on again after a recovery isn't called dead with its power still on", () => {
+  const done = recovery([["suspected", 30_000], ["fencing", 28_000], ["choosing", 27_900], ["done", 26_000]], { result: "done" });
+  const l = live([machine("shop", { worker: "worker-1" })], [worker("worker-0", { ...dead, power: "on", last_heard_at: NOW - 40_000 }), worker("worker-1")], [done]);
+  assert.deepEqual(workerWords(l.status!.workers[0]!, l), { mark: "wait", text: "Power is on again" });
+  assert.deepEqual(workerWords(l.status!.workers[0]!, { ...l, recoveries: [] }), { mark: "bad", text: "Dead, power still on" });
+});
+
+test("two protected machines with one name need a look, and nobody reads that they don't run", () => {
+  const shop = machine("shop", { worker: null, state: "unprotected", warning: "2 protected machines have this name, so Lifeline protects none of them. Next: rename all but one" });
+  for (const others of [[], [machine("mail")]]) {
+    const s = say(live([shop, ...others], two));
+    assert.equal(s.head, "shop needs a look.");
+    assert.equal(s.detail, "2 protected machines have this name, so Lifeline protects none of them. Next: rename all but one.");
+  }
+  assert.deepEqual(machineWords(shop, undefined, false, []), { mark: "wait", text: "Not protected, with a warning" });
+  const full = say(live([machine("shop", { warning: "it would not come back if worker-0 died." }), shop], two));
+  assert.match(full.detail, /^It would not come back if worker-0 died\. 2 protected/);
+});
+
 test("a machine that has just come back isn't called late before its next snapshot is due", () => {
   const shop = machine("shop", { worker: "worker-1", last_ready_at: NOW - 15_000 }), w = worker("worker-1");
   const back = (ago: number) => [recovery([["suspected", ago + 2380], ["done", ago]], { result: "done" })];

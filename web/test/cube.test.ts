@@ -16,7 +16,7 @@ const machine = (change: Partial<Machine> = {}): Machine => ({ name: "shop", wor
 const worker = (name: string, change: Partial<Worker> = {}): Worker => ({ name, health: "alive", power: "on", last_heard_at: T, ...change });
 const recovery = (steps: Step[], change: Partial<Recovery> = {}): Recovery => ({ id: "rec_1", machine: "shop", from: "worker-0", to: "worker-1", point: "pnt_1", result: "running", reason: null, may_retry: false, refused: false, called_off: false, restarted: false, steps: steps.map((step, n) => ({ step, at: T - 9000 + n * 1000 })), ...change });
 const live = (machines: Machine[], workers: Worker[], recoveries: Recovery[] = [], change: Partial<Live> = {}): Live => ({ link: "live", status: { machines, workers }, recoveries, alerts: [], heardAt: T, clockAhead: 0, saidAt: T, problem: null, ...change });
-const read = (l: Live, unseen: string | null = null) => facts({ live: l, now: T, ages: true, down: false, unseen });
+const read = (l: Live) => facts({ live: l, now: T, ages: true, down: false });
 const two = [worker("worker-0"), worker("worker-1")];
 
 /** What the cube is told, without a cluster. */
@@ -176,7 +176,7 @@ test("the page opens on a dead server without acting out its death", () => {
 test("the real power cut of 26 December: it dies with the server and comes back as it was", () => {
   const film = recording(), d = new Director(), seen: [string, number, number][] = [];
   let shown = "";
-  run(d, film.length, (t) => facts({ live: film.live(t), now: film.now(t), ages: film.ages, down: false, unseen: film.unseen(t) }), (t) => { if (d.phase !== shown) seen.push([(shown = d.phase), t, d.saved.index]); });
+  run(d, film.length, (t) => facts({ live: film.live(t), now: film.now(t), ages: film.ages, down: false }), (t) => { if (d.phase !== shown) seen.push([(shown = d.phase), t, d.saved.index]); });
   const at = (phase: string) => seen.find(([p]) => p === phase)!;
   assert.ok(Math.abs(at("dying")[1] - 3) < 0.1, "it dies when the power goes, not when virtax notices");
   assert.ok(at("waking")[1] > film.marks.at(-1)! - 0.1, "it comes back when the machines answer, not before");
@@ -212,7 +212,7 @@ test("what the cube is told, case by case", () => {
   is(live([gone], two), "off", "Down");
   is(live([{ ...gone, state: "protected" }], two), "off", "Down");
   const stopped = machine({ worker: null, state: "unprotected" });
-  for (const unseen of [null, undefined]) assert.equal(facts({ live: live([stopped], two), now: T, ages: true, down: false, unseen }).top?.text, "Not running");
+  is(live([stopped], two), "on", "Not running");
   is(live([stopped, machine({ name: "mail", worker: "worker-1" })], two), "on", "Running on worker-1", "mail");
   is(live([stopped], dead, [recovery(["suspected", "done"], { result: "done", to: "worker-0" })]), "on", "Not running");
 
@@ -220,7 +220,13 @@ test("what the cube is told, case by case", () => {
   assert.equal(bare.saved, null);
   assert.equal(bare.low, null);
   assert.deepEqual(read(live([], [], [], { status: null, link: "connecting" })), { known: false, power: "unsure", saved: null, whole: true, top: null, low: null });
-  assert.equal(read(live([machine()], two), "worker-0").power, "off");
+
+  // It lies in the water as soon as the power is gone. Two machines with one name may both run, so those aren't down.
+  const cut = [worker("worker-0", { power: "off", last_heard_at: T - 2500 }), worker("worker-1")];
+  is(live([machine(), machine({ name: "mail", worker: "worker-1" })], cut), "off", "Down with worker-0");
+  is(live([machine()], [worker("worker-0", { power: "off" }), worker("worker-1")]), "on", "Running on worker-0");
+  is(live([], cut), "off", "Dead", "worker-0 and worker-1");
+  is(live([{ ...stopped, warning: "2 protected machines have this name" }], two), "on", "Not protected");
 });
 
 test("with several machines the cube is about those that are down, and as old as the oldest copy", () => {
