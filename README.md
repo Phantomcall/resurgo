@@ -37,7 +37,7 @@ Resurgo is being built for the virtax holiday hackathon. This is what exists tod
 | Demo service and load clients | Working. The service stores numbered writes, and the clients send them and record every answer. See [the service](crates/kv-demo/README.md) and [the clients](crates/load/README.md). |
 | Report generator | Working |
 | Control room | Working on recorded and sample data. [The status API](crates/api/README.md) that it reads works too, but serves only sample data: it doesn't read Lifeline yet. |
-| Quorum | Being built. Its history reader is in review. The text below describes the plan. |
+| Quorum | Being built. [Its reader](crates/quorum/README.md) works: it reads what the clients were told and what the service still has, and refuses records with missing lines. The checker, and the commands that cause the faults, come next. The text below describes the plan. |
 
 ## What it promises
 
@@ -129,6 +129,7 @@ cd web && npm install && npm run dev     # then open http://localhost:7610/#/rec
 ```bash
 cargo run -p resurgo-report              # rewrite the results above and the evidence data
 cargo run -p resurgo-report -- --check   # change nothing, fail if they are out of date
+cargo run -p resurgo-report -- --run ID  # one saved run: what happened, and which promises held
 cargo test
 ```
 

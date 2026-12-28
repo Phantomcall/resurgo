@@ -22,7 +22,7 @@ const GROUPS: [(Fault, bool, &str); 4] = [
 ];
 const WANTED: usize = 10;
 
-const PROMISES: [&str; 5] = ["Bounded loss", "No holes", "One copy", "Automatic return", "Strict mode"];
+pub const PROMISES: [&str; 5] = ["Bounded loss", "No holes", "One copy", "Automatic return", "Strict mode"];
 
 fn group_name(run: &Run) -> String {
     let fault = GROUPS.iter().find(|g| g.0 == run.fault && !g.1).map_or("", |g| g.2);
@@ -177,7 +177,7 @@ fn link(run: &Run) -> String {
     format!("[`{0}`](results/{0})", run.run)
 }
 
-fn short(commit: &str) -> &str {
+pub fn short(commit: &str) -> &str {
     if commit.len() == 40 && commit.is_ascii() { &commit[..7] } else { commit }
 }
 
