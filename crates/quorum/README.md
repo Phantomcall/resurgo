@@ -4,7 +4,7 @@
 
 Lifeline claims that it can save machines from a dead server. Quorum tries to prove that false. When it honestly can't, that is our proof.
 
-Isaac owns it, together with [`scripts/`](../../scripts/README.md) (Q1 to Q8 in the [PRD](../../docs/Resurgo-PRD.pdf)). **It is being built now.** This page says what we are building and why.
+Isaac owns it, together with [`scripts/`](../../scripts/README.md) (Q1 to Q8 in the [PRD](../../docs/Resurgo-PRD.pdf)). **It is being built now.** It makes and judges whole runs with a power cut. The other two faults, strict mode and `quorum demo` come next. This page says what we are building and why.
 
 ## What it is not
 
@@ -76,7 +76,7 @@ Four details that are easy to get wrong:
 3. **Judging is separate from breaking.** The checker sees only evidence. It has no network, files or clock of its own. So it treats a live run, a saved run and a made-up one the same.
 4. **A damaged file is refused. Damaged data is judged.** If our own record lost lines, we can't judge the run. If the service gives back the wrong text, it broke a promise, and the run has to say so.
 5. **The checker is tested too.** We feed it runs that are broken on purpose. If it passes one, the checker is wrong.
-6. **A seed repeats the plan, not the result.** A replay does the same faults at the same offsets. Real servers never behave exactly the same twice.
+6. **A seed repeats the plan, not the result.** A replay does the same faults at the same offsets. Real servers never behave exactly the same twice. We replayed [`r-20261228-175805`](../../results/r-20261228-175805/summary.json) as [`r-20261228-184656`](../../results/r-20261228-184656/summary.json): the fault came 10,888.4 ms after the first write in the old run, and 10,888.6 ms in the new one. But virtax noticed the dead worker 2 s later, so the service was back after 11.7 s and not 9.6 s.
 7. **Failed runs stay.** They are saved and shown, never removed.
 
 ## What the PRD asks for
@@ -103,7 +103,13 @@ quorum demo
 quorum clean <run-id>
 ```
 
-So far, `quorum run --fault power [--seed N]` and `quorum clean` work. A run removes what it made, however it ends. `quorum clean` is only for a run whose Quorum was killed. It also stops that run's Lifeline, which works on without Quorum.
+So far, `quorum run --fault power [--seed N]`, `quorum replay` and `quorum clean` work.
+
+- **`quorum run`** first checks that the cluster is healthy, has enough free space, and that nobody else works on it. If not, it says what is wrong and changes nothing. It removes what it made, however it ends. It exits with 0 if every promise was kept, 1 if not, and 2 if there is no verdict.
+- **`quorum replay`** makes a new run from a saved one's plan. The old run isn't changed. The code can be newer than the old run's, and then Quorum says so.
+- **`quorum clean`** is only for a run whose Quorum was killed. It also stops that run's Lifeline, which works on without Quorum. It refuses while any other Quorum or Lifeline runs.
+
+A run that broke off has no `summary.json`, but a `broke-off.txt` that says why. We [stopped three real runs](../../results/manual-2026-12-28-stopped-runs/README.md) in the middle of a recovery, and nothing was left in the cluster after any of them.
 
 ### The runs we owe
 
@@ -162,17 +168,17 @@ Each file does one job, and its first line says what. The reader starts at [`src
 
 ## What we found out
 
-From virtax 0.1.21's docs and source and our own scripts, read on 27 December. The team has moved to 0.1.23 since. **The first three are not tested on a cluster yet.**
+From virtax 0.1.21's docs and source and our own scripts, read on 27 December. The team has moved to 0.1.23 since. **The first two are not tested on a cluster yet.**
 
 **A pause leaves the old copy running.** A worker runs two services, `virtax-storage` and `virtax-worker`, and each machine is a process of its own, `virtax-vmm`. The docs say that machines' traffic continues while `virtax-worker` is away. So we freeze only `virtax-worker`. We freeze it and don't kill it, because systemd starts a killed one again after 2 seconds.
 
 **A network cut needs its own repair.** We take the worker's network link on the host down. `power on` doesn't bring that link up again, so we have to.
 
-**A snapshot's time is safe to compare with, after a correction.** The control server sets it when it accepts the request, before the worker takes the snapshot. So it is never later than the snapshot itself. But it is ctl-0's clock, and the clients use the host's. Every run has to measure the difference. Lifeline also removes older snapshots, so we write their times down during the run.
+**A snapshot's time is safe to compare with, after a correction.** The control server sets it when it accepts the request, before the worker takes the snapshot. So it is never later than the snapshot itself. But it is ctl-0's clock, and the clients use the host's. So every run measures the difference: never more than about 4 ms in our first five, and each measurement is right to within 2 ms. Lifeline also removes older snapshots, so we write their times down during the run.
 
-**The new copy takes over the old one's address.** In [`names-195654`](../../results/manual-2026-12-26-review-fixes/names-195654/log), `shop-0` stayed at `10.128.0.4` with the same memory through every power cut. Only the cluster's own servers may open a connection to a machine's own address. The host is not one of them, so we ask from ctl-0. Whether that works is not tested yet.
+**The new copy takes over the old one's address.** In [`names-195654`](../../results/manual-2026-12-26-review-fixes/names-195654/log), `shop-0` stayed at `10.128.0.4` with the same memory through every power cut. Only the cluster's own servers may open a connection to a machine's own address. The host is not one of them, so we ask from ctl-0. That worked in all five runs of 28 December.
 
-**A history compresses to a ninth.** One minute at 1,900 writes a second is 17 MB, or 1.9 MB compressed (measured on made-up lines in the same format). Over 40 runs that is still 76 MB. At 200 writes a second it would be about 8 MB. With `--pause 1s`, 8 clients write at most about 16 times a second, so size is no problem there.
+**A history compresses to a ninth.** One minute at 1,900 writes a second is 17 MB, or 1.9 MB compressed (measured on made-up lines in the same format). Over 40 runs that is still 76 MB. At 200 writes a second it would be about 8 MB. With `--pause 1s`, 8 clients write at most about 16 times a second, so size is no problem there: a whole saved run is about 240 kB, or 10 MB for 40 of them.
 
 **Others judge as we plan to.** [Jepsen](https://github.com/jepsen-io/jepsen), the best-known tool of this kind, also tells confirmed, failed and unknown calls apart, and answers "unknown" when the data was never read back. It also reports writes that nobody sent. We do that too.
 
@@ -181,6 +187,5 @@ From virtax 0.1.21's docs and source and our own scripts, read on 27 December. T
 On the cluster:
 
 1. Does a machine really go on taking writes while `virtax-worker` is frozen, and for how long?
-2. Can ctl-0 write straight to the old copy?
-3. How far apart are the clocks of ctl-0 and the host, and does that change during a run?
-4. The rented host sometimes loses processor time, or its disk stops for seconds. One recovery took 65.7 s because of it. We will save `st` and `wa` from `vmstat` with every run. From which value on do we repeat a run, without hiding the first one?
+2. Does the difference between the clocks of ctl-0 and the host change during a run? We measure it once in each.
+3. The rented host sometimes loses processor time, or its disk stops for seconds. One recovery took 65.7 s because of it. Every run saves `st` and `wa` from `vmstat`, once a second. In our two full runs, they were never above 0.1 % and 2.1 %. From which value on do we repeat a run, without hiding the first one?

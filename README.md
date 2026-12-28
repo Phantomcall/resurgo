@@ -37,7 +37,7 @@ Resurgo is being built for the virtax holiday hackathon. This is what exists tod
 | Demo service and load clients | Working. The service stores numbered writes, and the clients send them and record every answer. See [the service](crates/kv-demo/README.md) and [the clients](crates/load/README.md). |
 | Report generator | Working |
 | Control room | Working on recorded and sample data. [The status API](crates/api/README.md) that it reads works too, but serves only sample data: it doesn't read Lifeline yet. |
-| Quorum | Being built. [Its reader](crates/quorum/README.md) works: it reads what the clients were told and what the service still has, and refuses records with missing lines. The checker, and the commands that cause the faults, come next. The text below describes the plan. |
+| Quorum | Being built. [It makes whole runs with a power cut](crates/quorum/README.md) on the test cluster, judges them, saves them, and can repeat a saved one. Its first two both kept promises 1 to 4. The other two faults, strict mode and `quorum demo` come next. |
 
 ## What it promises
 
@@ -56,7 +56,7 @@ In normal mode, work done since the last snapshot is lost. Strict mode closes th
 ## Results
 
 <!-- results: written by `cargo run -p resurgo-report`, don't edit by hand -->
-No counted runs yet. Only runs made after the code freeze (30 December 2026, 19:00 UTC) count.
+No counted runs yet. Only runs made after the code freeze (30 December 2026, 19:00 UTC) count. 2 runs made before it are in `results/`.
 <!-- end of results -->
 
 Every number in this section comes from a saved run in [`results/`](results/). Failed runs are listed, not removed.

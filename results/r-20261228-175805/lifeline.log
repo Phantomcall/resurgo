@@ -1,0 +1,26 @@
+2026-12-28T17:58:16.285077Z  INFO resurgo_lifeline::snapshots: protecting machine="r-20261228-175805" id="mch_7ac157c8b8aa21f26ab0" every=5s strict=false
+2026-12-28T17:58:16.638086Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261228-175805" point="pnt_131b8d95d14b5c963f6e" ms=335
+2026-12-28T17:58:21.468976Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261228-175805" point="pnt_f51d8bc20f8a4632b03d" ms=165
+2026-12-28T17:58:26.468359Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261228-175805" point="pnt_e0f046cb311ecb6168a4" ms=164
+2026-12-28T17:58:36.285858Z  WARN resurgo_lifeline::detect: suspected: virtax reports the worker as dead worker="worker-0"
+2026-12-28T17:58:36.285927Z  INFO resurgo_lifeline::engine: snapshots stopped machine="r-20261228-175805" id="mch_7ac157c8b8aa21f26ab0"
+2026-12-28T17:58:38.287383Z  INFO resurgo_lifeline::recover: fencing recovery="rec_1798480718286" machine="r-20261228-175805"
+2026-12-28T17:58:38.316785Z  INFO resurgo_lifeline::recover: power off confirmed worker="worker-0"
+2026-12-28T17:58:38.316815Z  INFO resurgo_lifeline::recover: choosing recovery="rec_1798480718286" machine="r-20261228-175805"
+2026-12-28T17:58:38.319745Z  INFO resurgo_lifeline::recover: retiring recovery="rec_1798480718286" machine="r-20261228-175805"
+2026-12-28T17:58:38.338757Z  INFO resurgo_lifeline::recover: restoring recovery="rec_1798480718286" machine="r-20261228-175805"
+2026-12-28T17:58:38.660395Z  INFO resurgo_lifeline::recover: rerouting recovery="rec_1798480718286" machine="r-20261228-175805"
+2026-12-28T17:58:39.437619Z  INFO resurgo_lifeline::recover: done recovery="rec_1798480718286" machine="r-20261228-175805"
+2026-12-28T17:58:39.438530Z  INFO resurgo_lifeline::recover: recovered recovery="rec_1798480718286" machine="r-20261228-175805" worker="worker-1" seconds=1.1511682269999999
+2026-12-28T17:58:39.785439Z  INFO resurgo_lifeline::snapshots: protecting machine="r-20261228-175805" id="mch_a5dc36ae5fed876ce562" every=5s strict=false
+2026-12-28T17:58:40.073473Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261228-175805" point="pnt_67d185a0a73097131b9c" ms=234
+2026-12-28T17:58:44.785671Z  WARN resurgo_lifeline::engine: r-20261228-175805 would not come back if worker-1 died: no other worker is healthy and takes machines. Next: bring another worker back, or add one machine="r-20261228-175805"
+2026-12-28T17:58:45.069922Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261228-175805" point="pnt_decf28c160f4985b46b8" ms=230
+2026-12-28T17:58:50.013368Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261228-175805" point="pnt_ca78a1bdb9ae1276e665" ms=174
+2026-12-28T17:58:55.114462Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261228-175805" point="pnt_f54259af09031156da3e" ms=275
+2026-12-28T17:58:59.966183Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261228-175805" point="pnt_4bae8d2c6ef8afc1ba8f" ms=126
+2026-12-28T17:59:00.285596Z  INFO resurgo_lifeline::detect: the worker is alive again worker="worker-0"
+2026-12-28T17:59:00.285639Z  INFO resurgo_lifeline::engine: another worker has room for it again machine="r-20261228-175805"
+2026-12-28T17:59:05.029651Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261228-175805" point="pnt_e3ccb12f4f4ae5a54722" ms=190
+2026-12-28T17:59:09.969898Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261228-175805" point="pnt_fe95c69e240e5b780ea0" ms=129
+2026-12-28T17:59:11.804500Z  INFO resurgo: stopped. A recovery under way carries on when Lifeline starts again
