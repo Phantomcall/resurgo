@@ -28,10 +28,14 @@ pub async fn run(what: &str, mut command: Command, input: &str, limit: Duration)
     let group = child.id();
     let mut stdin = child.stdin.take().expect("it was asked for");
     let mut work = pin!(async move {
-        // A program that ends without reading everything is no error by itself.
-        let _ = stdin.write_all(input.as_bytes()).await;
-        drop(stdin);
-        child.wait_with_output().await
+        let give = async move {
+            // A program that ends without reading everything is no error by itself.
+            let _ = stdin.write_all(input.as_bytes()).await;
+            drop(stdin);
+        };
+        // Both at once: a program whose output nobody reads stops reading its input, and then both would wait forever.
+        let ((), ended) = tokio::join!(give, child.wait_with_output());
+        ended
     });
     let Ok(ended) = timeout(limit, work.as_mut()).await else {
         if let Some(group) = group {

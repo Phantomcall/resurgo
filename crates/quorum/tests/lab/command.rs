@@ -61,10 +61,11 @@ async fn a_failure_says_what_and_why() {
     assert_eq!(missing.unwrap_err().to_string(), "cannot start `do it`");
 }
 
-/// More than fits between two programs at once, so reading and writing have to take turns.
+/// More than fits between two programs at once, so we have to read while we write. Some versions of `cat` make room for
+/// 1 MiB, so it has to be a lot more than that.
 #[tokio::test]
 async fn a_long_input_and_output_get_through() {
-    let long = "x".repeat(1_000_000);
+    let long = "x".repeat(8_000_000);
     assert_eq!(good("repeat it", shell("cat"), &long, PLENTY).await.unwrap(), long);
     // And a program that doesn't read it is no failure.
     assert_eq!(good("ignore it", shell("echo done"), &long, PLENTY).await.unwrap(), "done");
