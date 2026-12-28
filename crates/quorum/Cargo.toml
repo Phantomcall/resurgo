@@ -1,0 +1,11 @@
+[package]
+name = "resurgo-quorum"
+version = "0.1.0"
+description = "Breaks a real cluster on purpose, and checks from the evidence whether Resurgo kept its promises"
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
