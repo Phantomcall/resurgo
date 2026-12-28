@@ -2,9 +2,12 @@
 //! the README, and the data behind the control room's evidence view.
 //!
 //! No number in either is typed by hand. If any run is broken or incomplete, nothing is written.
+//!
+//! It also shows one run in the terminal: [`one`] reads it, and [`Run::screen`] is the text.
 
 mod evidence;
 mod read;
+mod show;
 mod stats;
 mod tables;
 
@@ -12,7 +15,8 @@ use std::{fmt, fs, path::Path, path::PathBuf};
 
 use jiff::Timestamp;
 
-pub use read::{Fault, Outcome, Run};
+pub use read::{Fault, Outcome, Run, one};
+pub use show::colour;
 
 /// Wednesday 30 December 2026 at 20:00 in Lagos. Only runs made after it count towards the results.
 pub const CODE_FREEZE: &str = "2026-12-30T20:00:00+01:00";

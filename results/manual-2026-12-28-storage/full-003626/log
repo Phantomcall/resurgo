@@ -1,0 +1,118 @@
+##### fill 45 restore 00:36:26
+[00:36:26.559] empty cluster: {'size': 214748364800, 'used': 1879048192, 'handed': 137438953472, 'reserve': 53687091200, 'host': 5029122048}
+[00:37:44.005] used 60 GiB, handed 192, reserve 50, size 200, real disk 6.7; snapshots of the fillers 178, of shop 14; last confirmed write 0.0 s ago
+[00:38:04.056] used 104 GiB, handed 200, reserve 50, size 200, real disk 7.6; snapshots of the fillers 217, of shop 19; last confirmed write 1.8 s ago
+[00:38:15.085] SHOP CONFIRMS NO WRITES since 00:38:02, 13 s. used 104 of 200 GiB, reserve 50, handed 200
+[00:38:15.086] --- right after
+ID                        NAME    KIND  PHASE    CPUS  MEMORY   WORKER
+mch_268552f05e023c7c3557  shop    oci   running  1     512 MiB  worker-0
+mch_4273ad5dbc5121d8285f  fill-0  oci   running  1     256 MiB  worker-0
+mch_e4234c2da58611a503b4  fill-1  oci   running  1     256 MiB  worker-0
+mch_931c52446e1760e5a2ac  fill-2  oci   running  1     256 MiB  worker-0
+mch_2e306fc5e419191e495a  fill-3  oci   running  1     256 MiB  worker-0
+VOLUME     SIZE     USED       HANDED   FREE      WORKERS
+storage-1  200 GiB  104.4 GiB  200 GiB  95.6 GiB  worker-0 104.3 GiB of 136 GiB, worker-1 128 MiB of 64 GiB
+Kept for new disks, points and memory: 50 GiB.
+[00:38:15.102] resurgo status: 0 MACHINE  WORKER    STATE      LAST SNAPSHOT
+shop     worker-0  protected  12 s ago       pnt_fc3719ef31aefd78dbd9
+[00:38:32.123] fill-0: snapshot 108 failed: TimeoutExpired(('vx', 'point', 'wait', 'pnt_ccfff05f23b6517574ad'), 30)
+[00:38:32.257] fill-2: snapshot 33 failed: TimeoutExpired(('vx', 'point', 'wait', 'pnt_bb9c6f31fc305433c25f'), 30)
+[00:38:32.372] fill-1: snapshot 67 failed: TimeoutExpired(('vx', 'point', 'wait', 'pnt_9812fdd24719f72a62cc'), 30)
+[00:38:32.419] fill-3: snapshot 9 failed: TimeoutExpired(('vx', 'point', 'wait', 'pnt_09a2bdf2f3d9a9edc848'), 30)
+[00:39:00.102] --- 45 s later
+ID                        NAME    KIND  PHASE    CPUS  MEMORY   WORKER
+mch_268552f05e023c7c3557  shop    oci   running  1     512 MiB  worker-0
+mch_4273ad5dbc5121d8285f  fill-0  oci   running  1     256 MiB  worker-0
+mch_e4234c2da58611a503b4  fill-1  oci   running  1     256 MiB  worker-0
+mch_931c52446e1760e5a2ac  fill-2  oci   running  1     256 MiB  worker-0
+mch_2e306fc5e419191e495a  fill-3  oci   running  1     256 MiB  worker-0
+VOLUME     SIZE     USED       HANDED   FREE      WORKERS
+storage-1  200 GiB  104.4 GiB  200 GiB  95.6 GiB  worker-0 104.3 GiB of 136 GiB, worker-1 128 MiB of 64 GiB
+Kept for new disks, points and memory: 50 GiB.
+[00:39:00.117] resurgo status: 0 MACHINE  WORKER    STATE      LAST SNAPSHOT
+shop     worker-0  protected  57 s ago, late  pnt_fc3719ef31aefd78dbd9
+
+shop gets no new snapshots
+  Why:  the last one is 57 s old, and they should come every 5 s
+  Next: check that `resurgo run` is running. If it is, its log says what is
+        wrong
+[00:39:00.117] reads of the memory since then: 0 answered of about 225; snapshots of shop ready since then: 0
+[00:39:00.117] Lifeline's last words:
+2026-12-28T00:36:32.467594Z  INFO resurgo_lifeline::snapshots: protecting machine="shop" id="mch_268552f05e023c7c3557" every=5s strict=false
+2026-12-28T00:36:32.794612Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_658ed18555e3f35d02c5" ms=293
+2026-12-28T00:36:37.665740Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_275dcb98a5cd3cc1b04e" ms=163
+2026-12-28T00:36:42.649653Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_74817432faeba508ef34" ms=147
+2026-12-28T00:36:47.689469Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_57a829aa075c851a84f3" ms=187
+2026-12-28T00:36:52.741447Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_531a218c379d76abceb5" ms=239
+2026-12-28T00:36:57.840757Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_1da498325abdd73bce8f" ms=339
+2026-12-28T00:37:02.807086Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_d45e92da2a00cb73ea2e" ms=304
+2026-12-28T00:37:07.848547Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_878aafc2469ee6251d98" ms=346
+2026-12-28T00:37:12.961147Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_b719dffff12d6f8020ae" ms=459
+2026-12-28T00:37:17.827743Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_5875687b703f3e4250d8" ms=325
+2026-12-28T00:37:22.874525Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_e4432da40cf17c101939" ms=372
+2026-12-28T00:37:28.288800Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_816536ccd4eeb862bc34" ms=787
+2026-12-28T00:37:32.965872Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_02584c96cf9b68cdc4d6" ms=462
+2026-12-28T00:37:38.325573Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_2c7a2f143c828d63e5bf" ms=822
+2026-12-28T00:37:43.271023Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_917514f1ff8315aba376" ms=768
+2026-12-28T00:37:48.367127Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_0c87ebe630e63088b7b2" ms=865
+2026-12-28T00:37:53.004441Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_3e183834efa9c0878919" ms=502
+2026-12-28T00:37:57.906199Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_bc96d7550555b64acadf" ms=404
+2026-12-28T00:38:02.693179Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_fc3719ef31aefd78dbd9" ms=190
+2026-12-28T00:38:43.816406Z ERROR resurgo_lifeline::cluster: ALERT: still trying to wait for the point: no answer in time
+[00:39:03.149] fill-0: snapshot 108 failed: TimeoutExpired(('vx', 'point', 'wait', 'pnt_197817860cf902e96aae'), 30)
+[00:39:03.279] fill-2: snapshot 33 failed: TimeoutExpired(('vx', 'point', 'wait', 'pnt_426aa39c616a1e5f1b0e'), 30)
+[00:39:03.389] fill-1: snapshot 67 failed: TimeoutExpired(('vx', 'point', 'wait', 'pnt_68ccce3a4e55a9a2e412'), 30)
+[00:39:03.446] fill-3: snapshot 9 failed: TimeoutExpired(('vx', 'point', 'wait', 'pnt_ef0ddf99dcb7c46b5fca'), 30)
+[00:39:34.168] fill-0: snapshot 108 failed: TimeoutExpired(('vx', 'point', 'wait', 'pnt_07a36955ee551e05c95c'), 30)
+[00:39:34.302] fill-2: snapshot 33 failed: TimeoutExpired(('vx', 'point', 'wait', 'pnt_c84a6affccaa21ecdc69'), 30)
+[00:39:34.417] fill-1: snapshot 67 failed: TimeoutExpired(('vx', 'point', 'wait', 'pnt_38d414008c828206ed40'), 30)
+[00:39:34.481] fill-3: snapshot 9 failed: TimeoutExpired(('vx', 'point', 'wait', 'pnt_0787ab66d7472a450002'), 30)
+[00:40:05.203] fill-0: snapshot 108 failed: TimeoutExpired(('vx', 'point', 'wait', 'pnt_12bc61c21f2359aa23f7'), 30)
+[00:40:05.351] fill-2: snapshot 33 failed: TimeoutExpired(('vx', 'point', 'wait', 'pnt_644d56f0e28f8a1b4bcb'), 30)
+[00:40:05.428] fill-1: snapshot 67 failed: TimeoutExpired(('vx', 'point', 'wait', 'pnt_1cf3c6edbc50709dc970'), 30)
+[00:40:05.523] fill-3: snapshot 9 failed: TimeoutExpired(('vx', 'point', 'wait', 'pnt_d7443e4587bfe7cfec73'), 30)
+[00:40:32.676] resurgo restore shop: 1 Lifeline is running, so it does the restore.
+  0.0 s  fencing    stop the old copy, and make sure that it is off
+shop was not restored
+  Why:  cannot stop the machine: no answer in time
+  Next: fix the power control of worker-0, then run `resurgo restore shop`
+[00:40:36.218] fill-0: snapshot 108 failed: TimeoutExpired(('vx', 'point', 'wait', 'pnt_fafa6e95a75332c54d7c'), 30)
+[00:40:36.367] fill-2: snapshot 33 failed: TimeoutExpired(('vx', 'point', 'wait', 'pnt_0267948ef81da8bb1c22'), 30)
+[00:40:36.446] fill-1: snapshot 67 failed: TimeoutExpired(('vx', 'point', 'wait', 'pnt_a81033add67981683bc9'), 30)
+[00:40:36.564] fill-3: snapshot 9 failed: TimeoutExpired(('vx', 'point', 'wait', 'pnt_301136e63793341cca38'), 30)
+[00:41:07.235] fill-0: snapshot 108 failed: TimeoutExpired(('vx', 'point', 'wait', 'pnt_2580a17b67f1b35c03bd'), 30)
+[00:41:07.411] fill-2: snapshot 33 failed: TimeoutExpired(('vx', 'point', 'wait', 'pnt_04148e7e387c73a03259'), 30)
+[00:41:07.491] fill-1: snapshot 67 failed: TimeoutExpired(('vx', 'point', 'wait', 'pnt_163bd10d770fa410444e'), 30)
+[00:41:07.606] fill-3: snapshot 9 failed: TimeoutExpired(('vx', 'point', 'wait', 'pnt_aab438cb23636739530c'), 30)
+[00:41:32.695] FAILED: waited 60 s for a confirmed write after the restore, last: False
+[00:41:32.696] --- after the restore
+ID                        NAME    KIND  PHASE              CPUS  MEMORY   WORKER
+mch_268552f05e023c7c3557  shop    oci   running → stopped  1     512 MiB  worker-0
+mch_4273ad5dbc5121d8285f  fill-0  oci   running            1     256 MiB  worker-0
+mch_e4234c2da58611a503b4  fill-1  oci   running            1     256 MiB  worker-0
+mch_931c52446e1760e5a2ac  fill-2  oci   running            1     256 MiB  worker-0
+mch_2e306fc5e419191e495a  fill-3  oci   running            1     256 MiB  worker-0
+VOLUME     SIZE     USED       HANDED   FREE      WORKERS
+storage-1  200 GiB  104.4 GiB  200 GiB  95.6 GiB  worker-0 104.3 GiB of 136 GiB, worker-1 128 MiB of 64 GiB
+Kept for new disks, points and memory: 50 GiB.
+[00:41:32.714] resurgo status: 0 MACHINE  WORKER    STATE      LAST SNAPSHOT
+shop     worker-0  protected  3 min ago, late  pnt_fc3719ef31aefd78dbd9
+
+shop gets no new snapshots
+  Why:  the last one is 3 min old, and they should come every 5 s
+  Next: check that `resurgo run` is running. If it is, its log says what is
+        wrong
+[00:41:32.715] removing the fillers and their disks
+[00:41:32.727] fill-0: machine stop took 0.0 s
+[00:41:32.737] fill-0: machine remove after 0.0 s: RuntimeError('vx machine remove mch_4273ad5dbc5121d8285f: error: the machine cannot do this in the phase it is in\n  phase: running\n  toward: stopped')
+[00:41:32.750] fill-1: machine stop took 0.0 s
+[00:41:32.763] fill-1: machine remove after 0.0 s: RuntimeError('vx machine remove mch_e4234c2da58611a503b4: error: the machine cannot do this in the phase it is in\n  phase: running\n  toward: stopped')
+[00:41:32.773] fill-2: machine stop took 0.0 s
+[00:41:32.785] fill-2: machine remove after 0.0 s: RuntimeError('vx machine remove mch_931c52446e1760e5a2ac: error: the machine cannot do this in the phase it is in\n  phase: running\n  toward: stopped')
+[00:41:32.799] fill-3: machine stop took 0.0 s
+[00:41:32.811] fill-3: machine remove after 0.0 s: RuntimeError('vx machine remove mch_2e306fc5e419191e495a: error: the machine cannot do this in the phase it is in\n  phase: running\n  toward: stopped')
+[00:41:33.240] fill-0: snapshot 108 failed: RuntimeError('vx point wait pnt_193517e7257cbd8dcb9c: │ Waiting for the point pnt_193517e7257cbd8dcb9c…\nerror: no such point\n  point: pnt_193517e7257cbd8dcb9c')
+[00:41:33.256] fill-2: snapshot 33 failed: RuntimeError('vx point wait pnt_2e0d02f34fd641808b36: │ Waiting for the point pnt_2e0d02f34fd641808b36…\nerror: no such point\n  point: pnt_2e0d02f34fd641808b36')
+[00:41:33.271] fill-1: snapshot 67 failed: RuntimeError('vx point wait pnt_d07c749ff767d4352fe5: │ Waiting for the point pnt_d07c749ff767d4352fe5…\nerror: no such point\n  point: pnt_d07c749ff767d4352fe5')
+[00:41:33.284] fill-3: snapshot 9 failed: RuntimeError('vx point wait pnt_38c8c1a5a202f9606d63: │ Waiting for the point pnt_38c8c1a5a202f9606d63…\nerror: no such point\n  point: pnt_38c8c1a5a202f9606d63')
+##### all done

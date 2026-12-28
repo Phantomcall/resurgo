@@ -37,7 +37,7 @@ Resurgo is being built for the virtax holiday hackathon. This is what exists tod
 | Demo service and load clients | Working. The service stores numbered writes, and the clients send them and record every answer. See [the service](crates/kv-demo/README.md) and [the clients](crates/load/README.md). |
 | Report generator | Working |
 | Control room | Working on recorded and sample data. [The status API](crates/api/README.md) that it reads works too, but serves only sample data: it doesn't read Lifeline yet. |
-| Quorum | Being built. Its history reader is in review. The text below describes the plan. |
+| Quorum | Being built. [Its reader](crates/quorum/README.md) works: it reads what the clients were told and what the service still has, and refuses records with missing lines. The checker, and the commands that cause the faults, come next. The text below describes the plan. |
 
 ## What it promises
 
@@ -129,6 +129,7 @@ cd web && npm install && npm run dev     # then open http://localhost:7610/#/rec
 ```bash
 cargo run -p resurgo-report              # rewrite the results above and the evidence data
 cargo run -p resurgo-report -- --check   # change nothing, fail if they are out of date
+cargo run -p resurgo-report -- --run ID  # one saved run: what happened, and which promises held
 cargo test
 ```
 
@@ -142,12 +143,12 @@ If a saved run is incomplete or contradicts itself, the report names the file an
 - After a recovery that failed, Resurgo takes no new snapshots of that machine until you act, so the good ones are kept. `resurgo status` says what to do.
 - If a worker restarts faster than virtax notices, its machines lose their memory. Resurgo raises an alert and keeps the last good snapshots, but it doesn't restore by itself: run `resurgo restore`. We saw this with virtax's default `dead_after` of 30 seconds, and not in [four tries with our 15](results/manual-2026-12-27-quick-restart/README.md). The alert came in [all six tests](results/manual-2026-12-27-restart-fix/README.md).
 - A recovery keeps the old machine's disks. Remove them by hand.
+- Snapshots fill virtax's shared storage. Each keeps about 128 MiB until the machine's disks are removed, which is about 1.5 GiB a minute in normal mode and 16 GiB in strict mode. When the storage is full, the machine freezes, and virtax still says that it runs. `resurgo status` then calls the last snapshot late. [What we measured, and what to do](results/manual-2026-12-28-storage/README.md).
 - Public ports and internal names move with a machine. Virtax hosts and SSH gateways don't.
 - Open network connections break during a recovery. Clients have to reconnect.
 - Resurgo can't undo messages, payments or emails that a machine already sent before it was restored to an earlier moment.
 - Each machine has its own snapshots. There is no single moment shared by several machines.
 - Resurgo doesn't survive the loss of the control server or the shared storage.
-- Don't add a disk to a machine while it is protected. A snapshot taken right after can fail to start ([virtax issue #2058](https://github.com/boxd-sh/virtax/issues/2058)).
 - virtax's `dead_after` has to be at least 15 seconds, as our scripts set it. Workers report every 10 seconds, and at 5 we saw healthy ones marked dead. If yours is above 30, set the same `dead_after` in `resurgo.toml`. Otherwise a restore by hand can start a second copy.
 
 ## Repository
@@ -163,3 +164,7 @@ If a saved run is incomplete or contradicts itself, the report names the file an
 ## Team
 
 David, Jason, Isaac and Patrick.
+
+## Licence
+
+[MIT](LICENSE). The control room's fonts keep their own licence, the SIL Open Font License.

@@ -2,7 +2,7 @@
 
 use std::{fs, path::Path};
 
-use resurgo_report::{CODE_FREEZE, EVIDENCE, Options, Problem, README, run};
+use resurgo_report::{CODE_FREEZE, EVIDENCE, Options, Problem, README, one, run};
 use serde_json::{Value, json};
 use tempfile::TempDir;
 
@@ -241,4 +241,182 @@ fn the_readme_needs_its_markers() {
         fs::write(repo.path().join(README), text).unwrap();
         assert_eq!(report(&repo, false).unwrap_err()[0].place, README);
     }
+}
+
+/// Lifeline's record of a recovery that went well, up to and with this many steps.
+fn recovery(steps: usize) -> Value {
+    let all = [
+        ("suspected", "10.400"),
+        ("fencing", "12.400"),
+        ("choosing", "12.600"),
+        ("retiring", "12.610"),
+        ("restoring", "12.700"),
+        ("rerouting", "12.900"),
+        ("done", "14.300"),
+    ];
+    let steps: Vec<_> = all[..steps]
+        .iter()
+        .map(|(step, at)| json!({ "step": step, "at": format!("2026-12-31T10:00:{at}Z") }))
+        .collect();
+    json!({ "id": "rec_1", "machine": "shop", "from": "worker-0", "to": "worker-1", "result": "done", "steps": steps })
+}
+
+/// What `--run` shows of a run, without colour. It has to fit, and colour may add nothing to it.
+fn shown(repo: &TempDir, id: &str) -> String {
+    let run = one(repo.path(), id, CODE_FREEZE.parse().unwrap()).unwrap();
+    let text = run.screen(false);
+    assert!(text.lines().all(|line| line.chars().count() <= 80 && line == line.trim_end()), "{text}");
+    let coloured = run.screen(true);
+    assert!(coloured.contains("\x1b["));
+    let mut bare = String::new();
+    for (n, part) in coloured.split("\x1b[").enumerate() {
+        bare += if n == 0 { part } else { part.split_once('m').unwrap().1 };
+    }
+    assert_eq!(bare, text);
+    text
+}
+
+#[test]
+fn one_run_is_told_from_the_fault_to_the_verdict() {
+    let repo = repo();
+    save(&repo, "r-0001", |s| {
+        s["first_good_answer_ms"] = json!(14_210);
+        s["first_confirmed_write_ms"] = json!(14_930);
+        s["writes_confirmed"] = json!(1_041_234);
+    });
+    write(&repo, "r-0001", "recovery.json", &recovery(7));
+    let expected = "\
+Run r-0001: a power cut
+
+    0.0 s  the power of worker-0 is cut
+   10.4 s  virtax says that worker-0 is dead
+   12.4 s  Lifeline cuts the power of worker-0 to be sure
+   12.6 s  the power is off. Lifeline picks the newest snapshot
+   12.6 s  Lifeline copies its disks, and removes the old record
+   12.7 s  Lifeline starts shop on worker-1
+   12.9 s  Lifeline sends its traffic to worker-1
+   14.2 s  shop answers again
+   14.9 s  shop confirms a write again
+
+  1. Bounded loss      kept
+  2. No holes          kept
+  3. One copy          kept
+  4. Automatic return  kept
+  5. Strict mode       strict mode was off
+
+PASSED: shop came back by itself after 14.2 s, with its memory.
+It lost its last 2.0 s of work. Strict mode prevents that, and it was off.
+1,041,234 writes confirmed, seed 7, code 3101450, saved in results/r-0001.
+";
+    assert_eq!(shown(&repo, "r-0001"), expected);
+    assert_eq!(shown(&repo, "results/r-0001/"), expected, "its folder, as a shell completes it");
+}
+
+#[test]
+fn a_strict_run_says_that_nothing_was_lost() {
+    let repo = repo();
+    save(&repo, "r-0001", |s| {
+        s["strict"] = json!(true);
+        s["promises"]["5"] = json!("pass");
+    });
+    let text = shown(&repo, "r-0001");
+    assert!(text.starts_with("Run r-0001: a power cut, in strict mode\n"), "{text}");
+    assert!(text.contains("  5. Strict mode       kept\n"), "{text}");
+    assert!(text.contains("\nNo confirmed write was lost.\n") && !text.contains("last 2.0 s"), "{text}");
+}
+
+#[test]
+fn a_failed_run_says_what_broke_and_what_to_do() {
+    let repo = repo();
+    let fail = |s: &mut Value, broken: &[&str]| {
+        s["result"] = json!("fail");
+        broken.iter().for_each(|n| s["promises"][*n] = json!("fail"));
+    };
+    // Every promise that can break, on a run that is too early to count and has lost Lifeline's record.
+    save(&repo, "r-0001", |s| {
+        s["fault"] = json!("pause");
+        s["strict"] = json!(true);
+        s["fault_at"] = json!("2026-12-28T10:00:00Z");
+        s["first_good_answer_ms"] = json!(41_000);
+        fail(s, &["1", "2", "3", "4", "5"]);
+    });
+    let text = shown(&repo, "r-0001");
+    assert_eq!(text.matches("BROKEN: ").count(), 5, "{text}");
+    for words in [
+        "a frozen worker program, in strict mode",
+        "it took 41.0 s, and the limit is 30.0 s",
+        "recovery.json is missing",
+        "\nFAILED: 5 promises were broken.\n  Next: look in results/r-0001",
+        "so it doesn't count.",
+    ] {
+        assert!(text.contains(words), "{words}: {text}");
+    }
+    assert!(!text.contains("PASSED") && !text.contains("came back by itself"), "{text}");
+
+    // Lifeline did nothing, so there is little to judge.
+    save(&repo, "r-0002", |s| {
+        for field in ["recovery", "first_good_answer_ms", "first_confirmed_write_ms", "data_lost_ms"] {
+            s[field] = Value::Null;
+        }
+        s["promises"]["1"] = json!("not_run");
+        fail(s, &["4"]);
+    });
+    let text = shown(&repo, "r-0002");
+    for words in [
+        "Lifeline never started a recovery",
+        "NOT CHECKED: there was too little to go on",
+        "did not answer again",
+        "FAILED: 1 promise was broken.",
+    ] {
+        assert!(text.contains(words), "{words}: {text}");
+    }
+
+    // A strict run whose log could not be read, so nobody knows whether a write is missing. The service answered while
+    // Lifeline was still at work.
+    save(&repo, "r-0005", |s| {
+        s["strict"] = json!(true);
+        s["first_good_answer_ms"] = json!(12_800);
+        fail(s, &["1"]);
+    });
+    write(&repo, "r-0005", "recovery.json", &recovery(7));
+    let text = shown(&repo, "r-0005");
+    assert!(text.contains("  5. Strict mode       NOT CHECKED: "), "{text}");
+    let times: Vec<_> = text.lines().filter(|line| line.get(7..11) == Some(" s  ")).map(|line| &line[..7]).collect();
+    assert!(times.len() == 9 && times.is_sorted(), "{times:?}: {text}");
+
+    // It stopped in the middle, and every name is long.
+    save(&repo, "r-0003", |s| {
+        s["fault"] = json!("network");
+        s["first_good_answer_ms"] = Value::Null;
+        s["first_confirmed_write_ms"] = Value::Null;
+        fail(s, &["4"]);
+    });
+    let mut half = recovery(5);
+    (half["machine"], half["from"], half["to"]) = (json!("m".repeat(63)), json!("a".repeat(63)), json!("b".repeat(63)));
+    write(&repo, "r-0003", "recovery.json", &half);
+    let text = shown(&repo, "r-0003");
+    assert!(text.contains("cut off from the network") && text.contains("no good answer after that"), "{text}");
+    assert!(!text.contains("traffic"), "that step never came: {text}");
+
+    // Something else went wrong.
+    save(&repo, "r-0004", |s| fail(s, &[]));
+    assert!(shown(&repo, "r-0004").contains("FAILED: no promise was broken, but the run did not finish properly."));
+}
+
+#[test]
+fn a_run_that_cannot_be_shown_says_why() {
+    let repo = repo();
+    let why = |id: &str| {
+        let problems = one(repo.path(), id, CODE_FREEZE.parse().unwrap()).unwrap_err();
+        assert_eq!(problems.len(), 1, "{problems:?}");
+        problems[0].to_string()
+    };
+    fs::create_dir(repo.path().join("results/manual-2026-12-26")).unwrap();
+    assert!(why("r-0001").contains("No run is saved yet"));
+    save(&repo, "r-0002", |s| s["promises"]["1"] = json!("fail"));
+    assert!(why("r-0001").contains("The last one there is `r-0002`"));
+    assert!(why("manual-2026-12-26").contains("no run with that name"));
+    assert!(why("").contains("no run with that name") && why("..").contains("no run with that name"));
+    // A run that contradicts itself is not shown as a result.
+    assert!(why("r-0002").contains("`result` is pass, but promise 1 failed"));
 }

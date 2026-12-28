@@ -1,0 +1,3 @@
+Run r-strict-005304: 8 clients writing to http://127.0.0.1:7701. History in /home/boxd/lab/results/stack-strict-005257/history.jsonl.
+Stopping: each client finishes its call. Press Ctrl-C or send SIGTERM again to quit at once.
+Run r-strict-005304: 767 confirmed, 0 failed, 30 unknown. History in /home/boxd/lab/results/stack-strict-005257/history.jsonl.

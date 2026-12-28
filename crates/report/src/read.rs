@@ -152,6 +152,26 @@ pub fn runs(folder: &Path, counted_from: Timestamp) -> Result<Saved, Vec<Problem
     Ok(saved)
 }
 
+/// Reads one saved run. `id` is its name, or its folder. `root` is the repository's folder.
+pub fn one(root: &Path, id: &str, counted_from: Timestamp) -> Result<Run, Vec<Problem>> {
+    let name = Path::new(id).file_name().unwrap_or_default().to_string_lossy();
+    let folder = root.join("results").join(&*name);
+    if name.is_empty() || name.starts_with("manual-") || !folder.is_dir() {
+        let mut saved: Vec<_> = fs::read_dir(root.join("results"))
+            .map_err(|e| vec![Problem::new("results/", format!("Can't read it: {e}"))])?
+            .filter_map(|entry| Some(entry.ok()?.file_name().to_string_lossy().into_owned()))
+            .filter(|name| !name.starts_with("manual-") && root.join("results").join(name).is_dir())
+            .collect();
+        saved.sort();
+        let next = match saved.as_slice() {
+            [] => "No run is saved yet. Quorum saves them there.".to_owned(),
+            [.., last] => format!("Quorum saved no run with that name. The last one there is `{last}`."),
+        };
+        return Err(vec![Problem::new(format!("results/{name}"), next)]);
+    }
+    run(&folder, &name, counted_from)
+}
+
 fn run(folder: &Path, name: &str, counted_from: Timestamp) -> Result<Run, Vec<Problem>> {
     let place = format!("results/{name}/summary.json");
     let summary: Summary = match json(&folder.join("summary.json")) {
