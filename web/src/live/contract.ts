@@ -13,7 +13,7 @@ export const KINDS = ["snapshot_ready", "worker_health", "recovery_step", "alert
 /** All times are milliseconds since 1970, on the cluster's clock. */
 export type Machine = {
   name: string;
-  /** Null while it is on no server: when it is stopped, and between its old copy and its new one. */
+  /** Null while it is on no server: when it is stopped, and between its old copy and its new one. Also when two machines share the name. */
   worker: string | null;
   state: MachineState;
   last_ready_point: string | null;
@@ -25,6 +25,7 @@ export type Worker = {
   name: string;
   /** What virtax says. It needs 7 to 15 seconds to notice that a server is gone. */
   health: "alive" | "dead";
+  /** What the server's power control says, asked every second. After a power cut it knows long before virtax does. */
   power: "on" | "off" | "unknown";
   /** When the server last answered Resurgo's own check, one a second. A server can answer while its virtax program hangs. */
   last_heard_at: number | null;

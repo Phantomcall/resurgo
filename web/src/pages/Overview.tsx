@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { Live } from "../live/connection.ts";
 import type { Machine, Worker } from "../live/contract.ts";
-import { clusterNow, ending, serverOf, timings } from "../live/view.ts";
+import { asItIs, blocked, clusterNow, ending, serverOf, timings } from "../live/view.ts";
 import { Mark } from "../parts/Mark.tsx";
 import { Steps } from "../parts/Steps.tsx";
 import { Words } from "../parts/Words.tsx";
@@ -80,25 +80,24 @@ export function Table({ live, now, ages }: { live: Live; now: number; ages?: boo
   const unknown = { mark: "wait" as const, text: "Not known" };
   // During a recovery it is on no server for a moment. Its row stays where it was, and doesn't jump there and back.
   const home = (m: Machine) => (m.state === "recovering" ? serverOf(m, live.recoveries) : m.worker);
-  const servers: (Worker | null)[] = machines.some((m) => home(m) === null) ? [...workers, null] : workers;
+  const on = (w: Worker) => ({ name: w.name, words: lost ? unknown : workerWords(w, live), w: asItIs(w, live), mine: machines.filter((m) => home(m) === w.name) });
+  const homeless = machines.filter((m) => home(m) === null), none = (name: string, mine: Machine[]) => (mine.length ? [{ name, words: null, w: undefined, mine }] : []);
+  const servers = [...workers.map(on), ...none("On no server", homeless.filter((m) => !blocked(m))), ...none("Server not known", homeless.filter(blocked))];
   return (
     <section className="table" aria-label="Servers and machines">
-      {servers.map((w) => {
-        const words = w && (lost ? unknown : workerWords(w, live)), mine = machines.filter((m) => home(m) === (w?.name ?? null));
-        return (
-          <table key={w?.name ?? ""}>
-            <caption><b>{w?.name ?? "On no server"}</b>{words && <span data-mark={words.mark}><Mark kind={words.mark} />{words.text}</span>}</caption>
-            <thead><tr>{["Machine", "State", "Newest snapshot"].map((name) => <th key={name}><span className="unseen">{name}</span></th>)}</tr></thead>
-            <tbody>
-              {mine.length === 0 && <tr className="none"><td colSpan={3}>No machines here</td></tr>}
-              {mine.map((m) => {
-                const state = lost ? unknown : machineWords(m, w ?? undefined, false, live.recoveries), old = lost ? unknown : snapshotWords(m, now, w ?? undefined, live.recoveries, ages);
-                return <tr key={m.name}><th scope="row">{m.name}</th><td data-mark={state.mark}><Mark kind={state.mark} />{state.text}</td><td>{old?.text ?? "No snapshot"}</td></tr>;
-              })}
-            </tbody>
-          </table>
-        );
-      })}
+      {servers.map(({ name, words, w, mine }) => (
+        <table key={name}>
+          <caption><b>{name}</b>{words && <span data-mark={words.mark}><Mark kind={words.mark} />{words.text}</span>}</caption>
+          <thead><tr>{["Machine", "State", "Newest snapshot"].map((name) => <th key={name}><span className="unseen">{name}</span></th>)}</tr></thead>
+          <tbody>
+            {mine.length === 0 && <tr className="none"><td colSpan={3}>No machines here</td></tr>}
+            {mine.map((m) => {
+              const state = lost ? unknown : machineWords(m, w, false, live.recoveries), old = lost ? unknown : snapshotWords(m, now, w, live.recoveries, ages);
+              return <tr key={m.name}><th scope="row">{m.name}</th><td data-mark={state.mark}><Mark kind={state.mark} />{state.text}</td><td>{old?.text ?? "No snapshot"}</td></tr>;
+            })}
+          </tbody>
+        </table>
+      ))}
     </section>
   );
 }

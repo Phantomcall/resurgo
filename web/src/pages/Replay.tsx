@@ -3,15 +3,14 @@ import { Steps } from "../parts/Steps.tsx";
 import { ONLINE, REPOSITORY } from "../online.ts";
 import type { Playback } from "../playback.ts";
 import { to } from "../route.ts";
-import { list, tell } from "../words.ts";
+import { tell } from "../words.ts";
 import { Said, Table } from "./Overview.tsx";
 
 export function Replay({ playback, recorded }: { playback: Playback; recorded: boolean }) {
   useSyncExternalStore(playback.subscribe, playback.snapshot);
   const { script, t } = playback, live = script.live(t), now = script.now(t);
-  const cut = script.unseen(t), names = list(live.status!.machines.filter((m) => m.state !== "unprotected").map((m) => m.name));
   // What to do about a failure belongs on the live page: here it is history.
-  const { head, detail, reason } = cut ? { head: `${cut} has lost its power.`, detail: `virtax hasn’t noticed, so it still calls the server running. The newest snapshots of ${names} are already in the pool.`, reason: undefined } : tell(live, now, now, script.ages);
+  const { head, detail, reason } = tell(live, now, now, script.ages);
   const ended = !playback.playing && t >= script.length;
   return (
     <>
