@@ -71,7 +71,7 @@ So when `2-virtax.sh` stops after `shared storage`, look in `steps/storage.sh`. 
 
 ## Good to know
 
-- `3-gate1.sh` ends without an error only if the machine answers again, with the same memory, and exactly one copy runs, on worker-1. Its last line says `GATE 1 PASSED` or `GATE 1 FAILED`.
+- `3-gate1.sh` ends without an error only if the machine answers again, with the same memory, and exactly one copy runs, on worker-1. For the copies it asks both virtax and the servers themselves. Its last line says `GATE 1 PASSED` or `GATE 1 FAILED`, also when you stop it.
 - `2-virtax.sh` stops at a server that isn't ready, and says which one and where to look.
 - Ubuntu's automatic updates are off in the three servers, so that none starts in the middle of a test.
 - `3-gate1.sh` is a test script, not Lifeline. It protects one machine, and it doesn't handle a failure in the middle of a recovery.

@@ -1,6 +1,13 @@
 # Waits for the servers. The steps that start or restart them load this.
 NAME=([10]=ctl-0 [20]=worker-0 [21]=worker-1)
-ready(){ until $S ubuntu@$1 true 2>/dev/null; do sleep 1; done; $S ubuntu@$1 'sudo cloud-init status --wait >/dev/null; uname -r; cloud-init status'; }
+ready(){      # <address>
+  local code
+  while :; do
+    code=0; $S ubuntu@$1 'sudo cloud-init status --wait >/dev/null; uname -r; cloud-init status' 2>/dev/null || code=$?
+    [ $code = 255 ] || return $code      # 255: no connection yet, or it dropped
+    sleep 1
+  done
+}
 export -f ready; export S
 
 # all_ready <seconds>: waits for all three at once. If one of them isn't ready in time, it says which, and the script stops.
