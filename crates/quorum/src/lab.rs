@@ -9,7 +9,7 @@ mod power;
 mod servers;
 mod vx;
 
-pub use host::Host;
+pub use host::{Host, Other};
 pub use power::{Power, State};
 pub use servers::Servers;
 pub use vx::{Point, Vx, Worker};

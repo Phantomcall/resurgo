@@ -137,6 +137,7 @@ impl Cluster {
                 worker: Duration::from_secs(20),
                 returned: Duration::from_millis(900),
                 log: Duration::from_secs(1),
+                stopping: Duration::from_secs(5),
                 cleaning: Duration::from_secs(20),
                 host_bytes: 1 << 20,
                 pool_bytes: 20 << 30,

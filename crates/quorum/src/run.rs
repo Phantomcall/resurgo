@@ -5,8 +5,10 @@
 
 mod carry_out;
 pub mod clean;
+mod clean_later;
 mod direct;
 pub mod fault;
+mod leftover;
 pub mod limits;
 pub mod plan;
 mod ready;
@@ -58,14 +60,19 @@ impl Quorum {
         if let Err(error) = clean::up(&self.lab, plan, &self.notes, &self.limits).await {
             say(&format!("not everything could be removed: {error:#}. Try again with: quorum clean {}", plan.run));
         }
-        // These files are published.
-        for file in folder.change_all(|text| self.lab.vx.without_key(text))? {
-            say(&format!("the cluster's key was in {file}. It is taken out"));
-        }
+        self.hide_key(&folder)?;
         if let Err(error) = &went {
             folder.write(Folder::BROKE_OFF, &format!("{error:#}\n"))?;
         }
         went.with_context(|| format!("run {} broke off, so it has no verdict", plan.run))?;
         conclude(&folder)
+    }
+
+    /// Takes the cluster's key out of the run's files, because they are published.
+    fn hide_key(&self, folder: &Folder) -> Result<()> {
+        for file in folder.change_all(|text| self.lab.vx.without_key(text))? {
+            say(&format!("the cluster's key was in {file}. It is taken out"));
+        }
+        Ok(())
     }
 }

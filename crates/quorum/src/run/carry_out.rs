@@ -18,9 +18,6 @@ use crate::keep::{Counted, Folder, Moments};
 use crate::time::now_ns;
 use crate::watch::{self, Lifeline};
 
-/// Lifeline needs less than a second to stop.
-const STOPPING: Duration = Duration::from_secs(10);
-
 impl Quorum {
     pub(super) async fn carry_out(&self, plan: &Plan, folder: &Folder) -> Result<()> {
         let Self { lab, limits, .. } = self;
@@ -68,7 +65,7 @@ impl Quorum {
         // Neither is an error of the run: the judge decides whether the promises were kept all the same.
         if let Some(status) = lifeline.ended()? {
             say(&format!("Lifeline ended by itself ({status}). See {}", folder.path(Folder::LIFELINE_LOG).display()));
-        } else if let Err(error) = lifeline.stop(STOPPING).await {
+        } else if let Err(error) = lifeline.stop(limits.stopping).await {
             say(&format!("{error:#}"));
         }
         // Only now, because this has to come after the last write of all.

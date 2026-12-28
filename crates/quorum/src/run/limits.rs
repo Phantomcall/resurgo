@@ -18,6 +18,8 @@ pub struct Limits {
     pub returned: Duration,
     /// For reading the service's log at the end.
     pub log: Duration,
+    /// For Lifeline to stop when it is asked to. It needs less than a second.
+    pub stopping: Duration,
     /// For removing what the run made.
     pub cleaning: Duration,
     /// What has to be free on the host's own disk. It never gets this space back from the cluster.
@@ -36,6 +38,7 @@ impl Default for Limits {
             worker: Duration::from_secs(180),
             returned: Duration::from_secs(10),
             log: Duration::from_secs(20),
+            stopping: Duration::from_secs(10),
             cleaning: Duration::from_secs(60),
             host_bytes: 10 << 30,
             pool_bytes: 20 << 30,

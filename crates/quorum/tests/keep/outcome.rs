@@ -45,7 +45,7 @@ fn the_summary_is_as_agreed() {
   },
   "reasons": {
     "1": "All 3 writes confirmed before the snapshot are there, and the memory was kept.",
-    "2": "2 writes of the old copy survived with every earlier write of their client.",
+    "2": "4 writes of the old copy survived, each with all the earlier ones of its client.",
     "3": "The new copy has all 2 writes confirmed after the power-off. The old worker came back without a machine, and no other copy took 1 write sent to the old address.",
     "4": "The first good answer came 10.6 s after the fault.",
     "5": "Strict mode was off."

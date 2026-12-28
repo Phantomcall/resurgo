@@ -5,16 +5,15 @@ use std::io::stdout;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-use anyhow::{Context, Result, anyhow, ensure};
+use anyhow::{Context, Result, anyhow};
 use clap::{Args, Parser, Subcommand};
 use jiff::Timestamp;
 use tokio::signal::unix::{SignalKind, signal};
 
-use resurgo_quorum::keep::Folder;
 use resurgo_quorum::lab::Lab;
 use resurgo_quorum::run::limits::Limits;
 use resurgo_quorum::run::plan::{Fault, Plan};
-use resurgo_quorum::run::{Quorum, clean, fault, tested};
+use resurgo_quorum::run::{Quorum, fault, tested};
 
 #[derive(Parser)]
 #[command(
@@ -58,7 +57,7 @@ async fn main() -> ExitCode {
     let Arguments { places, command } = Arguments::parse();
     let done = match command {
         Command::Run { fault, seed } => run(places, fault, seed).await,
-        Command::Clean { run } => clean(places, &run).await.map(|()| true),
+        Command::Clean { run } => places.clean(&run).await.map(|()| true),
     };
     match done {
         Ok(true) => ExitCode::SUCCESS,
@@ -90,17 +89,11 @@ async fn run(places: Places, fault: Fault, seed: Option<u64>) -> Result<bool> {
     Ok(judged.passed)
 }
 
-async fn clean(places: Places, run: &str) -> Result<()> {
-    let quorum = places.quorum()?;
-    let others = quorum.lab.host.others()?;
-    ensure!(others.is_empty(), "a run is still going on: {}", others.join(", "));
-    let folder = Folder::open(&quorum.root, run)?;
-    let plan = folder.read(Folder::PLAN)?.context("the run has no plan, so it made nothing")?;
-    let plan = serde_json::from_str(&plan).context("the run's plan can't be read")?;
-    clean::up(&quorum.lab, &plan, &quorum.notes, &quorum.limits).await
-}
-
 impl Places {
+    async fn clean(self, run: &str) -> Result<()> {
+        self.quorum()?.clean(run).await
+    }
+
     fn quorum(self) -> Result<Quorum> {
         let home = PathBuf::from(std::env::var_os("HOME").context("HOME is not set")?);
         let cluster = self.cluster.unwrap_or_else(|| home.join("cluster"));

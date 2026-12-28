@@ -3,8 +3,6 @@
 use std::time::Duration;
 
 use resurgo_quorum::keep::Folder;
-use resurgo_quorum::run::clean;
-use tokio::runtime::Runtime;
 
 use crate::cluster::{Cluster, Flaw, RUN};
 
@@ -47,29 +45,4 @@ fn a_worker_that_cannot_be_cut_ends_the_run() {
     let said = format!("{:#}", cluster.run().unwrap_err());
     let why = "`power off worker-0` failed with code 1: worker-0 still runs after being killed";
     assert_no_verdict(&cluster, &said, why);
-}
-
-/// Quorum itself can be killed, and then nobody cleans up. `quorum clean` does it later, from the names alone.
-#[test]
-fn what_a_killed_run_left_is_removed_later() {
-    let cluster = Cluster::new(Flaw::None);
-    let now = cluster.now.clone();
-    let recovered = async move {
-        while !now.lock().unwrap().things.iter().any(|thing| thing.json["id"] == "mch_new") {
-            tokio::time::sleep(Duration::from_millis(5)).await;
-        }
-    };
-    let tokio = Runtime::new().unwrap();
-    let plan = Cluster::plan();
-    tokio.block_on(async {
-        // Dropping the whole run is as if Quorum was gone.
-        tokio::select! {
-            _ = cluster.quorum.run(&plan, std::future::pending()) => panic!("the run ended first"),
-            () = recovered => {}
-        }
-    });
-    assert!(cluster.now().things.len() > 6 && !cluster.now().is_on("worker-0"));
-    let quorum = &cluster.quorum;
-    tokio.block_on(clean::up(&quorum.lab, &plan, &quorum.notes, &quorum.limits)).unwrap();
-    cluster.assert_clean();
 }

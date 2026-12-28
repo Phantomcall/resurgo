@@ -1,5 +1,6 @@
 //! What Quorum has to know about the host itself, before it starts a run.
 
+use std::fmt;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -16,30 +17,49 @@ pub struct Host {
     cluster: PathBuf,
 }
 
+/// Another Lifeline or Quorum that is running.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Other {
+    pub process: u32,
+    /// Its command line.
+    words: Vec<String>,
+}
+
+impl Other {
+    /// Whether it is the Lifeline that was started with this settings file. Each run has its own.
+    pub fn has_settings(&self, file: &Path) -> bool {
+        self.words.windows(2).any(|two| two[0] == "--config" && Path::new(&two[1]) == file)
+    }
+}
+
+impl fmt::Display for Other {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.words.join(" "))
+    }
+}
+
 impl Host {
     pub fn new(processes: &Path, cluster: &Path) -> Self {
         Self { processes: processes.into(), cluster: cluster.into() }
     }
 
-    /// The command lines of every other Lifeline and Quorum that is running. A second Lifeline would work on the same
-    /// machine, and a second Quorum would cut the power under this one's run.
-    pub fn others(&self) -> Result<Vec<String>> {
+    /// Every other Lifeline and Quorum that is running. A second Lifeline would work on the same machine, and a second
+    /// Quorum would cut the power under this one's run.
+    pub fn others(&self) -> Result<Vec<Other>> {
         let list = fs::read_dir(&self.processes);
         let list = list.with_context(|| format!("cannot read {}", self.processes.display()))?;
         let mut others = Vec::new();
         for entry in list {
             let entry = entry?;
             // Only a process has a number for a name. `self` and `thread-self` are the one that asks, listed again.
-            let number = entry.file_name().to_str().and_then(|name| name.parse::<u32>().ok());
-            if number.is_none_or(|number| number == std::process::id()) {
-                continue;
-            }
+            let process = entry.file_name().to_str().and_then(|name| name.parse().ok());
+            let Some(process) = process.filter(|process| *process != std::process::id()) else { continue };
             // A process can end while we look.
             let Ok(line) = fs::read_to_string(entry.path().join("cmdline")) else { continue };
-            let words: Vec<_> = line.split_terminator('\0').collect();
+            let words: Vec<_> = line.split_terminator('\0').map(str::to_owned).collect();
             let program = words.first().and_then(|first| Path::new(first).file_name()?.to_str());
-            if matches!(program, Some("resurgo" | "quorum")) && words.contains(&"run") {
-                others.push(words.join(" "));
+            if matches!(program, Some("resurgo" | "quorum")) && words.iter().any(|word| word == "run") {
+                others.push(Other { process, words });
             }
         }
         Ok(others)

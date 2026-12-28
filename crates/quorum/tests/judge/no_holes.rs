@@ -33,7 +33,7 @@ fn a_wide_hole_is_named_by_its_first_write() {
 fn clients_are_looked_at_apart() {
     let mut run = normal();
     run.stored = log(&[("a", 1), ("b", 1), ("b", 2), ("b", 3)]);
-    assert_eq!(said(&run), "pass: 2 writes of the old copy survived with every earlier write of their client.");
+    assert_eq!(said(&run), "pass: 4 writes of the old copy survived, each with all the earlier ones of its client.");
 }
 
 /// The good run skips from write 2 to write 5, which the new copy confirmed. With a later power-off, the old copy would

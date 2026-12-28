@@ -103,7 +103,7 @@ quorum demo
 quorum clean <run-id>
 ```
 
-So far, `quorum run --fault power [--seed N]` and `quorum clean` work. A run removes what it made, however it ends. `quorum clean` is only for a run whose Quorum was killed.
+So far, `quorum run --fault power [--seed N]` and `quorum clean` work. A run removes what it made, however it ends. `quorum clean` is only for a run whose Quorum was killed. It also stops that run's Lifeline, which works on without Quorum.
 
 ### The runs we owe
 

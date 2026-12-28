@@ -1,0 +1,88 @@
+//! `quorum clean`, after a run whose Quorum was killed. Then nobody cleaned up, and Lifeline may still work.
+
+use std::fs;
+use std::time::Duration;
+
+use resurgo_quorum::keep::Folder;
+use tokio::runtime::Runtime;
+
+use crate::cluster::{Cluster, Flaw, KEY, RUN};
+use crate::leftover::Leftover;
+
+const TERM: i32 = 15;
+const KILL: i32 = 9;
+
+/// A run whose Quorum is gone just after the new copy was made.
+fn killed() -> Cluster {
+    let (cluster, plan) = (Cluster::new(Flaw::None), Cluster::plan());
+    let now = cluster.now.clone();
+    let recovered = async move {
+        while !now.lock().unwrap().things.iter().any(|thing| thing.json["id"] == "mch_new") {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    };
+    Runtime::new().unwrap().block_on(async {
+        // Dropping the whole run is as if Quorum was gone.
+        tokio::select! {
+            _ = cluster.quorum.run(&plan, std::future::pending()) => panic!("the run ended first"),
+            () = recovered => {}
+        }
+    });
+    assert!(cluster.now().things.len() > 6 && !cluster.now().is_on("worker-0"));
+    cluster
+}
+
+fn clean(cluster: &Cluster) -> anyhow::Result<()> {
+    Runtime::new().unwrap().block_on(cluster.quorum.clean(RUN))
+}
+
+/// The names of the saved files that have the cluster's key in them.
+fn with_the_key(cluster: &Cluster) -> Vec<String> {
+    let files = fs::read_dir(cluster.saved().path("")).unwrap().map(|file| file.unwrap().path());
+    let files = files.filter(|file| fs::read_to_string(file).unwrap().contains(KEY));
+    files.map(|file| file.file_name().unwrap().to_str().unwrap().to_owned()).collect()
+}
+
+#[test]
+fn everything_goes_and_so_does_its_lifeline() {
+    let cluster = killed();
+    let mut lifeline = Leftover::lifeline(&cluster, &cluster.saved().path(Folder::LIFELINE), ":");
+    // Lifeline's log is published too, and nobody has looked through it yet.
+    assert_eq!(with_the_key(&cluster), [Folder::LIFELINE_LOG]);
+    clean(&cluster).unwrap();
+    assert_eq!(lifeline.ended_by(), Some(TERM));
+    assert_eq!(with_the_key(&cluster), [""; 0]);
+    cluster.assert_clean();
+    // Whoever isn't sure can do it again.
+    clean(&cluster).unwrap();
+    cluster.assert_clean();
+}
+
+#[test]
+fn a_lifeline_that_does_not_listen_is_killed() {
+    let mut cluster = killed();
+    cluster.quorum.limits.stopping = Duration::from_millis(300);
+    let mut lifeline = Leftover::lifeline(&cluster, &cluster.saved().path(Folder::LIFELINE), "trap '' TERM");
+    clean(&cluster).unwrap();
+    assert_eq!(lifeline.ended_by(), Some(KILL));
+    cluster.assert_clean();
+}
+
+/// Then the run may still be going on, and this is its own Lifeline at work. So nothing at all is touched.
+#[test]
+fn nothing_is_touched_while_somebody_else_works() {
+    let cluster = killed();
+    let things = cluster.now().things.len();
+    let mut lifeline = Leftover::lifeline(&cluster, &cluster.saved().path(Folder::LIFELINE), ":");
+    let other_run = cluster.path("repository/results/r-another/lifeline.toml");
+    let others: [&dyn Fn() -> Leftover; 2] =
+        [&|| Leftover::quorum(&cluster), &|| Leftover::lifeline(&cluster, &other_run, ":")];
+    for start in others {
+        let mut other = start();
+        let said = format!("{:#}", clean(&cluster).unwrap_err());
+        assert!(said.starts_with("this is still running, and has to end first:\n- target/release/"), "{said}");
+        assert_eq!(said.lines().count(), 2, "only the other one is named: {said}");
+        assert_eq!((other.ended_by(), lifeline.ended_by()), (None, None));
+        assert!(cluster.now().things.len() >= things && !cluster.now().is_on("worker-0"));
+    }
+}
