@@ -25,7 +25,8 @@ export type Live = {
 
 const ASK_EVERY = 1000;
 const GIVE_UP_AFTER = 2000;
-const LOST_AFTER = 3000;
+/** Three tries that all hang. One slow moment on a weak connection is no outage. */
+const LOST_AFTER = 3 * GIVE_UP_AFTER;
 const ALERTS_KEPT = 50;
 const SNAPSHOTS_KEPT = 5000;
 /** The Date header only counts whole seconds, so smaller differences can't be told from none. */
