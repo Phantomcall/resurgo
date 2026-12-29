@@ -16,7 +16,8 @@ from datetime import datetime
 if len(sys.argv) not in (2, 3) or sys.argv[1].startswith("-"):
     sys.exit(__doc__.strip())
 target, history_path = sys.argv[1], sys.argv[2] if len(sys.argv) == 3 else None
-RED, GREEN, OFF, CLEAR = ("\033[31m", "\033[32m", "\033[0m", "\r\033[K") if sys.stdout.isatty() else ("", "", "", "")
+# The bright ones. The plain red is too dark to read on a dark terminal.
+RED, GREEN, OFF, CLEAR = ("\033[91m", "\033[92m", "\033[0m", "\r\033[K") if sys.stdout.isatty() else ("", "", "", "")
 
 
 def memory():
