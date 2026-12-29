@@ -223,14 +223,16 @@ fn protected(machine: &MachineStatus, strict: Option<&str>) -> Machine {
     }
 }
 
-/// In the words of `resurgo status`: what is wrong, then what to do.
+/// In the words of `resurgo status`: what is wrong, then what to do. A protected machine can have both problems.
 fn warning(machine: &MachineStatus) -> Option<String> {
-    if let Some(problem) = &machine.problem {
-        return Some(format!("{}. Next: {}.", problem.reason, problem.advice));
-    }
-    let problem = machine.no_room.as_ref()?;
-    let worker = machine.worker.as_deref().unwrap_or("its worker");
-    Some(format!("It would not come back if {worker} died: {}. Next: {}.", problem.reason, problem.advice))
+    let MachineStatus { name, worker, problem, no_room, .. } = machine;
+    let worker = worker.as_deref().unwrap_or("its worker");
+    let problem = problem.as_ref().map(|one| format!("{}. Next: {}.", one.reason, one.advice));
+    let no_room = no_room
+        .as_ref()
+        .map(|one| format!("{name} would not come back if {worker} died: {}. Next: {}.", one.reason, one.advice));
+    let both: Vec<_> = [problem, no_room].into_iter().flatten().collect();
+    (!both.is_empty()).then(|| both.join(" "))
 }
 
 fn time(at: SystemTime) -> Option<Timestamp> {

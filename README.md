@@ -157,7 +157,15 @@ To run it yourself, you need Node 24. The recorded power cut needs no cluster:
 cd web && npm install && npm run dev     # then open http://localhost:7610/#/recording
 ```
 
-[web/README.md](web/README.md) explains what the picture means and how to connect it to a cluster.
+To watch your own cluster, start the status API on the host, next to `resurgo run`. Use another terminal, in the root of this repository and after the same `export` line as [above](#protect-a-machine):
+
+```bash
+cargo run --release -p resurgo-api       # start only one for each cluster
+```
+
+Then run the control room as before, and open http://localhost:7610. If it runs on another computer than the host, first open a tunnel there and leave it open: `ssh -L 7600:127.0.0.1:7600 HOST`.
+
+[web/README.md](web/README.md) explains what the picture means.
 
 ### Rebuild the results
 

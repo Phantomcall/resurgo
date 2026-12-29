@@ -74,7 +74,7 @@ export function snapshotWords(m: Machine, now: number, worker: Worker | undefine
 export type Story = {
   tone: "calm" | "alarm" | "back";
   head: string;
-  /** Text between backticks is a command. */
+  /** Text between backticks is a command, and each line is a paragraph. */
   detail: string;
   /** What to do about it, when that isn't part of the detail. */
   next?: string;
@@ -93,8 +93,15 @@ const stoppedAt = (r: Recovery): Step | null => timings(r, 0).steps.find((s) => 
 /** Virtax's own message can be empty, and then Lifeline's sentence ends in a colon. */
 export const reasonWords = (reason: string) => reason.replace(/[\s:.]+$/, "") + ".";
 
-/** The API's warnings are sentences, but some come without a capital and a full stop. */
-const sentence = (text: string) => text.charAt(0).toUpperCase() + reasonWords(text).slice(1);
+/**
+ * The API's warnings are sentences, but some come without a capital and a full stop. A machine keeps its own spelling.
+ * Several machines can have the same problem, and one machine can have two. Each problem is said once, on a line of its own.
+ */
+function warnings(of: Machine[]): string {
+  const problems = of.flatMap((m) => reasonWords(m.warning!).split(/(?<=\.) (?!Next: )/)
+    .map((text) => text.startsWith(`${m.name} `) ? text : text.charAt(0).toUpperCase() + text.slice(1)));
+  return [...new Set(problems)].join("\n");
+}
 
 /** What went wrong, and the same way out that `resurgo status` gives. */
 function whyNot(r: Recovery | undefined, machine: string): Pick<Story, "detail" | "next" | "command" | "reason"> {
@@ -267,7 +274,7 @@ export function tell(live: Live, now: number, thisComputer = Date.now(), ages = 
   }
 
   const warned = machines.filter((m) => m.warning);
-  if (warned.length) return { ...base, tone: "calm", head: `${list(warned.map((m) => m.name))} ${warned.length > 1 ? "need" : "needs"} a look.`, detail: warned.map((m) => sentence(m.warning!)).join(" ") };
+  if (warned.length) return { ...base, tone: "calm", head: `${list(warned.map((m) => m.name))} ${warned.length > 1 ? "need" : "needs"} a look.`, detail: warnings(warned) };
 
   const late = covered.filter((m) => ages && isLate(m, now, past));
   if (late.length) {

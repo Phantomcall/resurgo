@@ -82,7 +82,8 @@ impl Status {
         let workers = workers.map_err(ask("cannot list the workers"))?;
         let protected: Vec<_> = machines.iter().filter(|machine| machine.is_protected()).collect();
         // As in `Engine::snapshot`: one that cannot be protected counts too.
-        let names: Vec<_> = protected.iter().map(|machine| machine.name.as_str()).collect();
+        let mut names: Vec<_> = protected.iter().map(|machine| machine.name.as_str()).collect();
+        names.sort_unstable();
         let no_replies = (config.strict && names.len() > 1).then(|| Problem {
             reason: format!(
                 "strict mode covers one protected machine, and there are {} ({}), so no client gets a reply",

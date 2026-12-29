@@ -19,7 +19,7 @@ It listens on `status_listen` from `resurgo.toml`, `127.0.0.1:7600` by default. 
 | Machines with the label, and recoveries | Lifeline's own `Status::read`, the same as `resurgo status`, so the two never disagree |
 | Machines without the label | virtax's list, as `unprotected` |
 | `strict` | `strict = true` in `resurgo.toml`, and exactly one machine with the label, as Lifeline decides it |
-| `warning` | What `resurgo status` says is wrong, then what to do |
+| `warning` | What `resurgo status` says is wrong, then what to do. If a machine has two problems, both are in it |
 | A worker's `health` | virtax. It needs 7 to 15 seconds to notice that a server is gone. |
 | A worker's `power` | The `status` command in `resurgo.toml`, run once a second in its own task. `unknown` until it answers. |
 | A worker's `last_heard_at` | Resurgo's own check, once a second: a TCP connection to the worker's address from virtax, on port 22 (`--check-port`). A server that is gone stops answering at once. One whose virtax program hangs still answers. A refused connection counts as no answer, so a firewall that refuses connections can't look like a healthy server. |
