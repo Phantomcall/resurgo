@@ -234,9 +234,11 @@ impl Cluster {
 
     /// Each client waits much longer than a snapshot takes. Otherwise, they would all write during every second one, and
     /// if the cut comes after one without writes, nothing is at risk. So many of them, because the cut can also be slow.
+    /// The snapshot after the first confirmed writes is ready within 4 seconds. If the cut comes before it, the judge has
+    /// nothing to compare. So there is one more second, because this computer can be busy.
     pub fn strict_plan() -> Plan {
         let load = Load { clients: 40, timeout_ms: 5_000, pause_ms: 1_500, value_bytes: 64 };
-        Plan { strict: true, fault_after_ms: 4_000, load, ..Self::plan() }
+        Plan { strict: true, fault_after_ms: 5_000, load, ..Self::plan() }
     }
 
     pub fn run(&self) -> anyhow::Result<Judgement> {

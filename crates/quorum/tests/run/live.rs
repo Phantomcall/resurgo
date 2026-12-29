@@ -48,10 +48,10 @@ fn a_demo_shows_each_second() {
     assert!(parts.is_sorted(), "{screen}");
     let [_, cut, _, recovery, back, check] = parts;
 
-    // The fault comes after 4 s, and then every second counts from it.
+    // The fault comes after 5 s, and then every second counts from it.
     let shown: Vec<_> = lines.iter().filter_map(|line| numbers(line)).collect();
     let last = shown.last().unwrap().0;
-    let expected: Vec<_> = (-4..=last).filter(|second| *second != 0).collect();
+    let expected: Vec<_> = (-5..=last).filter(|second| *second != 0).collect();
     assert_eq!(shown.iter().map(|(second, _)| *second).collect::<Vec<_>>(), expected, "{screen}");
     assert!(last >= 3 && shown.is_sorted_by_key(|(_, confirmed)| *confirmed), "{screen}");
     assert!(lines[..cut].iter().any(|line| line.contains("-1 s") && line.ends_with("service: answers")), "{screen}");
@@ -60,6 +60,6 @@ fn a_demo_shows_each_second() {
 
     // The last number is nearly what the judge counted: the clients go on until the old worker is back.
     let confirmed: u64 = confirmed.lines().next().unwrap().parse().unwrap();
-    let (before, after) = (shown[3].1, shown.last().unwrap().1);
+    let (before, after) = (shown[4].1, shown.last().unwrap().1);
     assert!(0 < before && before < after && after <= confirmed, "{screen}");
 }
