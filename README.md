@@ -59,7 +59,7 @@ In normal mode, work done since the last snapshot is lost. After a power cut or 
 No counted runs yet. Only runs made after the code freeze (30 December 2026, 19:00 UTC) count. 30 runs made before it are in `results/`.
 <!-- end of results -->
 
-Every number in this section comes from a saved run in [`results/`](results/). Failed runs are listed, not removed.
+Every number in this section comes from a saved run in [`results/`](results/). Failed runs are listed. We don't remove them, and we don't repeat them.
 
 ## How a recovery works
 

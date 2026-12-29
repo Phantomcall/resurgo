@@ -30,7 +30,7 @@ There are two separate causes.
 - It comes and goes. `gate2-103302` (60 snapshots) had none.
 - In the first try (`gate2-095216`), 19 of 201 snapshots took 1 to 11.7 s, and the service once gave no answer for 6.2 s. Seven of the 19 overlap a slow write on the host, and none of the 182 normal ones do. Lifeline lost sight of the cluster three times and virtax reported a worker as dead, but no recovery started.
 
-For final runs: run `tests/watch.py` on the host next to each test, and repeat a run in which the disk froze.
+We first planned to repeat a final run in which the disk froze. On 29 December we decided against it: a run that has a verdict is never repeated, whatever the reason. For every second of a run, Quorum now saves in `host.jsonl` how much of the time the host waited for its disk.
 
 **2. Snapshots without any pause starve the service.** In `gate2_fast-105801` the disk did not freeze, yet the service gave only 72 answers to the probe in 52 s. Each snapshot holds up requests for about half a second, and the next one began at once. Strict mode avoids this in part: once a reply waits, it leaves half of a snapshot's time before the next. With the default of 5 s this does not happen.
 
