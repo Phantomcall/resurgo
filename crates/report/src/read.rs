@@ -214,10 +214,18 @@ fn broke_off(folder: &Path) -> Option<String> {
     (!why.is_empty()).then(|| why.trim_end_matches('.').to_owned())
 }
 
+/// Quorum saves its harder cases there: a second thing goes wrong during the recovery. They never count.
+const HARDER: &str = "results/manual-harder-cases";
+
 /// Reads one saved run. `id` is its name, or its folder. `root` is the repository's folder.
 pub fn one(root: &Path, id: &str, counted_from: Timestamp) -> Result<Run, Vec<Problem>> {
     let name = Path::new(id).file_name().unwrap_or_default().to_string_lossy();
     let folder = root.join("results").join(&*name);
+    if !name.is_empty() && !folder.is_dir() && root.join(HARDER).join(&*name).is_dir() {
+        let what =
+            "It is one of the harder cases, and the report leaves those out. Its verdict is in `summary.json` there.";
+        return Err(vec![Problem::new(format!("{HARDER}/{name}"), what)]);
+    }
     if name.is_empty() || name.starts_with("manual-") || !folder.is_dir() {
         let mut saved: Vec<_> = fs::read_dir(root.join("results"))
             .map_err(|e| vec![Problem::new("results/", format!("Can't read it: {e}"))])?
