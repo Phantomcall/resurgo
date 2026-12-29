@@ -83,7 +83,8 @@ fn numbers_come_from_the_runs() {
         readme.contains("| Power cut | 3 | 3 | 11.2 s | [15.9 s](results/r-0002) | 2.0 s | [2.0 s](results/r-0001) |"),
         "{readme}"
     );
-    assert!(readme.contains("| Power cut, strict mode | 1 | 1 | 11.2 s |"), "{readme}");
+    let strict = "| Power cut, strict mode | 1 | 1 | 11.2 s | [11.2 s](results/r-0004) | none | none |";
+    assert!(readme.contains(strict), "{readme}");
     assert!(readme.contains("was confirmed after 15.1 s (median) and [15.1 s](results/r-0004) (worst).\n"), "{readme}");
     assert!(readme.contains("| Network cut | 0 |"), "{readme}");
     assert!(readme.contains("| 5. Strict mode | 1 | 0 | 0 |"), "{readme}");
