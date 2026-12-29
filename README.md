@@ -7,9 +7,9 @@ Virtax runs virtual machines on servers called workers. If a worker loses power,
 Resurgo has two parts:
 
 - **Lifeline** takes the snapshots, notices the failure and runs the recovery.
-- **Quorum** cuts the power on purpose, again and again, and checks what survived.
+- **Quorum** breaks servers on purpose, again and again, and checks what survived.
 
-It works with standard virtax 0.1.23, and nothing has to be installed inside the machines it protects.
+It works with standard virtax 0.1.23, and nothing has to be installed inside the machines it protects. It also passed [one run of each fault and one in strict mode on 0.1.26](results/manual-2026-12-29-virtax-0.1.26/README.md), the newest version on 29 December.
 
 ![A large puzzle cube, glowing red, lies half turned in dark water in front of an unlit city. Under the surface floats its copy, whole and in its own colours. The words beside it say: Bringing shop-0 and shop-1 back.](docs/control-room.webp)
 
@@ -27,7 +27,7 @@ Virtax can already take a snapshot of a running machine, memory included, and ke
 
 ## Status
 
-Resurgo is being built for the virtax holiday hackathon. This is what exists today:
+We built Resurgo for the virtax holiday hackathon in December 2026. This is what works:
 
 | Part | State |
 |---|---|
@@ -92,7 +92,7 @@ It checks the host before it changes anything. Then it builds three virtual serv
 
 ### Break it yourself
 
-Quorum cuts the power of a server and checks what survived. Run it on the same host, from the root of a clone of this repository. You need 10 GB of disk that is still free after the build, which takes 10 GB itself. You also need a C compiler (`sudo apt-get install -y build-essential`) and [rustup](https://rustup.rs), which installs the right version of Rust the first time.
+Quorum breaks a server on purpose and checks what survived. Run it on the same host, from the root of a clone of this repository. You need 10 GB of disk that is still free after the build, which takes 10 GB itself. You also need a C compiler (`sudo apt-get install -y build-essential`) and [rustup](https://rustup.rs), which installs the right version of Rust the first time.
 
 ```bash
 cargo run --release -p resurgo-quorum -- run --fault power
@@ -122,6 +122,8 @@ It lost its last 3.0 s of work. Strict mode prevents that, and it was off.
 ```
 
 Afterwards it removes what it made and turns worker-0 on again. The run stays in `results/`. To cut the power at the same moment as in a saved run, end the command with `-- replay r-20261228-184656` instead. If the cluster isn't ready, Quorum says why and changes nothing. [Its own page](crates/quorum/README.md) explains how it judges.
+
+`--fault network` cuts worker-0 off from the network instead, and `--fault pause` freezes virtax's worker program on it. Add `--strict` to any of the three to test strict mode. That takes more disk, about 2 GB for every minute.
 
 To watch it live, end the command with `-- demo` instead. That is the same power cut in strict mode, and each second it shows how many writes are confirmed and whether the service answers.
 
@@ -190,7 +192,7 @@ If a saved run is incomplete or contradicts itself, the report names the file an
 ## Limits
 
 - Powering off a worker also stops the machines on it that Resurgo doesn't protect. They are not restored.
-- Strict mode covers one protected machine, and it is slow. The [first measurements](results/manual-2026-12-26-lifeline/README.md#cost-of-strict-mode) say how slow.
+- Strict mode covers one protected machine, and it is slow. Every reply waits for a snapshot, [about 0.6 s in our tests](crates/quorum/README.md#what-we-found-out). Eight clients without a pause wrote [about 10 times a second instead of 1,900](results/manual-2026-12-26-lifeline/README.md#cost-of-strict-mode).
 - Protected machines need different names.
 - After a recovery that failed, Resurgo takes no new snapshots of that machine until you act, so the good ones are kept. `resurgo status` says what to do.
 - If a worker restarts faster than virtax notices, its machines lose their memory. Resurgo raises an alert and keeps the last good snapshots, but it doesn't restore by itself: run `resurgo restore`. We saw this with virtax's default `dead_after` of 30 seconds, and not in [four tries with our 15](results/manual-2026-12-27-quick-restart/README.md). The alert came in [all six tests](results/manual-2026-12-27-restart-fix/README.md).

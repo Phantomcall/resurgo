@@ -7,11 +7,13 @@ mod carry_out;
 pub mod clean;
 mod clean_later;
 pub mod complain;
+mod copies;
 mod direct;
 mod earlier;
 pub mod ended;
 mod fault;
 mod fit;
+pub mod harder;
 mod leftover;
 pub mod limits;
 pub mod name;
@@ -20,7 +22,9 @@ mod ready;
 mod recovery;
 pub mod replay;
 pub(crate) mod say;
+mod second;
 mod service;
+pub mod shown;
 pub mod tested;
 pub(crate) mod wait;
 mod worker;
@@ -60,7 +64,10 @@ impl Quorum {
     /// An error means that the run didn't begin, and that nothing in the cluster was touched.
     pub async fn run(&self, plan: &Plan, stop: impl Future<Output = ()>) -> Result<Ended> {
         ready::check(self, plan).await?;
-        let folder = Folder::create(&self.root, &plan.run)?;
+        let folder = match plan.second {
+            None => Folder::create(&self.root, &plan.run)?,
+            Some(_) => Folder::create_harder(&self.root, &plan.run)?,
+        };
         folder.write_json(Folder::PLAN, plan)?;
         let went = tokio::select! {
             went = self.carry_out(plan, &folder) => went,

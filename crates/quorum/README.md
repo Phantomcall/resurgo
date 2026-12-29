@@ -4,7 +4,7 @@
 
 Lifeline claims that it can save machines from a dead server. Quorum tries to prove that false. When it honestly can't, that is our proof.
 
-Isaac owns it, together with [`scripts/`](../../scripts/README.md) (Q1 to Q8 in the [PRD](../../docs/Resurgo-PRD.pdf)). **It is being built now.** It makes and judges whole runs with a power cut, with and without strict mode, and `quorum demo` shows one live. The other two faults come next. This page says what we are building and why.
+Isaac owns it, together with [`scripts/`](../../scripts/README.md) (Q1 to Q8 in the [PRD](../../docs/Resurgo-PRD.pdf)). It makes and judges whole runs with each of [the three faults](#the-three-faults), with and without strict mode, and with [a second failure](#the-harder-cases) in the middle of a recovery. `quorum demo` shows one live. This page says how it works, and why.
 
 ## What it is not
 
@@ -48,6 +48,25 @@ Isaac owns it, together with [`scripts/`](../../scripts/README.md) (Q1 to Q8 in 
 | `network` | Cut the worker off from the network | The old copy still runs, but nobody can reach it |
 | `pause` | Freeze virtax's worker program | The worker looks dead, but the old copy may still run and take writes. This is the hardest test of "one copy". |
 
+## The harder cases
+
+`--then` lets a second thing go wrong in the middle of the recovery:
+
+| `--then` | After | What we do | What has to happen |
+|---|---|---|---|
+| `lifeline-dies` | `power` | Kill Lifeline while it restores the machine or moves its traffic, and start it again a second later | It goes on where it was. It must not start a second copy. |
+| `new-worker-dies` | `power` | Cut the power of worker-1 too, while the new copy is being started there. 5 seconds later, turn worker-0 on again, as a person would | The recovery waits, and then ends on worker-0. Only one copy runs. |
+| `old-worker-returns` | `network`, `pause` | Undo the fault as soon as Lifeline suspects that the worker is dead, or up to 1.5 s later. Lifeline cuts its power after 2 s | Lifeline cuts the power all the same and restores the machine, or it calls the recovery off and touches nothing. Both are right, but never two copies. |
+
+The seed decides about the second moment too, and `quorum replay` repeats it.
+
+- **It has to hit the middle.** Quorum looks into Lifeline's record right after the event, or asks whether the old worker still has power. If the recovery was over, the run breaks off and says that it came too late. Such a run could only prove something about an ordinary fault.
+- **Lifeline has to have noticed.** If the old worker is back in time, its copy goes on, whatever Lifeline does. So the run passes only if Lifeline says that it called the recovery off, in its record or its log. In the log, "the worker is alive again" counts only within 6 seconds of the suspicion, because a Lifeline that ignores a dead worker says that too, only later. One that crashed or slept never passes.
+- **Both kernels are counted.** At the end, Quorum asks both workers how many machines they run, and takes off those from before the run. More than one is a second copy, whatever virtax and Lifeline say. None at all means that the count itself is wrong, and then promise 3 isn't judged.
+- **`new-worker-dies` needs both workers empty.** It cuts the power of both, so Quorum refuses to start while anybody else has a machine on one of them.
+- **Promise 4 isn't judged after `new-worker-dies`.** The test cluster has only two workers, so nothing can come back before a person turns one on. The run says so, and the time.
+- **They are saved apart**, in `results/manual-harder-cases/`, also the failed ones. The report skips that folder, so none of them ever counts as one of the published runs.
+
 ## The five promises
 
 The promises are quoted from section 5 of the PRD. The last column is how the judge decides.
@@ -56,22 +75,24 @@ The promises are quoted from section 5 of the PRD. The last column is how the ju
 |---|---|
 | **1. Bounded loss.** Every write confirmed before the restored snapshot began is still there. | One of those writes is missing or has the wrong text. Or `started_at` from `GET /memory` changed, so the machine restarted and lost its memory. |
 | **2. No holes.** If a write confirmed by the old copy survived, all of that client's earlier ones did too. | A write confirmed by the old copy survived, but an earlier one from the same client did not |
-| **3. One copy.** The old and new copies never both accept writes. | A write that was sent after the old copy's power was off is confirmed but missing, so another copy took it. That includes writes that we send straight to the old address. Or the old worker runs a machine again once it is back. Or Lifeline began to restore while the old worker was still on. |
+| **3. One copy.** The old and new copies never both accept writes. | A write that was sent after the old copy's power was off is confirmed but missing, so another copy took it. That includes writes that we send straight to the old address. Or the old worker runs a machine again once it is back. Or Lifeline began to restore while the old worker was still on. Or both workers together run more than one copy. |
 | **4. Automatic return.** The service answers again without human help, within 30 seconds of the failure. | There is no good answer within 30 seconds of the fault. Only requests sent after the power-off was confirmed count. |
 | **5. Strict mode.** No confirmed write is ever lost when a worker dies. | Any confirmed write is missing. Checked only when strict mode is on. |
 
 A run passes only if every promise that applies passes and nothing is **strange**: damage in the service's log that no promise is about. That is a write stored twice, a missing index, a wrong text, a write that nobody sent, or an index that the client wasn't told.
 
-Four details that are easy to get wrong:
+Six details that are easy to get wrong:
 
 - **Numbers may skip after a recovery.** A client may have writes 1 to 500, lose 501 to 547, and carry on with 548. That is the loss promise 1 allows, not a hole. So promise 2 looks only at writes that the old copy confirmed.
 - **The old copy ends when its power-off is confirmed, not when the cut starts.** It can go on confirming writes in between. On a real run, splitting too early reported holes that weren't there.
 - **The new copy has the old one's address.** So a direct write that is accepted after the recovery proves nothing by itself. What counts is whether the new copy has it.
+- **A recovery that was called off has no new copy.** If the old worker is back before Lifeline cuts its power, nothing is restored. Then exactly one copy may run, the old one, and every confirmed write has to be there.
+- **A lost write can come back late.** After a network cut, a client's attempts can be on their way for many seconds. If the old copy confirms the last attempt and dies, an earlier one can still reach the new copy, which gives the write another index. That looks like a hole, or like damage. The judge counts such a write as lost, but only if everything fits: the old copy confirmed it after the restored snapshot began, it has another index than the client was told, and an earlier attempt got no answer. In strict mode it is never allowed.
 - **An index may repeat.** The service can give a lost write's index to a later one. So writes are matched by client and number, never by index.
 
 ## Rules
 
-1. **Don't take Lifeline's word.** What Quorum can see for itself, such as when the power went off, it sees for itself. A checker that trusts what it is testing proves nothing. Lifeline's word can only count against it: it says when it began to restore, and that must not be before the old worker was off.
+1. **Don't take Lifeline's word.** What Quorum can see for itself, such as when the power went off, it sees for itself. A checker that trusts what it is testing proves nothing. Lifeline's word can only count against it: it says when it began to restore, and that must not be before the old worker was off. If it says that it called a recovery off, that is one more thing the run needs, and never enough: Quorum also has to see that the power was never cut and that the old copy is the only one.
 2. **No evidence is never a pass.** With too little to go on, a promise is `not_run`, and a run with an unchecked promise doesn't pass. This happened on 26 December: `strict-094103` found "0 lost", but it could not have found a loss. In strict mode, a write must have reached the old copy after the restored snapshot began, because only such a write shows a proxy that answers too early. Times that contradict each other, such as a power-off before the fault, are no evidence either.
 3. **Judging is separate from breaking.** The checker sees only evidence. It has no network, files or clock of its own. So it treats a live run, a saved run and a made-up one the same.
 4. **A damaged file is refused. Damaged data is judged.** If our own record lost lines, we can't judge the run. If the service gives back the wrong text, it broke a promise, and the run has to say so.
@@ -97,7 +118,7 @@ Nobody starts a Should before gate 4 has passed.
 ### Commands
 
 ```
-quorum run --fault power|network|pause [--strict] [--seed N]
+quorum run --fault power|network|pause [--then EVENT] [--strict] [--seed N]
 quorum replay <run-id>
 quorum demo
 quorum clean <run-id>
@@ -107,6 +128,7 @@ All three faults work on the real cluster, with and without `--strict`. `quorum`
 
 - **`quorum run`** first checks that the cluster is healthy, has enough free space, that nobody else works on it, and that no earlier run left anything in it. If not, it says what is wrong and changes nothing. It removes what it made, however it ends. It exits with 0 if every promise was kept, 1 if not, 2 if there is no verdict, and 3 if cleaning up failed, whatever the verdict is. Every error ends with what to do next.
 - **`--strict`** also tests [the strict proxy](../proxy/README.md). Quorum builds it, starts it on ports 7700 and 7701 of `127.0.0.1`, and stops it at the end. What it said is in the run's `proxy.log`. If it doesn't start, the run breaks off before the fault.
+- **`--then`** adds one of [the harder cases](#the-harder-cases).
 - **`quorum demo`** is `quorum run --fault power --strict`, shown live. It takes about a minute and a half. It is saved, judged and cleaned up like any other run, and exits with the same codes. It fits in 80 columns, with or without colour.
 - **`quorum replay`** makes a new run from a saved one's plan. The old run isn't changed. The code can be newer than the old run's, and then Quorum says so.
 - **`quorum clean`** is only for a run whose Quorum was killed, or failed to clean up. It also stops that run's Lifeline and strict proxy, which work on without Quorum. It refuses while any other Quorum, Lifeline or strict proxy runs.

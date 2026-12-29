@@ -8,7 +8,9 @@ use super::folder::Folder;
 use super::moments::Moments;
 use crate::damage::{Damage, not_agreed};
 use crate::evidence::{Evidence, Probe};
+use crate::run::harder::Event;
 use crate::run::plan::Plan;
+use crate::watch::suspicion::{self, Suspicion};
 use crate::{history, stored};
 
 /// A saved run, ready to be judged.
@@ -24,6 +26,9 @@ pub struct Saved {
 #[derive(Deserialize)]
 struct Recovery {
     id: String,
+    /// Whether Lifeline gave it up because the worker was alive again. Then it cut no power, and restored nothing.
+    #[serde(default)]
+    called_off: bool,
     steps: Vec<Step>,
 }
 
@@ -48,15 +53,23 @@ pub fn load(folder: &Folder) -> Result<Saved, Damage> {
     let calls = |file, counted| history::read(file, &plan.run, counted, text(folder, file)?.as_bytes());
     let log = read(folder, Folder::STORED)?;
     let recovery: Option<Recovery> = json(folder, Folder::RECOVERY)?;
+    // What didn't happen excuses nothing.
+    let second = plan.second.filter(|_| moments.second_ns.is_some()).map(|second| second.event);
+    let restoring_ns = recovery.as_ref().and_then(restoring_ns);
     let evidence = Evidence {
         strict: plan.strict,
         fault_ns,
         power_off_ns: moments.power_off_ns,
         still_on_ns: moments.still_on_ns,
-        restoring_ns: recovery.as_ref().and_then(restoring_ns),
+        restoring_ns,
         // Without the difference between the clocks, the snapshot's time can't be compared with anything.
         snapshot_ns: moments.snapshot.zip(moments.clock).map(|(snapshot, clock)| snapshot.began_ns(clock)),
         returned: moments.returned,
+        called_off: second == Some(Event::OldWorkerReturns)
+            && moments.power_off_ns.is_none()
+            && restoring_ns.is_none()
+            && says_called_off(folder, &plan, recovery.as_ref())?,
+        helped: second == Some(Event::NewWorkerDies),
         calls: calls(Folder::HISTORY, counted.clients)?,
         direct: calls(Folder::DIRECT, counted.direct)?,
         probes: probes(&text(folder, Folder::PROBE)?, counted.probes)?,
@@ -69,6 +82,16 @@ pub fn load(folder: &Folder) -> Result<Saved, Damage> {
 fn restoring_ns(recovery: &Recovery) -> Option<u64> {
     let step = recovery.steps.iter().find(|step| step.step == "restoring")?;
     step.at.as_nanosecond().try_into().ok()
+}
+
+/// Lifeline has to say so itself. If it crashed, or never noticed anything, the old copy goes on just the same.
+fn says_called_off(folder: &Folder, plan: &Plan, recovery: Option<&Recovery>) -> Result<bool, Damage> {
+    // There is no record if it was called off before the first step.
+    let Some(recovery) = recovery else {
+        let log = read(folder, Folder::LIFELINE_LOG)?.unwrap_or_default();
+        return Ok(suspicion::last(&log, &plan.worker) == Some(Suspicion::Dropped));
+    };
+    Ok(recovery.called_off)
 }
 
 fn probes(text: &str, counted: u64) -> Result<Vec<Probe>, Damage> {

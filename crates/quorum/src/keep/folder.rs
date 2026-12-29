@@ -4,15 +4,19 @@ use std::fs::{self, File, OpenOptions};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
-use anyhow::{Context, Result, bail, ensure};
+use anyhow::{Context, Result, bail};
 use serde::Serialize;
 
-/// `results/<run>/`.
+/// `results/<run>/`, or a run's folder among the harder cases.
 #[derive(Clone, Debug)]
 pub struct Folder {
     run: String,
     path: PathBuf,
 }
+
+const RUNS: &str = "results";
+/// The report counts nothing in a folder whose name begins with `manual-`, and these must never be counted.
+const HARDER: &str = "results/manual-harder-cases";
 
 impl Folder {
     /// What the run was going to do.
@@ -43,25 +47,33 @@ impl Folder {
 
     /// Makes the folder of a new run. `root` is the repository's folder. A run that exists is never written over.
     pub fn create(root: &Path, run: &str) -> Result<Self> {
-        let folder = Self::named(root, run)?;
-        let results = root.join("results");
-        fs::create_dir_all(&results).with_context(|| format!("cannot make {}", results.display()))?;
+        Self::create_in(&root.join(RUNS), run)
+    }
+
+    /// The same for one of the harder cases.
+    pub fn create_harder(root: &Path, run: &str) -> Result<Self> {
+        Self::create_in(&root.join(HARDER), run)
+    }
+
+    fn create_in(place: &Path, run: &str) -> Result<Self> {
+        let folder = Self::named(place, run)?;
+        fs::create_dir_all(place).with_context(|| format!("cannot make {}", place.display()))?;
         fs::create_dir(&folder.path).with_context(|| format!("cannot make {}", folder.path.display()))?;
         Ok(folder)
     }
 
-    /// Finds a saved run.
+    /// Finds a saved run, also among the harder cases.
     pub fn open(root: &Path, run: &str) -> Result<Self> {
-        let folder = Self::named(root, run)?;
-        ensure!(
-            folder.path.is_dir(),
-            "there is no run {run} in {}\nNext: ls results/ shows the saved ones",
-            root.join("results").display()
-        );
-        Ok(folder)
+        for place in [RUNS, HARDER] {
+            let folder = Self::named(&root.join(place), run)?;
+            if folder.path.is_dir() {
+                return Ok(folder);
+            }
+        }
+        bail!("there is no run {run} in {}\nNext: ls results/ shows the saved ones", root.join(RUNS).display());
     }
 
-    fn named(root: &Path, run: &str) -> Result<Self> {
+    fn named(place: &Path, run: &str) -> Result<Self> {
         // The name goes into a path, and into the names of the clients and the machine.
         let fits = |c: char| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-';
         if !run.strip_prefix("r-").is_some_and(|rest| !rest.is_empty() && rest.chars().all(fits)) {
@@ -69,7 +81,12 @@ impl Folder {
                 "{run:?} is not a run's name. Such a name looks like r-20261228-143000\nNext: ls results/ shows the saved ones"
             );
         }
-        Ok(Self { run: run.into(), path: root.join("results").join(run) })
+        Ok(Self { run: run.into(), path: place.join(run) })
+    }
+
+    /// Where it is, seen from the repository's folder.
+    pub fn place(&self, root: &Path) -> String {
+        self.path.strip_prefix(root).unwrap_or(&self.path).display().to_string()
     }
 
     pub fn run(&self) -> &str {

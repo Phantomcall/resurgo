@@ -37,6 +37,7 @@ pub fn plan(strict: bool) -> Plan {
         worker: "worker-0".into(),
         fault_after_ms: 12_000,
         load: Load { clients: 2, timeout_ms: 10_000, pause_ms: 1_000, value_bytes: 32 },
+        second: None,
         replay_of: None,
     }
 }
@@ -50,6 +51,7 @@ pub fn save(run: Evidence) -> Saved {
         fault_ns: Some(evidence.fault_ns),
         power_off_ns: evidence.power_off_ns,
         still_on_ns: evidence.still_on_ns,
+        second_ns: None,
         returned: evidence.returned,
         snapshot: evidence.snapshot_ns.map(|began| Snapshot { point: "pnt_1".into(), made_ns: began + 5_500_000 }),
         clock: Some(clock),

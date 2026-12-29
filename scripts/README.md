@@ -1,8 +1,8 @@
 # Test cluster scripts
 
-A first version, written to prove that a virtax machine can be restored on another server. Isaac owns these (Q1 to Q3 in the PRD).
+They build the cluster that we test on, and break it on purpose. Isaac owns them (Q1 to Q3 in the PRD).
 
-They build three virtual servers on one Linux host and install virtax 0.1.23 on them: `ctl-0` (control, ingress, shared storage), `worker-0` and `worker-1`.
+`build.sh` makes three virtual servers on one Linux host and installs virtax 0.1.23 on them: `ctl-0` (control, ingress, shared storage), `worker-0` and `worker-1`.
 
 ## What the host needs
 

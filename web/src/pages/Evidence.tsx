@@ -27,6 +27,7 @@ const day = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", ho
 const long = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
 /** Rounded up, as Quorum does in its reasons, so that no time looks shorter than it was. */
 const secs = (ms: number) => `${(Math.ceil(ms / 100) / 10).toFixed(1)} s`;
+const lost = (r: Run) => (r.data_lost_ms === null ? "Not known" : r.data_lost_ms ? secs(r.data_lost_ms) : "None");
 const capital = (s: string) => s[0]!.toUpperCase() + s.slice(1);
 const what = (r: Run) => GROUPS.find((g) => g.is(r))!.name.toLowerCase() + (r.strict ? `, ${r.fault === "pause" ? "paused virtax" : `${r.fault} cut`}` : "");
 
@@ -56,7 +57,7 @@ export function Evidence({ id }: { id: string | null }) {
 
   const counted = runs.filter((r) => r.counted), early = runs.filter((r) => !r.counted), failed = counted.filter((r) => r.result === "fail");
   const made = GROUPS.map((g) => ({ ...g, runs: counted.filter(g.is) })).filter((g) => g.runs.length);
-  const chosen = runs.find((r) => r.run === id) ?? runs[0];
+  const chosen = runs.find((r) => r.run === id) ?? counted[0] ?? runs[0];
   const start = long.format(saved.counted_from);
   return (
     <div className="book">
@@ -73,7 +74,7 @@ export function Evidence({ id }: { id: string | null }) {
         {early.length > 0 && ` ${early.length} earlier ${early.length > 1 ? "runs are" : "run is"} shown, but not counted.`}
       </p>
       {runs.length > 0
-        ? <Wall groups={[...made, ...(early.length ? [{ name: "Not counted", runs: early }] : [])]} counted={counted} chosen={chosen?.run ?? ""} />
+        ? <Wall groups={[...made, ...(early.length ? [{ name: "Not counted", runs: early, thin: made.length > 0 }] : [])]} counted={counted} chosen={chosen?.run ?? ""} />
         : <dl className="promises">{PROMISES.map((p) => <div key={p.name}><dt>{p.name}</dt><dd>{p.text}</dd></div>)}</dl>}
       {chosen && <Detail run={chosen} />}
       {runs.length > 0 && (
@@ -91,7 +92,7 @@ export function Evidence({ id }: { id: string | null }) {
                   <td data-mark={kind(r.result)}><Mark kind={kind(r.result)} />{words[r.result]}{r.counted ? "" : ", not counted"}</td>
                   <td>{capital(what(r))}</td>
                   <td>{r.first_good_answer_ms === null ? "Never" : `After ${secs(r.first_good_answer_ms)}`}</td>
-                  <td>{r.data_lost_ms === null ? "Not known" : secs(r.data_lost_ms)}</td>
+                  <td>{lost(r)}</td>
                   <td>{day.format(r.fault_at)}</td>
                 </tr>
               ))}
@@ -110,8 +111,8 @@ export function Evidence({ id }: { id: string | null }) {
   );
 }
 
-/** Every run is a column of windows, one window per promise. A dark or red window is easy to spot from across the room. A failed run also has a red line below it, because it can fail with every promise kept. */
-function Wall({ groups, counted, chosen }: { groups: { name: string; runs: Run[] }[]; counted: Run[]; chosen: string }) {
+/** Every run is a column of windows, one window per promise. A dark or red window is easy to spot from across the room. A failed run also has a red line below it, because it can fail with every promise kept. Runs that don't count are thin, so that the others get the room. */
+function Wall({ groups, counted, chosen }: { groups: { name: string; runs: Run[]; thin?: boolean }[]; counted: Run[]; chosen: string }) {
   const wall = useRef<HTMLDivElement>(null);
   const order = groups.flatMap((g) => g.runs);
   const move = (e: KeyboardEvent) => {
@@ -138,7 +139,7 @@ function Wall({ groups, counted, chosen }: { groups: { name: string; runs: Run[]
       </ul>
       <div className="groups" ref={wall} role="group" aria-label="Runs. Use the left and right arrow keys to move between them." onKeyDown={move}>
         {groups.map((g) => (
-          <div key={g.name} style={{ flexGrow: g.runs.length }}>
+          <div key={g.name} style={{ flexGrow: g.runs.length * (g.thin ? 0.4 : 1) }}>
             <div className="columns">
               {g.runs.map((r, c) => (
                 <a key={r.run} href={to("evidence", r.run)} tabIndex={r.run === chosen ? 0 : -1} aria-current={r.run === chosen || undefined} data-result={r.result} title={`${r.run}: ${words[r.result].toLowerCase()}`}
@@ -162,7 +163,7 @@ function Detail({ run }: { run: Run }) {
     .filter((p, n) => p.outcome === "fail" || (p.reason !== null && (n < 4 || run.strict)));
   return (
     <section className="run" aria-live="polite">
-      <h2>{run.run}: {broken ? `broke ${broken > 1 ? `${broken} promises` : "a promise"}` : run.strange.length ? "the service’s log is damaged" : run.result === "pass" ? "every promise held" : words[run.result].toLowerCase()}</h2>
+      <h2>{run.run}: {broken ? `broke ${broken > 1 ? `${broken} promises` : "a promise"}` : run.strange.length ? "the service’s log is damaged" : run.result === "pass" ? "every promise held" : words[run.result].toLowerCase()}{run.counted ? "" : ", not counted"}</h2>
       {found.length + run.strange.length > 0 && (
         <ul className="found">
           {found.map((p) => <li key={p.name}><Mark kind={kind(p.outcome)} /><b>{p.name}<span className="unseen"> {words[p.outcome].toLowerCase()}</span></b><span>{p.reason ?? p.text}</span></li>)}
@@ -173,7 +174,7 @@ function Detail({ run }: { run: Run }) {
         <div><dt>What was broken</dt><dd>{capital(what(run))}</dd></div>
         <div><dt>Answered again</dt><dd>{run.first_good_answer_ms === null ? "Never" : `After ${secs(run.first_good_answer_ms)}`}</dd></div>
         <div><dt>Confirmed a write again</dt><dd>{run.first_confirmed_write_ms === null ? "Never" : `After ${secs(run.first_confirmed_write_ms)}`}</dd></div>
-        <div><dt>Recent data lost</dt><dd>{run.data_lost_ms === null ? "Not known" : secs(run.data_lost_ms)}</dd></div>
+        <div><dt>Recent data lost</dt><dd>{lost(run)}</dd></div>
         <div><dt>Writes confirmed</dt><dd>{run.writes_confirmed.toLocaleString("en-GB")}</dd></div>
         <div><dt>Seed and commit</dt><dd>{run.seed}, <code>{run.commit.slice(0, 7)}</code></dd></div>
         <div><dt>Saved in</dt><dd>{ONLINE ? <a href={`${REPOSITORY}/tree/main/results/${run.run}`}><code>results/{run.run}/</code></a> : <code>results/{run.run}/</code>}</dd></div>

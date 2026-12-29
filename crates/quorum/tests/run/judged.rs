@@ -82,7 +82,7 @@ fn everything_is_saved_except_the_key() {
         assert!(!text.is_empty(), "{file} is empty");
     }
     let log = folder.read(Folder::LIFELINE_LOG).unwrap().unwrap();
-    assert_eq!(log.trim(), "a careless line with the key (the cluster's key) in it");
+    assert_eq!(log.lines().next(), Some("a careless line with the key (the cluster's key) in it"));
     let saved = load(&folder).unwrap();
     assert_eq!(saved.plan, Cluster::plan());
     // The times are the true ones, as far as the pretend cluster knows them.

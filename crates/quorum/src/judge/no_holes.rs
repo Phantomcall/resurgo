@@ -11,7 +11,7 @@ use crate::evidence::Evidence;
 
 pub(super) fn check(evidence: &Evidence, writes: Option<&[Write]>) -> Verdict {
     let Some(writes) = writes else { return Verdict::not_run(NO_LOG) };
-    if evidence.power_off_ns.is_none() {
+    if evidence.one_copy_from_ns().is_none() {
         return Verdict::not_run("The power-off was never confirmed, so nothing shows which copy confirmed a write.");
     }
     // Each client's writes come in the order of their numbers, so one pass is enough.

@@ -12,8 +12,11 @@ pub fn plan(old: &Plan, run: String, commit: String) -> Plan {
 /// What the person at the terminal has to know before the run.
 pub fn about(old: &Plan, new: &Plan) -> String {
     let seconds = std::time::Duration::from_millis(new.fault_after_ms).as_secs_f64();
-    let same =
-        format!("this repeats {}: the same fault on {}, {seconds:.3} s after the load begins", old.run, new.worker);
+    let second = if new.second.is_some() { ", and then the same second event" } else { "" };
+    let same = format!(
+        "this repeats {}: the same fault on {}, {seconds:.3} s after the load begins{second}",
+        old.run, new.worker
+    );
     if old.commit == new.commit {
         return same;
     }

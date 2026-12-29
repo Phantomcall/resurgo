@@ -6,15 +6,18 @@ use std::time::Duration;
 use anyhow::{Context, Result, ensure};
 use tokio::time::sleep;
 
+use super::copies::Before;
 use super::direct::Direct;
+use super::harder::Event;
 use super::plan::Plan;
 use super::service::{self, Service};
 use super::wait::until;
-use super::{Quorum, fault, recovery, say, worker};
+use super::{Quorum, fault, recovery, say, second, worker};
 use crate::evidence::Returned;
 use crate::history::Answer;
 use crate::http::Http;
 use crate::keep::{Counted, Folder, Moments};
+use crate::lab::other_worker;
 use crate::time::now_ns;
 use crate::watch::{self, Lifeline, Proxy};
 
@@ -25,6 +28,7 @@ impl Quorum {
         let save = |moments: &Moments| folder.write_json(Folder::MOMENTS, moments);
 
         self.part(1, "Load");
+        let before = Before::count(lab, limits.worker).await?;
         say(&format!("run {}: making a machine on {}", plan.run, plan.worker));
         let service = service::make(lab, plan, limits).await?;
         // Before Lifeline, which looks for it at once.
@@ -33,7 +37,7 @@ impl Quorum {
             false => None,
         };
         let control = proxy.as_ref().map(|_| self.proxy.control);
-        let lifeline = Lifeline::start(lab, &self.lifeline, &self.notes(plan), control, folder)?;
+        let mut lifeline = Lifeline::start(lab, &self.lifeline, &self.notes(plan), control, folder)?;
         let protected = service::protected(lab, plan, limits).await;
         protected.with_context(|| format!("see {}", folder.path(Folder::LIFELINE_LOG).display()))?;
         moments.clock = Some(lab.servers.clock("ctl-0").await?);
@@ -60,9 +64,24 @@ impl Quorum {
         say(&fault::about(plan.fault, &plan.worker));
         let power_off = watch::power_off(&lab.power, &plan.worker);
         self.part(3, "Recovery");
+        // After the second event, the old worker is the one that lost its power last.
+        let mut old = plan.worker.as_str();
+        if let Some(planned) = &plan.second
+            && let Some(done) = second::cause(self, plan, planned, &mut lifeline).await?
+        {
+            moments.second_ns = Some(done.at_ns);
+            moments.power_off_ns = done.power_off_ns.or(moments.power_off_ns);
+            if planned.event == Event::NewWorkerDies {
+                old = other_worker(old);
+            }
+            save(&moments)?;
+        }
         let recovery = recovery::wait(&lifeline, folder, limits.recovery).await?;
         let seen = power_off.stop().await?;
         (moments.still_on_ns, moments.power_off_ns) = (seen.on_ns, moments.power_off_ns.or(seen.off_ns));
+        if plan.second.is_some() {
+            second::ensure_it_happened(moments.second_ns.is_some(), recovery.as_ref())?;
+        }
         moments.snapshot = recovery::snapshot(&lab.vx, &label, snapshots, recovery.as_ref()).await?;
         save(&moments)?;
         sleep(limits.settle).await;
@@ -74,11 +93,13 @@ impl Quorum {
         }
 
         self.part(4, "Check");
-        say(&format!(
-            "bringing {} back. The old copy must not come back with it. This takes half a minute",
-            plan.worker
-        ));
-        match self.old_worker(plan, &mut direct).await {
+        say(&match moments.power_off_ns {
+            Some(_) => {
+                format!("bringing {old} back. The old copy must not come back with it. This takes half a minute")
+            }
+            None => format!("the power of {old} was never off. Looking which copies run"),
+        });
+        match self.old_worker(old, &before, &mut direct).await {
             Ok(returned) => moments.returned = Some(returned),
             // The judge says what can't be checked without it.
             Err(error) => say(&format!("cannot look at the old worker: {error:#}")),
@@ -120,16 +141,15 @@ impl Quorum {
     }
 
     /// The old copy must not come back with its worker. So virtax gets time to start it, and then Quorum writes to its
-    /// address and looks into the worker's kernel.
-    async fn old_worker(&self, plan: &Plan, direct: &mut Direct<'_>) -> Result<Returned> {
+    /// address and looks into both workers' kernels.
+    async fn old_worker(&self, worker: &str, before: &Before, direct: &mut Direct<'_>) -> Result<Returned> {
         let Self { lab, limits, .. } = self;
-        worker::bring_back(lab, &plan.worker, limits.worker).await?;
+        worker::bring_back(lab, worker, limits.worker).await?;
         let back_ns = now_ns();
         sleep(limits.returned).await;
         direct.write().await?;
-        let count = async || lab.servers.machines(&plan.worker).await.map(Some);
-        let machines = until("the old worker's kernel to say what it runs", limits.worker, count).await?;
-        Ok(Returned { back_ns, machines })
+        let copies = before.copies(lab, limits.worker).await?;
+        Ok(Returned { back_ns, machines: copies.on(worker), copies: Some(copies.all()) })
     }
 
     /// Saves all that the service still has. If it doesn't answer, there is no file, and that is evidence too.

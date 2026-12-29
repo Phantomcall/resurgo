@@ -1,4 +1,5 @@
-//! Promise 1: every write confirmed before the restored snapshot began is still there, and so is the memory.
+//! Promise 1: every write confirmed before the restored snapshot began is still there, and so is the memory. If nothing
+//! was restored, that is every confirmed write.
 
 use super::answers;
 use super::verdict::Verdict;
@@ -16,14 +17,17 @@ pub(super) fn check(evidence: &Evidence, writes: Option<&[Write]>) -> Verdict {
         ));
     }
     let Some(writes) = writes else { return Verdict::not_run(NO_LOG) };
-    let Some(snapshot) = evidence.snapshot_ns else {
-        return Verdict::not_run("It is not known when the restored snapshot began.");
+    let (snapshot, which) = match evidence.snapshot_ns {
+        _ if evidence.called_off => (u64::MAX, "confirmed writes"),
+        Some(began) => (began, "writes confirmed before the snapshot"),
+        None => return Verdict::not_run("It is not known when the restored snapshot began."),
     };
+    let note = if evidence.called_off { "Nothing was restored. " } else { "" };
     let before: Vec<_> = writes.iter().filter(|write| write.confirmed_ns < snapshot).collect();
     let lost: Vec<_> = before.iter().filter(|write| write.lost()).collect();
     if let Some(first) = lost.first() {
         return Verdict::fail(format!(
-            "Lost {} of the {} writes confirmed before the snapshot. The first: {first}.",
+            "{note}Lost {} of the {} {which}. The first: {first}.",
             lost.len(),
             before.len()
         ));
@@ -34,8 +38,5 @@ pub(super) fn check(evidence: &Evidence, writes: Option<&[Write]>) -> Verdict {
     if started.is_none() || answers::after(evidence).next().is_none() {
         return Verdict::not_run("The probe has no good answer from both before and after, so the memory may be lost.");
     }
-    Verdict::pass(format!(
-        "All {} writes confirmed before the snapshot are there, and the memory was kept.",
-        before.len()
-    ))
+    Verdict::pass(format!("{note}All {} {which} are there, and the memory was kept.", before.len()))
 }
