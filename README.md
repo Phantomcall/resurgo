@@ -48,7 +48,7 @@ Quorum checks each promise on every run that it applies to.
 | 1. Bounded loss | Every write confirmed before the restored snapshot began is still there. |
 | 2. No holes | If a write confirmed by the old copy survived, all of that client's earlier ones did too. |
 | 3. One copy | The old and new copies never both accept writes. |
-| 4. Automatic return | The service answers again without human help, within the time we publish. |
+| 4. Automatic return | The service answers again without human help, within 30 seconds of the failure. |
 | 5. Strict mode | No confirmed write is ever lost when a worker dies. |
 
 In normal mode, work done since the last snapshot is lost. After a power cut or a network cut, that was 1 to 5.2 s in our ten runs. If only virtax's program stops, the old copy goes on until Lifeline turns its worker off, and [13 to 19 s were lost in our five runs](crates/quorum/README.md#what-we-found-out). Strict mode closes that gap: a small proxy holds each reply until a snapshot that covers it is safe in shared storage. Replies are slower, but nobody is told "saved" about something that could still be lost.
