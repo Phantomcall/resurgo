@@ -36,7 +36,7 @@ The demo service ignores a repeated client and seq, so retrying is always safe. 
 
 ## Cost
 
-With the demo service, 8 load clients and a stand-in for Lifeline's calls with a 0.4 s snapshot: 12 writes a second and a median reply of 691 ms, against about 51,000 a second without the proxy. Each reply waits for a snapshot to begin and become ready. The real figures come from the 10 strict-mode power cuts.
+With the demo service, 8 load clients and a stand-in for Lifeline's calls with a 0.4 s snapshot: 12 writes a second and a median reply of 691 ms, against about 51,000 a second without the proxy. Each reply waits for a snapshot to begin and become ready. The real figures come from the final runs, and `resurgo-report` writes them into the [main README](../../README.md#results).
 
 ## On the cluster
 

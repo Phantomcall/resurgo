@@ -91,6 +91,86 @@ fn numbers_come_from_the_runs() {
     assert!(shown.contains("7 more to run") && shown.lines().all(|l| l.chars().count() <= 80), "{shown}");
 }
 
+/// Calls of the load clients. The fault of every run here is at 10:00:00.
+fn history(repo: &TempDir, id: &str, calls: &[(&str, &str, i64, i64)]) {
+    let fault = "2026-12-31T10:00:00Z".parse::<jiff::Timestamp>().unwrap().as_nanosecond();
+    let at = |us: i64| i64::try_from(fault).unwrap() + us * 1000;
+    let line = |(seq, (op, result, start, end)): (usize, &(&str, &str, i64, i64))| {
+        let call = json!({ "run": id, "client": "c1", "seq": seq, "op": op, "start_ns": at(*start),
+            "end_ns": at(*end), "result": result, "index": null });
+        format!("{call}\n")
+    };
+    let text: String = calls.iter().enumerate().map(line).collect();
+    fs::write(repo.path().join("results").join(id).join("history.jsonl"), text).unwrap();
+}
+
+#[test]
+fn the_cost_of_strict_mode_is_the_wait_for_a_reply_before_the_fault() {
+    let strict = |s: &mut Value| {
+        s["strict"] = json!(true);
+        s["promises"]["5"] = json!("pass");
+    };
+    let repo = repo();
+    save(&repo, "r-0001", strict);
+    // In microseconds, from the fault. Only confirmed writes count, and only those answered before the fault.
+    history(
+        &repo,
+        "r-0001",
+        &[
+            ("write", "ok", -9_000_000, -8_300_000),
+            ("write", "ok", -8_000_000, -7_259_500),
+            ("write", "unknown", -7_000_000, -1_000_000),
+            ("read", "ok", -7_000_000, -1_000_000),
+            ("write", "ok", -500_000, 12_000_000),
+        ],
+    );
+    save(&repo, "r-0002", strict);
+    history(&repo, "r-0002", &[("write", "ok", -4_000_000, -2_150_000)]);
+    report(&repo, false).unwrap();
+    let readme = read(&repo, README);
+    let slower = "Strict mode makes replies slower, because each one waits for a snapshot. Before the fault, \
+                  a write was confirmed after 741 ms (median) and \
+                  [1.9 s](results/r-0002) (worst).";
+    assert!(readme.contains(&format!("{slower}\n")), "no run without strict mode to compare with: {readme}");
+
+    // A normal run of any fault is the same until its fault.
+    save(&repo, "r-0003", |s| s["fault"] = json!("pause"));
+    history(&repo, "r-0003", &[("write", "ok", -4_000_000, -3_995_900), ("write", "ok", -11_000, 0)]);
+    report(&repo, false).unwrap();
+    let readme = read(&repo, README);
+    let without = "Without strict mode, that took 8 ms (median) and [11 ms](results/r-0003) (worst).";
+    assert!(readme.contains(&format!("{slower} {without}\n")), "{readme}");
+
+    // A run without any reply to time is named, not left out in silence.
+    save(&repo, "r-0004", strict);
+    save(&repo, "r-0005", |_| {});
+    history(&repo, "r-0005", &[("write", "failed", -10_000, -9_000)]);
+    report(&repo, false).unwrap();
+    let unknown = "Nobody knows how long it took in [`r-0004`](results/r-0004), [`r-0005`](results/r-0005).";
+    let readme = read(&repo, README);
+    assert!(readme.contains(&format!("{slower} {without} {unknown}\n")), "{readme}");
+}
+
+#[test]
+fn a_damaged_history_is_refused() {
+    for (text, says) in [
+        ("{\"op\":\"write\"}\n", "Line 1 is not in the agreed format"),
+        (
+            "{\"op\":\"write\",\"start_ns\":5,\"end_ns\":4,\"result\":\"ok\"}\n",
+            "Line 1 was answered before it was sent",
+        ),
+    ] {
+        let repo = repo();
+        save(&repo, "r-0001", |_| {});
+        fs::write(repo.path().join("results/r-0001/history.jsonl"), text).unwrap();
+        let before = read(&repo, README);
+        let problems = report(&repo, false).unwrap_err();
+        assert_eq!(read(&repo, README), before);
+        assert_eq!(problems[0].place, "results/r-0001/history.jsonl");
+        assert!(problems[0].what.starts_with(says), "{problems:?}");
+    }
+}
+
 #[test]
 fn failures_are_shown_not_hidden() {
     let repo = repo();
