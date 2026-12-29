@@ -11,7 +11,7 @@ const PROMISES = [
   { name: "Bounded loss", text: "Every write confirmed before the restored snapshot began is still there." },
   { name: "No holes", text: "If a write confirmed by the old copy survived, all of that client’s earlier ones did too." },
   { name: "One copy", text: "The old and new copies never both accept writes." },
-  { name: "Automatic return", text: "The service answers again without human help, within the time we publish." },
+  { name: "Automatic return", text: "The service answers again without human help, within 30 seconds of the failure." },
   { name: "Strict mode", text: "No confirmed write is ever lost when a worker dies." },
 ];
 const GROUPS = [

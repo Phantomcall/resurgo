@@ -1,10 +1,10 @@
-//! Promise 4: the service answers again without human help, within the time we publish.
+//! Promise 4: the service answers again without human help, within 30 seconds of the failure.
 
 use super::answers;
 use super::verdict::Verdict;
 use crate::evidence::Evidence;
 
-/// The time we publish, counted from the fault.
+/// The promised time, counted from the fault.
 const LIMIT_NS: u64 = 30_000_000_000;
 
 pub(super) fn check(evidence: &Evidence) -> Verdict {
