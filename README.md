@@ -59,7 +59,7 @@ In normal mode, work done since the last snapshot is lost. After a power cut or 
 No counted runs yet. Only runs made after the code freeze (30 December 2026, 19:00 UTC) count. 30 runs made before it are in `results/`.
 <!-- end of results -->
 
-Every number in this section comes from a saved run in [`results/`](results/). Failed runs are listed, not removed.
+Every number in this section comes from a saved run in [`results/`](results/). Failed runs are listed. We don't remove them, and we don't repeat them.
 
 ## How a recovery works
 
@@ -196,7 +196,8 @@ If a saved run is incomplete or contradicts itself, the report names the file an
 ## Limits
 
 - Powering off a worker also stops the machines on it that Resurgo doesn't protect. They are not restored.
-- Strict mode covers one protected machine, and it is slow. Every reply waits for a snapshot, [about 0.6 s in our tests](crates/quorum/README.md#what-we-found-out). Eight clients without a pause wrote [about 10 times a second instead of 1,900](results/manual-2026-12-26-lifeline/README.md#cost-of-strict-mode).
+- Snapshots slow a busy service down. At full speed, our demo service took 21 to 23% fewer writes in its first half minute, and 44% fewer in a test of 4 minutes with snapshots alone. After each snapshot, the first change to every piece of memory is slow, so the loss grows with the memory that a service touches. A longer time between snapshots hardly helped. [What we measured, and what we don't know](results/manual-snapshot-cost/README.md).
+- Strict mode covers one protected machine, and it is far slower, because every reply waits for a snapshot. Eight clients without a pause wrote [21 times a second instead of 1,943](results/manual-snapshot-cost/README.md), and 64 clients 98 times instead of 4,460. A reply usually took 0.4 to 0.6 s.
 - Protected machines need different names.
 - After a recovery that failed, Resurgo takes no new snapshots of that machine until you act, so the good ones are kept. `resurgo status` says what to do.
 - If a worker restarts faster than virtax notices, its machines lose their memory. Resurgo raises an alert and keeps the last good snapshots, but it doesn't restore by itself: run `resurgo restore`. We saw this with virtax's default `dead_after` of 30 seconds, and not in [four tries with our 15](results/manual-2026-12-27-quick-restart/README.md). The alert came in [all six tests](results/manual-2026-12-27-restart-fix/README.md).
