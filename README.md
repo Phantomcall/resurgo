@@ -79,7 +79,7 @@ Lifeline saves each step to disk before it starts it. If Lifeline itself crashes
 
 ### Build the test cluster
 
-You need an Ubuntu 24.04 host on x86-64 with `/dev/kvm`, nested virtualization, about 22 GB of free memory, 15 GB of free disk and `sudo` without a password. The scripts change the host's network and packages, so use a machine you can throw away.
+You need an Ubuntu 24.04 host on x86-64 with `/dev/kvm`, nested virtualization, about 22 GB of free memory, 15 GB of free disk (22 GB to run Quorum too) and `sudo` without a password. The scripts change the host's network and packages, so use a machine you can throw away.
 
 ```bash
 cp -r scripts ~/scripts && cd ~/scripts
@@ -92,7 +92,7 @@ It checks the host before it changes anything. Then it builds three virtual serv
 
 ### Break it yourself
 
-Quorum cuts the power of a server and checks what survived. Run it on the same host, from the root of a clone of this repository. You need 10 GB of disk that is still free after the build, a C compiler (`sudo apt-get install -y build-essential`) and [rustup](https://rustup.rs), which installs the right version of Rust the first time.
+Quorum cuts the power of a server and checks what survived. Run it on the same host, from the root of a clone of this repository. You need 10 GB of disk that is still free after the build, which takes 10 GB itself. You also need a C compiler (`sudo apt-get install -y build-essential`) and [rustup](https://rustup.rs), which installs the right version of Rust the first time.
 
 ```bash
 cargo run --release -p resurgo-quorum -- run --fault power
@@ -164,6 +164,12 @@ cargo run --release -p resurgo-api       # start only one for each cluster
 ```
 
 Then run the control room as before, and open http://localhost:7610. If it runs on another computer than the host, first open a tunnel there and leave it open: `ssh -L 7600:127.0.0.1:7600 HOST`.
+
+**To watch a run of Quorum**, use that run's settings, because Quorum starts a Lifeline of its own for each run. Build the status API first with `cargo build --release -p resurgo-api`, since a run takes only about a minute. When Quorum says "The clients write", you have at least 10 seconds before the power cut:
+
+```bash
+target/release/resurgo-api --config "$(ls -d results/r-* | tail -1)/lifeline.toml"
+```
 
 [web/README.md](web/README.md) explains what the picture means.
 
