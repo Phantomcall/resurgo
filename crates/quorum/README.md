@@ -103,7 +103,7 @@ quorum demo
 quorum clean <run-id>
 ```
 
-`--fault pause` doesn't work yet. `--fault network` has only run on a pretend cluster so far. All the rest works. `quorum` stands for `target/release/quorum`, in the repository's folder on the cluster's host, after `cargo build --release -p resurgo-quorum`.
+`--fault pause` has only run on a pretend cluster so far. All the rest works on the real one. `quorum` stands for `target/release/quorum`, in the repository's folder on the cluster's host, after `cargo build --release -p resurgo-quorum`.
 
 - **`quorum run`** first checks that the cluster is healthy, has enough free space, that nobody else works on it, and that no earlier run left anything in it. If not, it says what is wrong and changes nothing. It removes what it made, however it ends. It exits with 0 if every promise was kept, 1 if not, 2 if there is no verdict, and 3 if cleaning up failed, whatever the verdict is. Every error ends with what to do next.
 - **`--strict`** also tests [the strict proxy](../proxy/README.md). Quorum builds it, starts it on ports 7700 and 7701 of `127.0.0.1`, and stops it at the end. What it said is in the run's `proxy.log`. If it doesn't start, the run breaks off before the fault.
@@ -179,7 +179,7 @@ Quorum and the load clients run on the host, outside the cluster, so a power cut
 
 | Part | Job | Needs a cluster | Code |
 |---|---|---|---|
-| **Break** | Turns a seed into a plan, and carries it out | To carry it out | `run.rs` for the order of a run, and one file for each step in `run/`. So far, the power cut and the network cut |
+| **Break** | Turns a seed into a plan, and carries it out | To carry it out | `run.rs` for the order of a run, and one file for each step in `run/`. All three faults |
 | **Watch** | Collects the evidence: calls, probe answers, power, snapshots, the recovery | Yes | `watch/` for what goes on during a run, and `lab/` for asking the cluster |
 | **Read** | Reads the evidence, and refuses damaged files | No | `history.rs`, `stored.rs` and `damage.rs` |
 | **Judge** | Turns evidence into five verdicts, and the numbers for the report | No | `evidence.rs`, `judge.rs`, and one file for each promise in `judge/` |
@@ -191,9 +191,9 @@ Each file does one job, and its first line says what. The reader starts at [`src
 
 ## What we found out
 
-From virtax 0.1.21's docs and source and our own scripts, read on 27 December. The team has moved to 0.1.23 since. **The first two are not tested on a cluster yet.**
+From virtax 0.1.21's docs and source and our own scripts, read on 27 December. The team has moved to 0.1.23 since.
 
-**A pause leaves the old copy running.** A worker runs two services, `virtax-storage` and `virtax-worker`, and each machine is a process of its own, `virtax-vmm`. The docs say that machines' traffic continues while `virtax-worker` is away. So we freeze only `virtax-worker`. We freeze it and don't kill it, because systemd starts a killed one again after 2 seconds.
+**A pause leaves the old copy running.** A worker runs two services, `virtax-storage` and `virtax-worker`, and each machine is a process of its own, `virtax-vmm`. The docs say that machines' traffic continues while `virtax-worker` is away. So we freeze only `virtax-worker`, with [`scripts/pause`](../../scripts/README.md). We freeze it and don't kill it, because systemd starts a killed one again after 2 seconds. On 29 December we tried it by hand, without Lifeline: in 60 seconds, the old copy confirmed all 227 writes sent to it, 112 of them straight to its own address. Virtax called the worker dead after 12.6 seconds.
 
 **A network cut needs its own repair.** We take the worker's network link on the host down, with [`scripts/link`](../../scripts/README.md). `power on` doesn't bring that link up again, so Quorum does. A run doesn't begin while a link is down.
 
@@ -217,6 +217,5 @@ From virtax 0.1.21's docs and source and our own scripts, read on 27 December. T
 
 On the cluster:
 
-1. Does a machine really go on taking writes while `virtax-worker` is frozen, and for how long?
-2. Does the difference between the clocks of ctl-0 and the host change during a run? We measure it once in each.
-3. The rented host sometimes loses processor time, or its disk stops for seconds. One recovery took 65.7 s because of it. Every run saves `st` and `wa` from `vmstat`, once a second. In our 14 full runs, the highest were 1.5 % and 10.8 %, both in [`r-20261228-225451`](../../results/r-20261228-225451/summary.json), and that one was back after 12.7 s, faster than most. From which value on do we repeat a run, without hiding the first one?
+1. Does the difference between the clocks of ctl-0 and the host change during a run? We measure it once in each.
+2. The rented host sometimes loses processor time, or its disk stops for seconds. One recovery took 65.7 s because of it. Every run saves `st` and `wa` from `vmstat`, once a second. In our 14 full runs, the highest were 1.5 % and 10.8 %, both in [`r-20261228-225451`](../../results/r-20261228-225451/summary.json), and that one was back after 12.7 s, faster than most. From which value on do we repeat a run, without hiding the first one?

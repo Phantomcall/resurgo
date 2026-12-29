@@ -6,6 +6,7 @@ mod direct;
 mod http;
 mod lifeline;
 mod link;
+mod pause;
 mod power;
 mod probe;
 mod servers;

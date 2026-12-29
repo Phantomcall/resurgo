@@ -37,6 +37,17 @@ fn a_worker_that_is_cut_off_is_named() {
     assert_eq!(refused(&cluster), ["- worker-0 is not connected to the network\n  Next: scripts/link up worker-0"]);
 }
 
+/// It stays so after a pause whose Quorum was killed.
+#[test]
+fn a_program_that_is_frozen_is_named() {
+    let cluster = Cluster::new(Flaw::None);
+    cluster.now().frozen = true;
+    assert_eq!(
+        refused(&cluster),
+        ["- virtax's worker program is frozen on worker-0, or doesn't run\n  Next: scripts/pause off worker-0"]
+    );
+}
+
 #[test]
 fn everything_that_is_wrong_is_told_at_once() {
     let cluster = Cluster::new(Flaw::None);

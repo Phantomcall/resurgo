@@ -11,6 +11,7 @@ mod leftover;
 mod lifeline;
 mod live;
 mod network;
+mod pause;
 mod proxy;
 mod ready;
 mod replay;

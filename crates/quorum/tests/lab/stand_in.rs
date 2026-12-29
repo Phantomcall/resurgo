@@ -4,7 +4,7 @@ use std::fs;
 use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
 
-use resurgo_quorum::lab::{Host, Lab, Link, Power, Servers, Vx};
+use resurgo_quorum::lab::{Host, Lab, Link, Pause, Power, Servers, Vx};
 use tempfile::TempDir;
 
 pub const KEY: &str = "vx_the-key-of-the-cluster";
@@ -32,6 +32,7 @@ impl StandIn {
             ("vx", "vx"),
             ("power", "power"),
             ("link", "link"),
+            ("pause", "pause"),
             ("ssh", "ssh"),
             ("resurgo", "resurgo"),
             ("sudo", "remote/sudo"),
@@ -44,6 +45,7 @@ impl StandIn {
             vx: Vx::new(&path("vx"), &path("key")).unwrap(),
             power: Power::new(&path("power"), folder.path()).unwrap(),
             link: Link::new(&path("link"), folder.path()).unwrap(),
+            pause: Pause::new(&path("pause"), folder.path()).unwrap(),
             servers: Servers::new(path("ssh"), &path("id")),
             host: Host::new(&path("processes"), folder.path()),
         };

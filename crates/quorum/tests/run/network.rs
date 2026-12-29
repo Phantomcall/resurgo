@@ -1,15 +1,13 @@
 //! A network cut. The old copy runs on where nobody can reach it, until Lifeline turns its worker off.
 
-use std::time::Duration;
-
 use resurgo_quorum::judge::Outcome;
 use resurgo_quorum::judge::Outcome::{NotRun, Pass};
 use resurgo_quorum::keep::{Folder, load};
 use resurgo_quorum::run::plan::{Fault, Plan};
+use tokio::runtime::Runtime;
 
 use crate::cluster::{Cluster, Flaw, RUN};
 use crate::judged::outcomes;
-use tokio::runtime::Runtime;
 
 fn cluster(flaw: Flaw) -> Cluster {
     let mut cluster = Cluster::new(flaw);
@@ -73,18 +71,7 @@ fn a_link_that_cannot_be_cut_ends_the_run() {
     cluster.assert_clean();
 }
 
-/// Waits for the worst moment: the worker is cut off, and still on.
-fn cut_off(cluster: &Cluster) -> impl Future<Output = ()> + use<> {
-    let now = cluster.now.clone();
-    async move {
-        while !now.lock().unwrap().cut_off {
-            tokio::time::sleep(Duration::from_millis(5)).await;
-        }
-        tokio::time::sleep(Duration::from_millis(100)).await;
-    }
-}
-
-/// Dropping the whole run is as if Quorum was gone.
+/// The worst moment is while the worker is cut off, and still on. Dropping the whole run is as if Quorum was gone.
 #[test]
 fn a_run_whose_quorum_was_killed_is_cleaned_up_later() {
     let cluster = cluster(Flaw::LifelineSleeps);
@@ -92,7 +79,7 @@ fn a_run_whose_quorum_was_killed_is_cleaned_up_later() {
     runtime.block_on(async {
         tokio::select! {
             _ = cluster.quorum.run(&cluster.plan, std::future::pending()) => panic!("the run ended first"),
-            () = cut_off(&cluster) => {}
+            () = cluster.once(|now| now.cut_off) => {}
         }
     });
     assert!(cluster.now().cut_off && cluster.now().is_on("worker-0"));
@@ -103,7 +90,7 @@ fn a_run_whose_quorum_was_killed_is_cleaned_up_later() {
 #[test]
 fn a_run_that_is_stopped_by_hand_connects_the_worker_again() {
     let cluster = cluster(Flaw::LifelineSleeps);
-    let said = format!("{:#}", cluster.run_until(cut_off(&cluster)).unwrap_err());
+    let said = format!("{:#}", cluster.run_until(cluster.once(|now| now.cut_off)).unwrap_err());
     assert!(said.ends_with("it was stopped by hand"), "{said}");
     cluster.assert_clean();
 }

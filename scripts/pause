@@ -1,0 +1,21 @@
+#!/bin/bash
+# pause on|off|status <worker>. "on" freezes virtax's worker program there. The worker's machines run on.
+# "status" prints on, off or unknown. After "on", the worker needs an "off" or a restart.
+set -euo pipefail
+W=${CLUSTER_DIR:-$HOME/cluster}; n=$2
+case $n in worker-0) a=10.77.0.20;; worker-1) a=10.77.0.21;; *) echo "unknown worker $n" >&2; exit 2;; esac   # as in power
+# This runs on the worker. The machines are processes of the same service, so only its main one is meant. The state of a
+# frozen process begins with T. It isn't killed, because systemd starts a killed one again after 2 seconds.
+there='p=$(systemctl show virtax-worker -p MainPID --value); [ "${p:-0}" -gt 0 ] || { echo unknown; exit; }
+state(){ case $(ps -o stat= -p $p) in T*) echo on;; ?*) echo off;; *) echo unknown;; esac; }
+case $1 in on) sudo -n kill -STOP $p;; off) sudo -n kill -CONT $p;; esac
+for i in $(seq 40); do now=$(state); [ $1 = status ] || [ $now = $1 ] && break; sleep 0.02; done; echo $now'
+ask(){ ssh -n -i $W/id -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o BatchMode=yes \
+  -o ConnectTimeout=3 ubuntu@$a "set -- $1; $there" || echo unknown; }
+case $1 in
+status) ask status 2>/dev/null;;
+on|off)
+  now=$(ask $1); [ "$now" = $1 ] || { echo "the pause of $n is $now, and not $1" >&2; exit 3; }
+  echo $1;;
+*) echo "pause on|off|status <worker>" >&2; exit 2;;
+esac

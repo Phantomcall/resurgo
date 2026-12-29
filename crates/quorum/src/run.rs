@@ -10,7 +10,7 @@ pub mod complain;
 mod direct;
 mod earlier;
 pub mod ended;
-pub mod fault;
+mod fault;
 mod fit;
 mod leftover;
 pub mod limits;

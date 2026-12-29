@@ -52,7 +52,7 @@ You can also run the three yourself, on the host:
 ./3-gate1.sh        # one test: snapshot, power cut, restore, report (about 90 seconds)
 ```
 
-To cut the power of a server, like pulling its plug, use `./power off worker-0`. It also has `on` and `status`. To cut a worker off from the network, like pulling its cable, use `./link down worker-0`. It runs on, but nobody can reach it. Connect it again with `./link up worker-0`, because `power on` doesn't do that. `./link status worker-0` says how it is.
+To cut the power of a server, like pulling its plug, use `./power off worker-0`. It also has `on` and `status`. To cut a worker off from the network, like pulling its cable, use `./link down worker-0`. It runs on, but nobody can reach it. Connect it again with `./link up worker-0`, because `power on` doesn't do that. `./link status worker-0` says how it is. To freeze virtax's worker program there, use `./pause on worker-0`, and `./pause off worker-0` to let it go on. The machines on that worker run on meanwhile, and virtax calls the worker dead.
 
 `run.sh` deletes the `shop-…` machines left by earlier tests, then runs `3-gate1.sh` and writes its output to `~/cluster/3.log`.
 

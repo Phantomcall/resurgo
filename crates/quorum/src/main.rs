@@ -16,7 +16,7 @@ use resurgo_quorum::run::complain::{advise, complain};
 use resurgo_quorum::run::ended::{self, Ended};
 use resurgo_quorum::run::limits::Limits;
 use resurgo_quorum::run::plan::{Fault, Plan};
-use resurgo_quorum::run::{Quorum, fault, name, replay, say, tested};
+use resurgo_quorum::run::{Quorum, name, replay, say, tested};
 use resurgo_quorum::watch::ProxyPlace;
 
 #[derive(Parser)]
@@ -83,7 +83,6 @@ async fn main() -> ExitCode {
 }
 
 async fn run(places: Places, fault: Fault, strict: bool, seed: Option<u64>) -> Result<u8> {
-    fault::known(fault)?;
     make_new(&places.quorum()?, fault, strict, seed).await
 }
 
@@ -107,7 +106,6 @@ async fn make_new(quorum: &Quorum, fault: Fault, strict: bool, seed: Option<u64>
 async fn replay(places: Places, run: &str) -> Result<u8> {
     let quorum = places.quorum()?;
     let old = Plan::of(&Folder::open(&quorum.root, run)?)?;
-    fault::known(old.fault)?;
     let commit = version(&quorum)?;
     let plan = replay::plan(&old, name::new(), commit);
     say(&replay::about(&old, &plan));

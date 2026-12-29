@@ -142,7 +142,7 @@ fn remove_machine(now: &mut Now, id: &str) -> Result<String, String> {
 }
 
 /// A worker is healthy a moment after it was turned on.
-const STARTING: Duration = Duration::from_millis(500);
+pub const STARTING: Duration = Duration::from_millis(500);
 
 fn nodes(now: &mut Now) -> Value {
     let since = now.on["worker-0"];
@@ -150,7 +150,7 @@ fn nodes(now: &mut Now) -> Value {
         now.healthy_ns = now_ns();
     }
     let worker = |name: &str| {
-        let alive = now.is_reached(name) && now.on[name].is_some_and(|since| since.elapsed() > STARTING);
+        let alive = now.is_alive(name) && now.on[name].is_some_and(|since| since.elapsed() > STARTING);
         json!({ "kind": "worker", "name": name, "health": if alive { "alive" } else { "dead" } })
     };
     json!({ "members": [{ "kind": "control", "name": "ctl-0" }, worker("worker-0"), worker("worker-1")] })

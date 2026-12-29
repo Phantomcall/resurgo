@@ -39,8 +39,8 @@ pub fn start(now: Arc<Mutex<Now>>, process: &str, settings: &Path) {
             strict.iter_mut().for_each(Strict::starting);
             let (taken, dead) = {
                 let mut now = now.lock().unwrap();
-                let taken = now.answers().then(|| snapshot(&mut now, strict.is_none()));
-                (taken, !now.is_reached("worker-0") && now.flaw != Flaw::LifelineSleeps && !recoveries.exists())
+                let taken = (now.answers() && !now.frozen).then(|| snapshot(&mut now, strict.is_none()));
+                (taken, !now.is_alive("worker-0") && now.flaw != Flaw::LifelineSleeps && !recoveries.exists())
             };
             // Before it acts, it has to be sure that the worker is dead. In strict mode, this is also how long a snapshot
             // takes. If one could begin and end while the power is being cut, no write would be at risk.
@@ -112,7 +112,7 @@ fn remove_old(now: &mut Now) {
 
 /// Makes it ready, unless its worker has died since it began. Then it never will be.
 fn finish(now: &mut Now, id: &str) -> bool {
-    let answers = now.answers();
+    let answers = now.answers() && !now.frozen;
     let point = now.things.iter_mut().find(|thing| thing.json["id"] == *id);
     let (Some(point), true) = (point, answers) else { return false };
     point.json["ready"] = true.into();
