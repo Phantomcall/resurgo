@@ -15,7 +15,7 @@ use axum::http::StatusCode;
 use axum::routing::post;
 use resurgo_quorum::judge::Judgement;
 use resurgo_quorum::keep::Folder;
-use resurgo_quorum::lab::{Host, Lab, Power, Servers, Vx};
+use resurgo_quorum::lab::{Host, Lab, Link, Pause, Power, Servers, Vx};
 use resurgo_quorum::run::Quorum;
 use resurgo_quorum::run::ended::Ended;
 use resurgo_quorum::run::limits::Limits;
@@ -48,6 +48,14 @@ pub enum Flaw {
     OldCopyReturns,
     /// The worker can't be turned off.
     PowerIsStuck,
+    /// The worker can't be cut off from the network.
+    LinkIsStuck,
+    /// Virtax's worker program can't be frozen.
+    ProgramRunsOn,
+    /// Virtax's worker program runs on worker-1, but virtax hasn't heard from it yet.
+    WorkerSeemsDead,
+    /// Lifeline starts a new copy without turning the old one's worker off.
+    LifelineLeavesThePowerOn,
     /// Virtax stops answering questions about snapshots before the worker dies, and not just after. But Lifeline keeps
     /// the restored one.
     VirtaxIsSilentEarly,
@@ -74,6 +82,10 @@ pub struct Now {
     pub files: PathBuf,
     /// Since when each server is on. `None` if it is off.
     pub on: BTreeMap<String, Option<Instant>>,
+    /// Whether worker-0 is cut off from the network. No test does that to another server.
+    pub cut_off: bool,
+    /// Whether virtax's worker program is frozen on worker-0. A restart of the worker ends that.
+    pub frozen: bool,
     pub things: Vec<Thing>,
     /// The service, the worker it is on, and the folder with its files.
     pub service: Option<(Demo, String, PathBuf)>,
@@ -88,6 +100,8 @@ pub struct Now {
     /// When the worker's power really went off, and when virtax called it healthy again, on the host's clock.
     pub cut_ns: u64,
     pub healthy_ns: u64,
+    /// When the new copy could first answer.
+    pub taken_over_ns: u64,
 }
 
 pub struct Cluster {
@@ -104,7 +118,7 @@ impl Cluster {
         let folder = tempfile::tempdir().unwrap();
         let path = |name: &str| folder.path().join(name);
         let bin = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/run/bin");
-        for program in ["vx", "power", "ssh", "resurgo", "resurgo-proxy"] {
+        for program in ["vx", "power", "link", "pause", "ssh", "resurgo", "resurgo-proxy"] {
             symlink(bin.join(program), path(program)).unwrap();
         }
         for name in ["files", "processes"] {
@@ -116,6 +130,8 @@ impl Cluster {
             flaw,
             files: path("files"),
             on: ["ctl-0", "worker-0", "worker-1"].map(|server| (server.to_owned(), Some(long_ago))).into(),
+            cut_off: false,
+            frozen: false,
             things: virtax::somebody_elses(),
             service: None,
             address: None,
@@ -124,6 +140,7 @@ impl Cluster {
             count: 0,
             cut_ns: 0,
             healthy_ns: 0,
+            taken_over_ns: 0,
         }));
         let answers = Runtime::new().unwrap();
         let listener = answers.block_on(TcpListener::bind("127.0.0.1:0")).unwrap();
@@ -137,6 +154,8 @@ impl Cluster {
             lab: Lab {
                 vx: Vx::new(&path("vx"), &path("key")).unwrap(),
                 power: Power::new(&path("power"), folder.path()).unwrap(),
+                link: Link::new(&path("link"), folder.path()).unwrap(),
+                pause: Pause::new(&path("pause"), folder.path()).unwrap(),
                 servers: Servers::new(path("ssh"), &path("id")),
                 host: Host::new(&path("processes"), folder.path()),
             },
@@ -160,6 +179,7 @@ impl Cluster {
                 cleaning: Duration::from_secs(20),
                 host_bytes: 1 << 20,
                 pool_bytes: 20 << 30,
+                strict_pool_bytes: 80 << 30,
             },
             live: false,
         };
@@ -200,6 +220,17 @@ impl Cluster {
         self.now.lock().unwrap()
     }
 
+    /// Waits until this is so, and a moment longer.
+    pub fn once(&self, so: fn(&Now) -> bool) -> impl Future<Output = ()> + use<> {
+        let now = self.now.clone();
+        async move {
+            while !so(&now.lock().unwrap()) {
+                tokio::time::sleep(Duration::from_millis(5)).await;
+            }
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+    }
+
     pub fn path(&self, name: &str) -> PathBuf {
         self.folder.path().join(name)
     }
@@ -212,6 +243,8 @@ impl Cluster {
     pub fn assert_clean(&self) {
         let now = self.now();
         assert!(now.on.values().all(Option::is_some), "a server is still off");
+        assert!(!now.cut_off, "worker-0 is still cut off from the network");
+        assert!(!now.frozen, "virtax's program is still frozen on worker-0");
         let left: Vec<_> = now.things.iter().map(|thing| (thing.kind, &thing.json)).collect();
         let before = virtax::somebody_elses();
         assert_eq!(left, before.iter().map(|thing| (thing.kind, &thing.json)).collect::<Vec<_>>());
@@ -229,6 +262,21 @@ impl Flaw {
 impl Now {
     pub fn is_on(&self, server: &str) -> bool {
         self.on[server].is_some()
+    }
+
+    /// Whether anybody can talk to it.
+    pub fn is_reached(&self, server: &str) -> bool {
+        self.is_on(server) && !(server == "worker-0" && self.cut_off)
+    }
+
+    /// Whether virtax hears from it, and can take snapshots there.
+    pub fn is_alive(&self, server: &str) -> bool {
+        self.is_reached(server) && !(server == "worker-0" && self.frozen)
+    }
+
+    /// Whether the service answers. After a network cut it runs, but doesn't.
+    pub fn answers(&self) -> bool {
+        self.service.as_ref().is_some_and(|(_, worker, _)| self.is_reached(worker))
     }
 
     /// Kills the service, if it runs on this worker.
@@ -250,8 +298,10 @@ async fn answer(
         match (program.as_str(), words.as_slice()) {
             ("vx", words) => virtax::answer(&mut state, words),
             ("power", [what, server]) => power(&mut state, what, server),
+            ("link", [what, server]) => link(&mut state, what, server),
+            ("pause", [what, server]) => pause(&mut state, what, server),
             // Where the service really is, for a line that goes to the machine's own address.
-            ("ssh", [server]) => match state.is_on(name_of(server)) {
+            ("ssh", [server]) => match state.is_reached(name_of(server)) {
                 true => Ok(state.address.clone().unwrap_or_default()),
                 false => Err("no route to host".into()),
             },
@@ -278,9 +328,11 @@ fn power(now: &mut Now, what: &str, server: &str) -> Result<String, String> {
     match what {
         "status" => {}
         "off" if now.flaw == Flaw::PowerIsStuck => return Err(format!("{server} still runs after being killed")),
-        "off" => {
+        // Lifeline does this too, to be sure. If it is off already, nothing happens.
+        "off" if now.is_on(server) => {
             now.kill_on(server);
             now.on.insert(server.into(), None);
+            now.frozen &= server != "worker-0";
             now.cut_ns = now_ns();
             now.silent = true;
         }
@@ -288,6 +340,37 @@ fn power(now: &mut Now, what: &str, server: &str) -> Result<String, String> {
         _ => {}
     }
     Ok(if now.is_on(server) { "on" } else { "off" }.into())
+}
+
+fn link(now: &mut Now, what: &str, server: &str) -> Result<String, String> {
+    if what != "status" && server == "worker-0" {
+        if what == "down" && now.flaw == Flaw::LinkIsStuck {
+            return Err(format!("the link of {server} is up, and not down"));
+        }
+        now.cut_off = what == "down";
+        now.service.iter().filter(|(_, on, _)| on == server).for_each(|(demo, _, _)| demo.reach(!now.cut_off));
+    }
+    Ok(if server == "worker-0" && now.cut_off { "down" } else { "up" }.into())
+}
+
+/// The real one goes over SSH, which a worker that was just turned on doesn't answer yet.
+fn pause(now: &mut Now, what: &str, server: &str) -> Result<String, String> {
+    let started = now.on[server].is_some_and(|since| since.elapsed() > virtax::STARTING);
+    if what != "status" && !(started && now.is_reached(server)) {
+        return Err(format!("the pause of {server} is unknown, and not {what}"));
+    }
+    if what == "on" && now.flaw == Flaw::ProgramRunsOn {
+        return Err(format!("the pause of {server} is off, and not on"));
+    }
+    if what != "status" && server == "worker-0" {
+        now.frozen = what == "on";
+    }
+    Ok(match () {
+        () if !started => "unknown",
+        () if server == "worker-0" && now.frozen => "on",
+        () => "off",
+    }
+    .into())
 }
 
 fn name_of(server: &str) -> &'static str {
@@ -304,6 +387,8 @@ fn kernel(now: &Now, worker: &str) -> String {
     let runs = |thing: &&Thing| thing.kind == "machine" && thing.json["on"] == worker;
     let back = now.healthy_ns > 0 && now_ns() > now.healthy_ns + 500_000_000;
     let restarted = worker == "worker-0" && now.flaw == Flaw::OldCopyReturns && back;
-    let machines = now.things.iter().filter(runs).count() + usize::from(restarted);
+    // Virtax only knows the new copy.
+    let left = worker == "worker-0" && now.flaw == Flaw::LifelineLeavesThePowerOn && now.taken_over_ns > 0;
+    let machines = now.things.iter().filter(runs).count() + usize::from(restarted) + usize::from(left);
     (0..machines).map(|number| format!("{}-12\n", 4_000 + number)).chain(["exits\n".into()]).collect()
 }

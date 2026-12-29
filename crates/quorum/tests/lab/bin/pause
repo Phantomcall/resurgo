@@ -1,0 +1,8 @@
+#!/bin/bash
+# Stands in for scripts/pause. Whether a worker's program is frozen is written in a file with the worker's name.
+case $1 in
+status) cat "$CLUSTER_DIR/$2.pause";;
+on | off)
+  [ -e "$CLUSTER_DIR/stubborn" ] && { echo "the pause of $2 is off, and not $1" >&2; exit 3; }
+  echo "$1" | tee "$CLUSTER_DIR/$2.pause";;
+esac

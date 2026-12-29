@@ -4,6 +4,7 @@ mod host;
 mod lifeline;
 mod live;
 mod load;
+mod power_off;
 mod probe;
 mod program;
 mod proxy;
@@ -21,7 +22,7 @@ use tokio::task::JoinHandle;
 
 use crate::history::Totals;
 use crate::keep::{Folder, Snapshot};
-use crate::lab::Vx;
+use crate::lab::{Power, Vx};
 use crate::run::plan::Plan;
 
 /// Work that goes on until it is stopped, and then says how much it did. If this is dropped, the work stops too.
@@ -83,6 +84,12 @@ pub fn host(out: File) -> Watch<()> {
 pub fn snapshots(vx: &Vx, label: String) -> Watch<Vec<Snapshot>> {
     let vx = vx.clone();
     Watch::start(|stop| snapshots::note(vx, label, stop))
+}
+
+/// Starts to look whether this worker is off, and says when it was.
+pub fn power_off(power: &Power, worker: &str) -> Watch<Option<u64>> {
+    let (power, worker) = (power.clone(), worker.to_owned());
+    Watch::start(|stop| power_off::note(power, worker, stop))
 }
 
 /// Starts to show what the clients and the probe see. `fault` is how long it still takes until the fault.

@@ -8,6 +8,14 @@ pub(super) fn before(evidence: &Evidence) -> Option<&str> {
     before.filter_map(|probe| probe.started_at.as_deref()).next_back()
 }
 
+/// Until when the old copy certainly took requests. After a power cut or a network cut, that is until the fault. After a
+/// pause it goes on until its power is off, and the probe asks it all the time, past the strict proxy.
+pub(super) fn old_until_ns(evidence: &Evidence) -> u64 {
+    let of_old = |probe: &&Probe| evidence.power_off_ns.is_some_and(|off| probe.end_ns < off);
+    let good = evidence.probes.iter().filter(of_old).filter(|probe| probe.started_at.is_some());
+    good.map(|probe| probe.start_ns).fold(evidence.fault_ns, u64::max)
+}
+
 /// The good answers of the new copy, each with its `started_at`.
 ///
 /// Only requests sent after the power-off was confirmed count. After a pause, the old copy can still answer until then.

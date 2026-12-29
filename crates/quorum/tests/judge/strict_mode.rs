@@ -1,10 +1,14 @@
 //! Promise 5: in strict mode, nothing that was confirmed is lost.
 
-use resurgo_quorum::evidence::Evidence;
+use resurgo_quorum::evidence::{Evidence, Probe};
 use resurgo_quorum::history::Answer;
 use resurgo_quorum::judge::judge;
 
-use crate::run::{at, failed, garble, lose, normal, strict};
+use crate::run::{at, failed, garble, lose, normal, probed, strict};
+
+const NOBODY: &str = "not_run: No write reached the old copy after the restored snapshot began, so none was at risk.";
+const PASS: &str = "pass: All 6 confirmed writes are there. 2 calls that reached the old copy after the snapshot began \
+                    put it to the test.";
 
 fn said(run: &Evidence) -> String {
     judge(run).promises[4].to_string()
@@ -45,25 +49,45 @@ fn a_proxy_that_holds_nothing_back_fails() {
 /// These runs lost nothing, but a broken proxy would have lost nothing either.
 #[test]
 fn a_run_that_could_not_fail_is_no_pass() {
-    let nobody = "not_run: No write was sent between the restored snapshot and the fault, so none was at risk.";
     let mut run = strict();
     run.snapshot_ns = Some(at(140) + 1);
-    assert_eq!(said(&run), nobody);
+    assert_eq!(said(&run), NOBODY);
     run.snapshot_ns = Some(at(140));
     assert!(said(&run).starts_with("pass"), "sent at the moment the snapshot began");
-    // What was sent after the fault reached no service, so it proves nothing.
+    run.probes.retain(|probe| probe.start_ns > at(300));
+    assert!(said(&run).starts_with("pass"), "before the fault, the old copy took writes even if no probe says so");
+    // After a power cut or a network cut, what was sent after the fault reached no service. So it proves nothing.
     let mut run = strict();
     run.fault_ns = at(120);
-    assert_eq!(said(&run), nobody);
+    run.probes.retain(|probe| probe.start_ns > at(300));
+    assert_eq!(said(&run), NOBODY);
 
     // Refused, so they never reached the service either.
     let mut run = strict();
     run.calls.iter_mut().filter(|call| call.end_ns == at(304)).for_each(|call| call.answer = Answer::Failed);
-    assert_eq!(said(&run), nobody);
+    assert_eq!(said(&run), NOBODY);
 
     let mut run = strict();
     run.calls.iter_mut().filter(|call| call.end_ns < at(200)).for_each(|call| call.answer = Answer::Unknown);
     assert_eq!(said(&run), "not_run: No write was confirmed before the fault, so none could be lost.");
+}
+
+/// After a pause, the old copy goes on taking writes, and the probe shows until when. On 29 December, the restored
+/// snapshot was even newer than the fault, because freezing the program takes a moment.
+#[test]
+fn what_a_paused_worker_still_took_was_at_risk() {
+    let judged = |answers: &[Probe]| {
+        let mut run = strict();
+        run.fault_ns = at(90);
+        run.probes.retain(|probe| probe.start_ns > at(300));
+        run.probes.extend_from_slice(answers);
+        said(&run)
+    };
+    assert_eq!(judged(&[]), NOBODY, "nothing shows that it still took any");
+    assert_eq!(judged(&[probed((121, 122), Some("10:00"))]), PASS.replace("2 calls", "1 call"));
+    assert_eq!(judged(&[probed((250, 251), Some("10:00"))]), PASS);
+    assert_eq!(judged(&[probed((250, 251), None)]), NOBODY, "that was no good answer");
+    assert_eq!(judged(&[probed((290, 301), Some("10:00"))]), NOBODY, "the new copy may have given that answer");
 }
 
 #[test]

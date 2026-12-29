@@ -10,6 +10,7 @@ use std::time::Duration;
 use jiff::Timestamp;
 use resurgo_lifeline::config::Config;
 use resurgo_lifeline::proxy::{Call, Http, Proxy};
+use resurgo_quorum::time::now_ns;
 use serde_json::{Value, json};
 use tokio::runtime::Runtime;
 
@@ -29,6 +30,7 @@ pub fn start(now: Arc<Mutex<Now>>, process: &str, settings: &Path) {
     // The real one's own code reads the settings.
     let config = Config::read(settings).unwrap();
     let recoveries = config.state_dir.join("recoveries");
+    let power_off = config.power["worker-0"].off.clone();
     let mut strict = config.strict.then(|| Strict::new(&config.proxy));
     std::thread::spawn(move || {
         let flaw = now.lock().unwrap().flaw;
@@ -37,8 +39,8 @@ pub fn start(now: Arc<Mutex<Now>>, process: &str, settings: &Path) {
             strict.iter_mut().for_each(Strict::starting);
             let (taken, dead) = {
                 let mut now = now.lock().unwrap();
-                let taken = now.service.is_some().then(|| snapshot(&mut now, strict.is_none()));
-                (taken, !now.is_on("worker-0") && now.flaw != Flaw::LifelineSleeps && !recoveries.exists())
+                let taken = (now.answers() && !now.frozen).then(|| snapshot(&mut now, strict.is_none()));
+                (taken, !now.is_alive("worker-0") && now.flaw != Flaw::LifelineSleeps && !recoveries.exists())
             };
             // Before it acts, it has to be sure that the worker is dead. In strict mode, this is also how long a snapshot
             // takes. If one could begin and end while the power is being cut, no write would be at risk.
@@ -53,6 +55,11 @@ pub fn start(now: Arc<Mutex<Now>>, process: &str, settings: &Path) {
                 return;
             }
             if dead && process.exists() {
+                // It never starts a copy before that. The worker can be cut off from the network, and run on.
+                if flaw != Flaw::LifelineLeavesThePowerOn {
+                    let off = Command::new("sh").args(["-c", &power_off]).status().unwrap();
+                    assert!(off.success(), "{power_off}");
+                }
                 recover(&now, &recoveries, strict.is_some());
                 strict.iter().for_each(|strict| strict.tell(Call::Recovered));
             }
@@ -105,8 +112,9 @@ fn remove_old(now: &mut Now) {
 
 /// Makes it ready, unless its worker has died since it began. Then it never will be.
 fn finish(now: &mut Now, id: &str) -> bool {
+    let answers = now.answers() && !now.frozen;
     let point = now.things.iter_mut().find(|thing| thing.json["id"] == *id);
-    let (Some(point), true) = (point, now.service.is_some()) else { return false };
+    let (Some(point), true) = (point, answers) else { return false };
     point.json["ready"] = true.into();
     remove_old(now);
     true
@@ -159,8 +167,11 @@ fn recover(now: &Mutex<Now>, recoveries: &Path, strict: bool) {
         let files = now.files.join("second");
         copy_files(&now.files.join(point), &files);
         let started_at = if now.flaw == Flaw::MemoryIsLost { "2026-12-28T15:00:31.7Z" } else { STARTED_AT };
+        // Two can't have one address on this computer.
+        now.kill_on("worker-0");
         let demo = Demo::start(&files, now.address.as_ref().unwrap(), started_at);
         now.service = Some((demo, "worker-1".into(), files));
+        now.taken_over_ns = now_ns();
         // One copy is left from the try that failed, and one is for the machine.
         for (disk, recovery) in [("dsk_tried", FAILED), ("dsk_copy", ID)] {
             let labels = json!({ "resurgo/recovery": recovery, "resurgo/copy-of": "dsk_frozen" });

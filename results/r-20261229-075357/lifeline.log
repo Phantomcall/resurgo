@@ -1,0 +1,135 @@
+2026-12-29T07:54:08.160840Z  INFO resurgo_lifeline::snapshots: protecting machine="r-20261229-075357" id="mch_c3ff5e4419e2540a0291" every=5s strict=true
+2026-12-29T07:54:08.493040Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_c7829e258a8e33079b80" ms=312
+2026-12-29T07:54:10.127189Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_ee01bdcdfbdbfa3ac0cf" ms=175
+2026-12-29T07:54:10.649507Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_80fc3111040423938298" ms=180
+2026-12-29T07:54:11.237847Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_818a10e79ea10b63e36b" ms=333
+2026-12-29T07:54:11.710377Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_967451daaaaab4028994" ms=118
+2026-12-29T07:54:12.090929Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_e6e66f2294a3f50d177c" ms=114
+2026-12-29T07:54:12.547787Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_dc8a03c6c9c1c75c656e" ms=132
+2026-12-29T07:54:13.016394Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_990e772df6e8b6ca5776" ms=170
+2026-12-29T07:54:13.371207Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_97ad2569f1cf15fd614d" ms=105
+2026-12-29T07:54:13.741586Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_e2b48f1b768592cc1f92" ms=89
+2026-12-29T07:54:14.116973Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_f60eac225a87a1edc3a3" ms=91
+2026-12-29T07:54:14.591577Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_3b312f9e9c77519a4fc0" ms=150
+2026-12-29T07:54:14.931266Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_45fc8aa03cea80cc790e" ms=92
+2026-12-29T07:54:15.312799Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_76a9f09b1230cfc8d424" ms=90
+2026-12-29T07:54:15.678105Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_ffa0b73c4a64d8690dc7" ms=89
+2026-12-29T07:54:16.168888Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_c56dab7ead692310fc5d" ms=220
+2026-12-29T07:54:16.504086Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_a992545019e6b69501fd" ms=102
+2026-12-29T07:54:16.874809Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_05cbc20517c3455bab0b" ms=100
+2026-12-29T07:54:17.231565Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_52ce34b14311f7d64772" ms=98
+2026-12-29T07:54:17.662373Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_7bead9e0d1df1a522a58" ms=159
+2026-12-29T07:54:18.074996Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_caf0ee31ce6261984e39" ms=120
+2026-12-29T07:54:18.514895Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_62003728979cdd0fbdaa" ms=116
+2026-12-29T07:54:18.921635Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_f777198951e0a5060f55" ms=107
+2026-12-29T07:54:19.315152Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_bde1a0bdb82e30270d1a" ms=133
+2026-12-29T07:54:19.691110Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_da3d3da7b4ddb4df1656" ms=107
+2026-12-29T07:54:20.072838Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_f0cfacc4ec7de93b2ea1" ms=111
+2026-12-29T07:54:20.487571Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_d2858bdcbd61da2952e6" ms=110
+2026-12-29T07:54:20.925888Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_11c630cdd2e2fe7f7f07" ms=133
+2026-12-29T07:54:21.296178Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_42363df7281530000fc9" ms=103
+2026-12-29T07:54:21.702885Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_afd1f6e78355ca99b3f8" ms=112
+2026-12-29T07:54:22.107897Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_be8bb1f29630ba773a29" ms=107
+2026-12-29T07:54:22.519654Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_2162c0ff772a5cca7050" ms=127
+2026-12-29T07:54:23.081855Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_bc579c427ad91160af28" ms=217
+2026-12-29T07:54:23.454148Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_8085d050f462921c74a3" ms=118
+2026-12-29T07:54:37.661071Z  WARN resurgo_lifeline::detect: suspected: virtax reports the worker as dead worker="worker-0"
+2026-12-29T07:54:37.661129Z  INFO resurgo_lifeline::engine: snapshots stopped machine="r-20261229-075357" id="mch_c3ff5e4419e2540a0291"
+2026-12-29T07:54:39.662535Z  INFO resurgo_lifeline::recover: fencing recovery="rec_1798530879661" machine="r-20261229-075357"
+2026-12-29T07:54:39.771623Z  INFO resurgo_lifeline::recover: power off confirmed worker="worker-0"
+2026-12-29T07:54:39.771645Z  INFO resurgo_lifeline::recover: choosing recovery="rec_1798530879661" machine="r-20261229-075357"
+2026-12-29T07:54:39.774712Z  INFO resurgo_lifeline::recover: retiring recovery="rec_1798530879661" machine="r-20261229-075357"
+2026-12-29T07:54:39.786660Z  INFO resurgo_lifeline::recover: restoring recovery="rec_1798530879661" machine="r-20261229-075357"
+2026-12-29T07:54:40.003877Z  INFO resurgo_lifeline::recover: rerouting recovery="rec_1798530879661" machine="r-20261229-075357"
+2026-12-29T07:54:40.600810Z  INFO resurgo_lifeline::recover: done recovery="rec_1798530879661" machine="r-20261229-075357"
+2026-12-29T07:54:40.601811Z  INFO resurgo_lifeline::recover: recovered recovery="rec_1798530879661" machine="r-20261229-075357" worker="worker-1" seconds=0.939281031
+2026-12-29T07:54:40.661196Z  INFO resurgo_lifeline::snapshots: protecting machine="r-20261229-075357" id="mch_94d7a97979d69ba04e5d" every=5s strict=true
+2026-12-29T07:54:40.832406Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_fc671746c2c848d1532a" ms=132
+2026-12-29T07:54:41.162991Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_ed226bcb3441e265e76b" ms=97
+2026-12-29T07:54:41.465840Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_b2916264aade7c018afd" ms=98
+2026-12-29T07:54:41.773129Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_35c4f76d18401957d077" ms=108
+2026-12-29T07:54:42.072514Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_ae11bbe611207aaf9588" ms=112
+2026-12-29T07:54:42.396554Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_14ae12d54fabd4728edb" ms=108
+2026-12-29T07:54:42.706958Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_e42a48c45856530daead" ms=113
+2026-12-29T07:54:43.031930Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_4d4f9fe19635e4cc2b64" ms=114
+2026-12-29T07:54:43.346556Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_0d6b25d371033a030200" ms=107
+2026-12-29T07:54:43.669167Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_13abd37d3c48a8c908c5" ms=114
+2026-12-29T07:54:44.007241Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_f5e46f08d7fc7defb332" ms=111
+2026-12-29T07:54:44.353923Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_50b9bd161971df496177" ms=124
+2026-12-29T07:54:44.714718Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_def1c04d857466901175" ms=126
+2026-12-29T07:54:45.067357Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_2de74d46d2de2d8340ab" ms=135
+2026-12-29T07:54:45.469956Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_613fd72a4a2c4031606e" ms=128
+2026-12-29T07:54:45.662068Z  WARN resurgo_lifeline::engine: r-20261229-075357 would not come back if worker-1 died: no other worker is healthy and takes machines. Next: bring another worker back, or add one machine="r-20261229-075357"
+2026-12-29T07:54:45.843009Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_7b304b206611d9e8d0bc" ms=140
+2026-12-29T07:54:46.185409Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_7b2321a9f477a110474b" ms=121
+2026-12-29T07:54:46.561672Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_9abea9d6b8b6cf40dde8" ms=132
+2026-12-29T07:54:46.919835Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_74d8b11231d214ac5c8f" ms=132
+2026-12-29T07:54:47.281346Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_1585e2de2d9d5dc78489" ms=150
+2026-12-29T07:54:47.627219Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_3fbfa653f34286fe5d24" ms=122
+2026-12-29T07:54:48.043640Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_29c7d85dbecef36d720a" ms=130
+2026-12-29T07:54:48.433049Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_db219e48050601089cf5" ms=151
+2026-12-29T07:54:48.804767Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_c4241b56380f2207f5a9" ms=134
+2026-12-29T07:54:49.184130Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_77bc2ad21c29488b2f70" ms=142
+2026-12-29T07:54:49.564023Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_31b30b67f4bf879172f5" ms=158
+2026-12-29T07:54:49.940796Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_2663e22911e3cbfec4f5" ms=156
+2026-12-29T07:54:50.320475Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_b547e4decbbafe6bf4e0" ms=173
+2026-12-29T07:54:50.698382Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_c7a93c3aea6a03db5c72" ms=123
+2026-12-29T07:54:51.107046Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_72e52ad8eb91af11ac15" ms=123
+2026-12-29T07:54:51.500054Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_1932bf60d1e5713ebe89" ms=110
+2026-12-29T07:54:51.945897Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_ee0d53f963ea171b8cd5" ms=134
+2026-12-29T07:54:52.330737Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_0c4127c66d8f1784287d" ms=134
+2026-12-29T07:54:52.730412Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_ee43eda471cbd75cf817" ms=107
+2026-12-29T07:54:53.202213Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_fab1f8fdae367f6c9ead" ms=121
+2026-12-29T07:54:53.641697Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_e713ae970ec0d0e38b45" ms=139
+2026-12-29T07:54:54.076971Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_81c048cbc2385c8ecac8" ms=119
+2026-12-29T07:54:54.503095Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_8b01195ac845f4970862" ms=129
+2026-12-29T07:54:55.007988Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_77ac91d13bcd043fd8ec" ms=149
+2026-12-29T07:54:55.406841Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_fedf6fa32cbf9816951d" ms=122
+2026-12-29T07:54:55.803187Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_7eba2dca55e8c2813b74" ms=120
+2026-12-29T07:54:56.244847Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_6bd4af60e2e8082662ec" ms=155
+2026-12-29T07:54:56.632335Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_31dbc436dc15d05b03a4" ms=123
+2026-12-29T07:54:57.068480Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_1dd699c23b55fc9d08fd" ms=133
+2026-12-29T07:54:57.497654Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_d8d57275ecc1cae31169" ms=127
+2026-12-29T07:54:57.972973Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_6c39a78366e8bb5d9e0c" ms=140
+2026-12-29T07:54:58.454119Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_c1919a204f9bf0cae631" ms=142
+2026-12-29T07:54:58.909971Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_cd3238e67403acaac670" ms=141
+2026-12-29T07:54:59.343222Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_726ccd4537b287b54c27" ms=121
+2026-12-29T07:54:59.792610Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_92cdb0b53757b276bfe6" ms=143
+2026-12-29T07:55:00.339476Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_15cb65b6cc0f786f7c62" ms=217
+2026-12-29T07:55:00.744261Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_c8bbf5b531950f19dca8" ms=135
+2026-12-29T07:55:01.182460Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_0bc150eb0f5c6d4ff7e8" ms=155
+2026-12-29T07:55:01.623115Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_342d0a6075ca12a4c0cf" ms=152
+2026-12-29T07:55:02.043488Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_4ffefa6716832efbbdfd" ms=131
+2026-12-29T07:55:02.503028Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_2f36e883be7d526806ec" ms=156
+2026-12-29T07:55:02.881501Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_438c85710541a30b9198" ms=133
+2026-12-29T07:55:03.380435Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_cf9dabb6f1e992f9194c" ms=169
+2026-12-29T07:55:03.660858Z  INFO resurgo_lifeline::detect: the worker is alive again worker="worker-0"
+2026-12-29T07:55:03.660909Z  INFO resurgo_lifeline::engine: another worker has room for it again machine="r-20261229-075357"
+2026-12-29T07:55:03.917462Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_f981bf774668b8a8e918" ms=149
+2026-12-29T07:55:04.374914Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_ac542ec06d6ca66172a4" ms=127
+2026-12-29T07:55:04.805710Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_56c9770aed6b7cd255dc" ms=130
+2026-12-29T07:55:05.211323Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_5c30a04197e16e65497b" ms=133
+2026-12-29T07:55:05.679761Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_45ea4f74abe8f5d99df0" ms=148
+2026-12-29T07:55:06.131645Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_839c1e80498b4e3bc05c" ms=118
+2026-12-29T07:55:06.569962Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_cd56b899b0d5eb8d3ebe" ms=132
+2026-12-29T07:55:07.074474Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_0ccad32002651181e3eb" ms=174
+2026-12-29T07:55:07.486311Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_1a5735bd9effb949135c" ms=147
+2026-12-29T07:55:07.938163Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_848e6554459a51d1d3b4" ms=167
+2026-12-29T07:55:08.369143Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_8add562f027c8bcf54a2" ms=121
+2026-12-29T07:55:08.750162Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_f9a83bb851603bbef4c3" ms=139
+2026-12-29T07:55:09.217491Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_46424290e771b538f55d" ms=144
+2026-12-29T07:55:09.649059Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_8e31fa33844e1a310477" ms=133
+2026-12-29T07:55:10.071830Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_7962c12038fc1e73b52d" ms=142
+2026-12-29T07:55:10.577212Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_318dcb84664fabb51423" ms=129
+2026-12-29T07:55:11.008921Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_93daf67b3095fb222a10" ms=124
+2026-12-29T07:55:11.443896Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_3ffd975bdc4bd115e30c" ms=135
+2026-12-29T07:55:11.913966Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_946eda319b6a4c06f8ac" ms=152
+2026-12-29T07:55:12.328623Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_04a6cbf440b5b73558d2" ms=154
+2026-12-29T07:55:12.772798Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_2ad141e2e078a1b15b13" ms=143
+2026-12-29T07:55:13.230819Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_8622b55d779185456d08" ms=143
+2026-12-29T07:55:13.705320Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_f1b7656586d809d6bfbd" ms=139
+2026-12-29T07:55:14.168152Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_f6fd4d98fec636717d28" ms=170
+2026-12-29T07:55:14.614359Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_3bad115e86cdfe925f70" ms=147
+2026-12-29T07:55:15.055305Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_62b3f0f52d9d1dd41684" ms=139
+2026-12-29T07:55:15.498422Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261229-075357" point="pnt_818f79d1f4e79ae51de4" ms=151
+2026-12-29T07:55:15.665259Z  INFO resurgo: stopped. A recovery under way carries on when Lifeline starts again

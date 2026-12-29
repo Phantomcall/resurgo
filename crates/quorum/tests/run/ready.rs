@@ -1,6 +1,7 @@
 //! A cluster that isn't fit for a run. Then nothing is made, and every reason is told at once.
 
 use std::fs;
+use std::time::{Duration, Instant};
 
 use serde_json::json;
 
@@ -29,12 +30,40 @@ fn a_server_that_is_off_is_named() {
     );
 }
 
+/// It stays so after a network cut whose Quorum was killed. Virtax then calls it dead, which doesn't say what to do.
+#[test]
+fn a_worker_that_is_cut_off_is_named() {
+    let cluster = Cluster::new(Flaw::None);
+    cluster.now().cut_off = true;
+    assert_eq!(refused(&cluster), ["- worker-0 is not connected to the network\n  Next: scripts/link up worker-0"]);
+}
+
+/// It stays so after a pause whose Quorum was killed.
+#[test]
+fn a_program_that_is_frozen_is_named() {
+    let cluster = Cluster::new(Flaw::None);
+    cluster.now().frozen = true;
+    assert_eq!(
+        refused(&cluster),
+        ["- virtax's worker program is frozen on worker-0\n  Next: scripts/pause off worker-0"]
+    );
+}
+
+/// On 29 December, virtax still called both workers alive while they were starting.
+#[test]
+fn a_program_that_has_not_started_is_named() {
+    let cluster = Cluster::new(Flaw::None);
+    // It never gets there during this test.
+    let later = Instant::now() + Duration::from_secs(600);
+    cluster.now().on.insert("worker-1".into(), Some(later));
+    let what = "- nobody can tell whether virtax's worker program runs on worker-1";
+    assert_eq!(refused(&cluster), [format!("{what}\n  Next: try again in a minute. It takes that long after a start")]);
+}
+
 #[test]
 fn everything_that_is_wrong_is_told_at_once() {
-    let cluster = Cluster::new(Flaw::None);
+    let cluster = Cluster::new(Flaw::WorkerSeemsDead);
     let mut quorum = cluster.now();
-    // It was turned on just now, so virtax still calls it dead.
-    quorum.on.insert("worker-1".into(), Some(std::time::Instant::now() + std::time::Duration::from_secs(60)));
     virtax::add(&mut quorum, "machine", json!({ "id": "mch_2", "name": "other", "on": "worker-0" }));
     quorum.used = 80 << 30;
     drop(quorum);
@@ -45,7 +74,7 @@ fn everything_that_is_wrong_is_told_at_once() {
             "- virtax says that worker-1 is dead\n  Next: try again in a minute. It takes that long after a start",
             "- worker-0 already runs 1 of somebody's machines, and the fault would hit them\n  \
              Next: ask whose they are. This shows them: vx machine list",
-            "- the shared storage has only 15 GiB left\n  \
+            "- the shared storage has only 15 GiB left, and a run needs 20\n  \
              Next: remove machines, disks and points that nobody needs. This shows how full it is: vx cluster pool",
         ]
     );
@@ -104,6 +133,20 @@ fn a_full_host_is_named() {
     cluster.quorum.limits.host_bytes = u64::MAX;
     let said = refused(&cluster);
     assert!(said[0].starts_with("- the host's disk has only ") && said.len() == 1, "{said:?}");
+}
+
+/// It takes a snapshot every half second. When the storage is full, the machine freezes.
+#[test]
+fn strict_mode_needs_more_storage() {
+    let mut cluster = Cluster::new(Flaw::None);
+    cluster.now().used = 30 << 30;
+    // So that a normal run is refused too, but only for this.
+    cluster.quorum.limits.host_bytes = u64::MAX;
+    let storage =
+        |cluster: &Cluster| refused(cluster).iter().any(|wrong| wrong.contains("65 GiB left, and a run needs 80"));
+    assert!(!storage(&cluster));
+    cluster.plan = Cluster::strict_plan();
+    assert!(storage(&cluster));
 }
 
 /// Each of these alone, because cleaning up can fail at any of them. What others have is not our business.

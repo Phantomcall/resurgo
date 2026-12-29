@@ -46,3 +46,8 @@ impl fmt::Display for Verdict {
         write!(f, "{}: {}", self.outcome, self.reason)
     }
 }
+
+/// Such as "1 machine" or "2 machines".
+pub(super) fn count(number: u64, what: &str) -> String {
+    format!("{number} {what}{}", if number == 1 { "" } else { "s" })
+}

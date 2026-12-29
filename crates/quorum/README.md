@@ -103,7 +103,7 @@ quorum demo
 quorum clean <run-id>
 ```
 
-The other two faults don't work yet. All the rest does. `quorum` stands for `target/release/quorum`, in the repository's folder on the cluster's host, after `cargo build --release -p resurgo-quorum`.
+All three faults work on the real cluster, with and without `--strict`. `quorum` stands for `target/release/quorum`, in the repository's folder on the cluster's host, after `cargo build --release -p resurgo-quorum`.
 
 - **`quorum run`** first checks that the cluster is healthy, has enough free space, that nobody else works on it, and that no earlier run left anything in it. If not, it says what is wrong and changes nothing. It removes what it made, however it ends. It exits with 0 if every promise was kept, 1 if not, 2 if there is no verdict, and 3 if cleaning up failed, whatever the verdict is. Every error ends with what to do next.
 - **`--strict`** also tests [the strict proxy](../proxy/README.md). Quorum builds it, starts it on ports 7700 and 7701 of `127.0.0.1`, and stops it at the end. What it said is in the run's `proxy.log`. If it doesn't start, the run breaks off before the fault.
@@ -179,7 +179,7 @@ Quorum and the load clients run on the host, outside the cluster, so a power cut
 
 | Part | Job | Needs a cluster | Code |
 |---|---|---|---|
-| **Break** | Turns a seed into a plan, and carries it out | To carry it out | `run.rs` for the order of a run, and one file for each step in `run/`. So far, only the power cut |
+| **Break** | Turns a seed into a plan, and carries it out | To carry it out | `run.rs` for the order of a run, and one file for each step in `run/`. All three faults |
 | **Watch** | Collects the evidence: calls, probe answers, power, snapshots, the recovery | Yes | `watch/` for what goes on during a run, and `lab/` for asking the cluster |
 | **Read** | Reads the evidence, and refuses damaged files | No | `history.rs`, `stored.rs` and `damage.rs` |
 | **Judge** | Turns evidence into five verdicts, and the numbers for the report | No | `evidence.rs`, `judge.rs`, and one file for each promise in `judge/` |
@@ -191,19 +191,25 @@ Each file does one job, and its first line says what. The reader starts at [`src
 
 ## What we found out
 
-From virtax 0.1.21's docs and source and our own scripts, read on 27 December. The team has moved to 0.1.23 since. **The first two are not tested on a cluster yet.**
+From virtax 0.1.21's docs and source and our own scripts, read on 27 December. The team has moved to 0.1.23 since.
 
-**A pause leaves the old copy running.** A worker runs two services, `virtax-storage` and `virtax-worker`, and each machine is a process of its own, `virtax-vmm`. The docs say that machines' traffic continues while `virtax-worker` is away. So we freeze only `virtax-worker`. We freeze it and don't kill it, because systemd starts a killed one again after 2 seconds.
+**A pause leaves the old copy running.** A worker runs two services, `virtax-storage` and `virtax-worker`, and each machine is a process of its own, `virtax-vmm`. The docs say that machines' traffic continues while `virtax-worker` is away. So we freeze only `virtax-worker`, with [`scripts/pause`](../../scripts/README.md). We freeze it and don't kill it, because systemd starts a killed one again after 2 seconds. On 29 December we tried it by hand, without Lifeline: in 60 seconds, the old copy confirmed all 227 writes sent to it, 112 of them straight to its own address. Virtax called the worker dead after 12.6 seconds.
 
-**A network cut needs its own repair.** We take the worker's network link on the host down. `power on` doesn't bring that link up again, so we have to.
+**A pause loses the most, because the old copy looks fine to its clients.** In five pauses on 29 December, the service was back after 11.9 to 18.5 s, and all promises of normal mode were kept. But the last 13.0 to 19.0 s of work were lost, 213 to 303 confirmed writes: all that the old copy confirmed until Lifeline turned its worker off (the longest: [`r-20261229-082642`](../../results/r-20261229-082642/summary.json)). In five network cuts, it was 1.0 to 3.3 s, or 14 to 53 writes, and the service was back after 10.9 to 15.9 s (the longest: [`r-20261229-082133`](../../results/r-20261229-082133/summary.json)).
 
-**A snapshot's time is safe to compare with, after a correction.** The control server sets it when it accepts the request, before the worker takes the snapshot. So it is never later than the snapshot itself. But it is ctl-0's clock, and the clients use the host's. So every run measures the difference: never more than 4.4 ms in our 14 full runs, and each measurement is right to within 3.2 ms. Lifeline also removes older snapshots, so we write their times down during the run.
+**Strict mode closes that gap after a pause too.** In [`r-20261229-075231`](../../results/r-20261229-075231/summary.json), 0 of 1,254 confirmed writes were lost, although the old copy went on for 15.2 s. 24 writes were at risk, and the proxy confirmed none of them too early. That run still says `fail`, because promise 5 was `not_run`: Quorum only counted writes sent before the fault, and here the restored snapshot was newer than that. Now it counts all that reached the old copy, and the same evidence passes. The verdicts of the 19 other runs saved by then stay as they were. A new strict pause with that rule passed: 0 of 1,233 were lost, and again 24 were at risk ([`r-20261229-083142`](../../results/r-20261229-083142/summary.json)). After a strict network cut, 0 of 1,110 were lost ([`r-20261229-075357`](../../results/r-20261229-075357/summary.json)).
+
+**A network cut needs its own repair.** We take the worker's network link on the host down, with [`scripts/link`](../../scripts/README.md). `power on` doesn't bring that link up again, so Quorum does. A run doesn't begin while a link is down.
+
+**Only a power cut ends the old copy at once.** After the other faults it runs on, until Lifeline turns its worker off. So from the fault on, Quorum asks all the time whether the worker is off, and notes when it was. If it never was, but a snapshot was restored, there are two copies.
+
+**A snapshot's time is safe to compare with, after a correction.** The control server sets it when it accepts the request, before the worker takes the snapshot. So it is never later than the snapshot itself. But it is ctl-0's clock, and the clients use the host's. So every run measures the difference: never more than 4.4 ms in our 30 full runs, and each measurement is right to within 3.2 ms. Lifeline also removes older snapshots, so we write their times down during the run.
 
 **The new copy takes over the old one's address.** In [`names-195654`](../../results/manual-2026-12-26-review-fixes/names-195654/log), `shop-0` stayed at `10.128.0.4` with the same memory through every power cut. Only the cluster's own servers may open a connection to a machine's own address. The host is not one of them, so we ask from ctl-0. That has worked in every run so far.
 
 **A history compresses to a ninth.** One minute at 1,900 writes a second is 17 MB, or 1.9 MB compressed (measured on made-up lines in the same format). Over 40 runs that is still 76 MB. At 200 writes a second it would be about 8 MB. With `--pause 1s`, 8 clients write at most about 16 times a second, so size is no problem there: a whole saved run is about 240 kB. In strict mode, with 24 clients, it is about 450 kB. So 40 of them are about 12 MB.
 
-**Strict mode needs more clients.** Promise 5 is only checked if a write was sent between the restored snapshot and the fault. But a client in strict mode mostly waits. Such a run doesn't pass, however good the proxy is. We looked at 7,140 moments of our 12 strict runs, as if the power had been cut there. With 8 of the clients, no write would have been at risk in about 1 % of them. With all 24, that never happened. In the 12 real cuts, there were 9 to 20 such writes each time.
+**Strict mode needs more clients.** Promise 5 is only checked if a write reached the old copy after the restored snapshot began. After a power cut or a network cut, that is only possible until the fault. But a client in strict mode mostly waits. Such a run doesn't pass, however good the proxy is. We looked at 7,140 moments of our 12 strict runs, as if the power had been cut there. With 8 of the clients, no write would have been at risk in about 1 % of them. With all 24, that never happened. In the 12 real cuts, there were 9 to 20 such writes each time.
 
 **Strict mode keeps its promise in ten power cuts in a row.** On 28 December, from [`r-20261228-224556`](../../results/r-20261228-224556/summary.json) to [`r-20261228-225925`](../../results/r-20261228-225925/summary.json), 0 of 11,690 confirmed writes were lost, and all five promises were kept each time. The service was back after 8.6 to 18.9 s, and confirmed a write again after 9.7 to 20.7 s. A reply took 0.55 to 0.59 s (median of each run), because it waits for a snapshot, and one of those takes about a third of a second.
 
@@ -215,6 +221,5 @@ From virtax 0.1.21's docs and source and our own scripts, read on 27 December. T
 
 On the cluster:
 
-1. Does a machine really go on taking writes while `virtax-worker` is frozen, and for how long?
-2. Does the difference between the clocks of ctl-0 and the host change during a run? We measure it once in each.
-3. The rented host sometimes loses processor time, or its disk stops for seconds. One recovery took 65.7 s because of it. Every run saves `st` and `wa` from `vmstat`, once a second. In our 14 full runs, the highest were 1.5 % and 10.8 %, both in [`r-20261228-225451`](../../results/r-20261228-225451/summary.json), and that one was back after 12.7 s, faster than most. From which value on do we repeat a run, without hiding the first one?
+1. Does the difference between the clocks of ctl-0 and the host change during a run? We measure it once in each.
+2. The rented host sometimes loses processor time, or its disk stops for seconds. One recovery took 65.7 s because of it. Every run saves `st` and `wa` from `vmstat`, once a second. In our 30 full runs, the highest `st` was 2.8 % ([`r-20261229-083142`](../../results/r-20261229-083142/summary.json)) and the highest `wa` 10.8 % ([`r-20261228-225451`](../../results/r-20261228-225451/summary.json)). Those two were back after 11.8 and 12.7 s, faster than most. From which value on do we repeat a run, without hiding the first one?

@@ -1,0 +1,16 @@
+#!/bin/bash
+# link down|up|status <worker>. "down" cuts the worker off from the network, like pulling its cable. It runs on.
+# "status" prints up, down or unknown. Every "down" needs an "up" later: `power on` doesn't connect a worker again.
+set -euo pipefail
+n=$2
+case $n in worker-0) t=tap20;; worker-1) t=tap21;; *) echo "unknown worker $n" >&2; exit 2;; esac   # as in power
+state(){ local card; card=$(ip link show dev $t 2>/dev/null) || { echo unknown; return; }
+  case $card in *[\<,]UP[,\>]*) echo up;; *) echo down;; esac; }
+case $1 in
+status) state;;
+down|up)
+  sudo ip link set dev $t $1
+  now=$(state); [ $now = $1 ] || { echo "the link of $n is $now, and not $1" >&2; exit 3; }
+  echo $1;;
+*) echo "link down|up|status <worker>" >&2; exit 2;;
+esac

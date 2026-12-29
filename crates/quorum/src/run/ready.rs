@@ -30,7 +30,13 @@ pub async fn check(quorum: &Quorum, plan: &Plan) -> Result<()> {
     }
     for server in ["ctl-0", "worker-0", "worker-1"] {
         match lab.power.status(server).await? {
-            State::On => {}
+            // Nobody ever cuts ctl-0 off or pauses it.
+            State::On if server == "ctl-0" => {}
+            State::On if !lab.link.is_connected(server).await? => {
+                let next = format!("scripts/link up {server}");
+                wrong.add(&format!("{server} is not connected to the network"), &next);
+            }
+            State::On => program(lab, server, &mut wrong).await?,
             State::Off => wrong.add(&format!("{server} is off"), &format!("scripts/power on {server}")),
             State::Unknown => {
                 let next = format!("scripts/power status {server}");
@@ -50,6 +56,22 @@ pub async fn check(quorum: &Quorum, plan: &Plan) -> Result<()> {
         }
     }
     ensure!(wrong.0.is_empty(), "the cluster isn't ready for a run:\n{}", wrong.0.join("\n"));
+    Ok(())
+}
+
+/// Virtax can call a worker alive that was only just turned on, before its program there runs.
+async fn program(lab: &Lab, worker: &str, wrong: &mut Wrong) -> Result<()> {
+    match lab.pause.status(worker).await? {
+        State::Off => {}
+        State::On => {
+            let next = format!("scripts/pause off {worker}");
+            wrong.add(&format!("virtax's worker program is frozen on {worker}"), &next);
+        }
+        State::Unknown => {
+            let what = format!("nobody can tell whether virtax's worker program runs on {worker}");
+            wrong.add(&what, "try again in a minute. It takes that long after a start");
+        }
+    }
     Ok(())
 }
 
@@ -79,8 +101,9 @@ async fn cluster(lab: &Lab, plan: &Plan, limits: &Limits, wrong: &mut Wrong) -> 
         wrong.add(&what, "ask whose they are. This shows them: vx machine list");
     }
     let (pool, host) = (free_in_pool(lab).await?, lab.host.free_bytes().await?);
-    if pool < limits.pool_bytes {
-        let what = format!("the shared storage has only {} GiB left", pool >> 30);
+    let needed = if plan.strict { limits.strict_pool_bytes } else { limits.pool_bytes };
+    if pool < needed {
+        let what = format!("the shared storage has only {} GiB left, and a run needs {}", pool >> 30, needed >> 30);
         wrong.add(
             &what,
             "remove machines, disks and points that nobody needs. This shows how full it is: vx cluster pool",
