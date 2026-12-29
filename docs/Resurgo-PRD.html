@@ -22,7 +22,7 @@ a{color:#0d5f8a;text-decoration:none}ul.c{list-style:none;padding-left:0}.id{whi
 <tr><td><b>Isaac</b></td><td>Rust</td><td><b>Quorum:</b> test cluster, power control, faults, checker, replay</td></tr>
 <tr><td><b>Patrick</b></td><td>UI/UX design, front end, Rust</td><td><b>Control room and evidence:</b> live interface, terminal output, report generator, README, video</td></tr></tbody></table>
 
-<p><b>What changed in 3.6:</b> the cost of snapshots (Q7) is measured: 21 to 23% fewer writes at full speed, and more in a longer test. We film on a server of our own, so the video doesn't wait for the final runs.</p>
+<p><b>What changed in 3.6:</b> the cost of snapshots (Q7) is measured: 21 to 23% fewer writes at full speed, and more in a longer test. The final runs start right after the code freeze.</p>
 <p><b>What changed in 3.4:</b> we checked the rivals again. Aegis-VX now recovers from stopped servers by itself (section 2). Resurgo also passed four runs on virtax 0.1.26, but we stay on 0.1.23.</p>
 <h2>1. Background</h2>
 <h3>The problem</h3>
@@ -285,10 +285,10 @@ GET  /health                                           ->  200</pre>
 <tr><td><b>Sun 27 Dec</b></td><td>Clean-up, detection, fencing, reroute (L3 to L5, L7, L8)</td><td>Load clients (B4)</td><td>Three faults (Q3), checker (Q4)</td><td>Overview and recovery view on sample data (U2, U3)</td></tr>
 <tr><td><b>Mon 28 Dec</b></td><td>First automatic recovery with Isaac. Proxy calls (L10).</td><td>Live API and events (B6). Start the strict proxy (B7).</td><td>First full recovery with David. Saved runs (Q5).</td><td>Connect live data. Report generator (U5).</td></tr>
 <tr><td><b>Tue 29 Dec</b></td><td>Review Quorum's last parts</td><td>Review. Fix bugs.</td><td>Strict mode and demo command (Q6). Network cut and paused worker (Q3), with 3 runs of each fault.</td><td>Fix what the live data showed. Try the control room and the README (U6) on the real cluster.</td></tr>
-<tr><td><b>Wed 30 Dec</b></td><td>Fix bugs. Help test.</td><td>Fix bugs. Help test.</td><td>Harder cases (Q8) and cost of snapshots (Q7): both done on 29 December. Make room on the test server's disk.</td><td>Try the recording. Merge everything before 20:00.</td></tr>
-<tr><td><b>Thu 31 Dec</b></td><td>Fix only what breaks a promise. Check the README's claims.</td><td>Rebuild everything from the README alone</td><td>40 or more final runs on <code>quorum-lab</code>.</td><td>Final numbers in the README. Film the video (U7) on <code>resurgo-test</code>, and read its text.</td></tr><tr><td><b>Fri 1 Jan</b></td><td colspan="4">Final read-through together. Make the repo public. <b>Patrick submits by 18:00.</b></td></tr>
+<tr><td><b>Wed 30 Dec</b></td><td>Fix bugs. Help test.</td><td>Fix bugs. Help test.</td><td>Make room on the test server's disk. <b>After 20:00:</b> the 40 final runs. Nobody else uses <code>quorum-lab</code> then.</td><td>Try the recording. Merge everything before 20:00.</td></tr>
+<tr><td><b>Thu 31 Dec</b></td><td>Fix only what breaks a promise. Check the README's claims.</td><td>Rebuild everything from the README alone</td><td>Hand in the final runs as a pull request. Fix only what breaks a promise.</td><td>Final numbers in the README. Film the video (U7) on <code>resurgo-test</code>, and read its text.</td></tr><tr><td><b>Fri 1 Jan</b></td><td colspan="4">Final read-through together. Make the repo public. <b>Patrick submits by 18:00.</b></td></tr>
 <tr><td><b>Sat 2 Jan</b></td><td colspan="4">Spare. We can hand in again until 23:59, and only the last one counts.</td></tr></tbody></table>
-<p><b>Code freeze: Wednesday 30 December at 20:00.</b></p>
+<p><b>Code freeze: Wednesday 30 December at 20:00.</b> After it, a run that has a verdict is never repeated or removed, whatever the reason. Only one that broke off without a verdict is made again.</p>
 <p>Saturday to Monday show the plan as it was. Some parts were done earlier or later.</p>
 <h3>Gates</h3>
 <table><thead><tr><th style="width:18%">Gate</th><th>Pass</th><th style="width:38%">If it fails, or how it passed</th></tr></thead><tbody>
@@ -302,7 +302,7 @@ GET  /health                                           ->  200</pre>
 <h2>11. Risks</h2>
 <table><thead><tr><th style="width:36%">Risk</th><th>What we do</th><th style="width:12%">Owner</th></tr></thead><tbody>
 <tr><td>We run out of time before the code freeze</td><td>What doesn't work by then is left out, and the README says so. Should items come last.</td><td>All</td></tr>
-<tr><td>The test server's disk fills up during the final runs. Strict mode takes about 2 GB of it a minute, and virtax never gives that back.</td><td>Check the free space before Thursday. Ten strict runs can need 30 GB. Quorum doesn't start a run with less than 10 GiB free.</td><td>Isaac</td></tr>
+<tr><td>The test server's disk fills up during the final runs. Strict mode takes about 2 GB of it a minute, and virtax never gives that back.</td><td>Check the free space before the final runs. Ten strict runs can need 30 GB. Quorum doesn't start a run with less than 10 GiB free.</td><td>Isaac</td></tr>
 <tr><td>The boxd credits run out before the final runs</td><td>Stop each machine between sessions. Check the balance before Thursday.</td><td>Patrick</td></tr>
 <tr><td>A rival publishes real results first</td><td>It happened: Understudy did, see section 2. Never claim to be first or fastest. Show our own numbers with their failures. We checked again on 29 December, and nothing new is closer to us than Understudy.</td><td>Patrick</td></tr>
 <tr><td>Snapshots slow the service too much</td><td>It does for a service at full speed: 21 to 23% fewer writes in 30 seconds, 44% in a test of 4 minutes. A longer interval hardly helps. The README says so (Q7).</td><td>David</td></tr>
