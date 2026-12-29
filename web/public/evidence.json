@@ -910,6 +910,396 @@
           }
         ]
       }
+    },
+    {
+      "run": "r-20261229-071420",
+      "counted": false,
+      "fault": "network",
+      "strict": false,
+      "seed": 774840,
+      "commit": "9cd894d2cdb4",
+      "fault_at": "2026-12-29T07:14:52.966598248Z",
+      "first_good_answer_ms": 12566,
+      "first_confirmed_write_ms": 12650,
+      "data_lost_ms": 1691,
+      "writes_confirmed": 852,
+      "promises": [
+        "pass",
+        "pass",
+        "pass",
+        "pass",
+        "not_run"
+      ],
+      "reasons": [
+        "All 289 writes confirmed before the snapshot are there, and the memory was kept.",
+        "290 writes of the old copy survived, each with all the earlier ones of its client.",
+        "The new copy has all 534 writes confirmed after the power-off. The old worker came back without a machine, and no other copy took 1 write sent to the old address.",
+        "The first good answer came 12.6 s after the fault.",
+        "Strict mode was off."
+      ],
+      "strange": [],
+      "result": "pass",
+      "recovery": "rec_1798528504747",
+      "timeline": {
+        "machine": "r-20261229-071420",
+        "from": "worker-0",
+        "to": "worker-1",
+        "steps": [
+          {
+            "step": "suspected",
+            "after_ms": 9781
+          },
+          {
+            "step": "fencing",
+            "after_ms": 11782
+          },
+          {
+            "step": "choosing",
+            "after_ms": 11891
+          },
+          {
+            "step": "retiring",
+            "after_ms": 11894
+          },
+          {
+            "step": "restoring",
+            "after_ms": 11910
+          },
+          {
+            "step": "rerouting",
+            "after_ms": 12233
+          },
+          {
+            "step": "done",
+            "after_ms": 12927
+          }
+        ]
+      }
+    },
+    {
+      "run": "r-20261229-072008",
+      "counted": false,
+      "fault": "network",
+      "strict": false,
+      "seed": 72519,
+      "commit": "9cd894d2cdb4",
+      "fault_at": "2026-12-29T07:20:40.899636133Z",
+      "first_good_answer_ms": 15853,
+      "first_confirmed_write_ms": 15985,
+      "data_lost_ms": 1872,
+      "writes_confirmed": 832,
+      "promises": [
+        "pass",
+        "pass",
+        "pass",
+        "pass",
+        "not_run"
+      ],
+      "reasons": [
+        "All 296 writes confirmed before the snapshot are there, and the memory was kept.",
+        "296 writes of the old copy survived, each with all the earlier ones of its client.",
+        "The new copy has all 510 writes confirmed after the power-off. The old worker came back without a machine, and no other copy took 1 write sent to the old address.",
+        "The first good answer came 15.9 s after the fault.",
+        "Strict mode was off."
+      ],
+      "strange": [],
+      "result": "pass",
+      "recovery": "rec_1798528856121",
+      "timeline": {
+        "machine": "r-20261229-072008",
+        "from": "worker-0",
+        "to": "worker-1",
+        "steps": [
+          {
+            "step": "suspected",
+            "after_ms": 13221
+          },
+          {
+            "step": "fencing",
+            "after_ms": 15223
+          },
+          {
+            "step": "choosing",
+            "after_ms": 15337
+          },
+          {
+            "step": "retiring",
+            "after_ms": 15340
+          },
+          {
+            "step": "restoring",
+            "after_ms": 15354
+          },
+          {
+            "step": "rerouting",
+            "after_ms": 15573
+          },
+          {
+            "step": "done",
+            "after_ms": 16266
+          }
+        ]
+      }
+    },
+    {
+      "run": "r-20261229-073519",
+      "counted": false,
+      "fault": "pause",
+      "strict": false,
+      "seed": 701233,
+      "commit": "a0dee1b48979",
+      "fault_at": "2026-12-29T07:35:45.869013168Z",
+      "first_good_answer_ms": 18418,
+      "first_confirmed_write_ms": 18427,
+      "data_lost_ms": 17287,
+      "writes_confirmed": 1025,
+      "promises": [
+        "pass",
+        "pass",
+        "pass",
+        "pass",
+        "not_run"
+      ],
+      "reasons": [
+        "All 213 writes confirmed before the snapshot are there, and the memory was kept.",
+        "214 writes of the old copy survived, each with all the earlier ones of its client.",
+        "The new copy has all 519 writes confirmed after the power-off. The old worker came back without a machine, and no other copy took 1 write sent to the old address.",
+        "The first good answer came 18.5 s after the fault.",
+        "Strict mode was off."
+      ],
+      "strange": [],
+      "result": "pass",
+      "recovery": "rec_1798529763458",
+      "timeline": {
+        "machine": "r-20261229-073519",
+        "from": "worker-0",
+        "to": "worker-1",
+        "steps": [
+          {
+            "step": "suspected",
+            "after_ms": 15589
+          },
+          {
+            "step": "fencing",
+            "after_ms": 17590
+          },
+          {
+            "step": "choosing",
+            "after_ms": 17707
+          },
+          {
+            "step": "retiring",
+            "after_ms": 17710
+          },
+          {
+            "step": "restoring",
+            "after_ms": 17723
+          },
+          {
+            "step": "rerouting",
+            "after_ms": 18147
+          },
+          {
+            "step": "done",
+            "after_ms": 18834
+          }
+        ]
+      }
+    },
+    {
+      "run": "r-20261229-073640",
+      "counted": false,
+      "fault": "pause",
+      "strict": false,
+      "seed": 15956,
+      "commit": "a0dee1b48979",
+      "fault_at": "2026-12-29T07:37:05.961669513Z",
+      "first_good_answer_ms": 17735,
+      "first_confirmed_write_ms": 17869,
+      "data_lost_ms": 17537,
+      "writes_confirmed": 1011,
+      "promises": [
+        "pass",
+        "pass",
+        "pass",
+        "pass",
+        "not_run"
+      ],
+      "reasons": [
+        "All 229 writes confirmed before the snapshot are there, and the memory was kept.",
+        "229 writes of the old copy survived, each with all the earlier ones of its client.",
+        "The new copy has all 507 writes confirmed after the power-off. The old worker came back without a machine, and no other copy took 1 write sent to the old address.",
+        "The first good answer came 17.8 s after the fault.",
+        "Strict mode was off."
+      ],
+      "strange": [],
+      "result": "pass",
+      "recovery": "rec_1798529843086",
+      "timeline": {
+        "machine": "r-20261229-073640",
+        "from": "worker-0",
+        "to": "worker-1",
+        "steps": [
+          {
+            "step": "suspected",
+            "after_ms": 14625
+          },
+          {
+            "step": "fencing",
+            "after_ms": 17126
+          },
+          {
+            "step": "choosing",
+            "after_ms": 17239
+          },
+          {
+            "step": "retiring",
+            "after_ms": 17242
+          },
+          {
+            "step": "restoring",
+            "after_ms": 17256
+          },
+          {
+            "step": "rerouting",
+            "after_ms": 17484
+          },
+          {
+            "step": "done",
+            "after_ms": 18250
+          }
+        ]
+      }
+    },
+    {
+      "run": "r-20261229-075231",
+      "counted": false,
+      "fault": "pause",
+      "strict": true,
+      "seed": 775559,
+      "commit": "a0dee1b48979",
+      "fault_at": "2026-12-29T07:53:03.784901052Z",
+      "first_good_answer_ms": 16160,
+      "first_confirmed_write_ms": 17580,
+      "data_lost_ms": 0,
+      "writes_confirmed": 1254,
+      "promises": [
+        "pass",
+        "pass",
+        "pass",
+        "pass",
+        "not_run"
+      ],
+      "reasons": [
+        "All 429 writes confirmed before the snapshot are there, and the memory was kept.",
+        "440 writes of the old copy survived, each with all the earlier ones of its client.",
+        "The new copy has all 814 writes confirmed after the power-off. The old worker came back without a machine, and no other copy took 1 write sent to the old address.",
+        "The first good answer came 16.2 s after the fault.",
+        "No write was sent between the restored snapshot and the fault, so none was at risk."
+      ],
+      "strange": [],
+      "result": "fail",
+      "recovery": "rec_1798530799068",
+      "timeline": {
+        "machine": "r-20261229-075231",
+        "from": "worker-0",
+        "to": "worker-1",
+        "steps": [
+          {
+            "step": "suspected",
+            "after_ms": 12785
+          },
+          {
+            "step": "fencing",
+            "after_ms": 15285
+          },
+          {
+            "step": "choosing",
+            "after_ms": 15397
+          },
+          {
+            "step": "retiring",
+            "after_ms": 15400
+          },
+          {
+            "step": "restoring",
+            "after_ms": 15417
+          },
+          {
+            "step": "rerouting",
+            "after_ms": 15939
+          },
+          {
+            "step": "done",
+            "after_ms": 16556
+          }
+        ]
+      }
+    },
+    {
+      "run": "r-20261229-075357",
+      "counted": false,
+      "fault": "network",
+      "strict": true,
+      "seed": 883910,
+      "commit": "a0dee1b48979",
+      "fault_at": "2026-12-29T07:54:23.812823982Z",
+      "first_good_answer_ms": 16416,
+      "first_confirmed_write_ms": 17477,
+      "data_lost_ms": 0,
+      "writes_confirmed": 1110,
+      "promises": [
+        "pass",
+        "pass",
+        "pass",
+        "pass",
+        "pass"
+      ],
+      "reasons": [
+        "All 305 writes confirmed before the snapshot are there, and the memory was kept.",
+        "318 writes of the old copy survived, each with all the earlier ones of its client.",
+        "The new copy has all 792 writes confirmed after the power-off. The old worker came back without a machine, and no other copy took 1 write sent to the old address.",
+        "The first good answer came 16.5 s after the fault.",
+        "All 1110 confirmed writes are there. 10 calls between the snapshot and the fault put it to the test."
+      ],
+      "strange": [],
+      "result": "pass",
+      "recovery": "rec_1798530879661",
+      "timeline": {
+        "machine": "r-20261229-075357",
+        "from": "worker-0",
+        "to": "worker-1",
+        "steps": [
+          {
+            "step": "suspected",
+            "after_ms": 13849
+          },
+          {
+            "step": "fencing",
+            "after_ms": 15850
+          },
+          {
+            "step": "choosing",
+            "after_ms": 15959
+          },
+          {
+            "step": "retiring",
+            "after_ms": 15962
+          },
+          {
+            "step": "restoring",
+            "after_ms": 15974
+          },
+          {
+            "step": "rerouting",
+            "after_ms": 16191
+          },
+          {
+            "step": "done",
+            "after_ms": 16788
+          }
+        ]
+      }
     }
   ]
 }
