@@ -61,7 +61,7 @@ Isaac owns it, together with [`scripts/`](../../scripts/README.md) (Q1 to Q8 in 
 The seed decides about the second moment too, and `quorum replay` repeats it.
 
 - **It has to hit the middle.** Quorum looks into Lifeline's record right after the event, or asks whether the old worker still has power. If the recovery was over, the run breaks off and says that it came too late. Such a run could only prove something about an ordinary fault.
-- **Lifeline has to have noticed.** If the old worker is back in time, its copy goes on, whatever Lifeline does. So the run passes only if Lifeline says that it called the recovery off, in its record or its log. One that crashed or slept never passes.
+- **Lifeline has to have noticed.** If the old worker is back in time, its copy goes on, whatever Lifeline does. So the run passes only if Lifeline says that it called the recovery off, in its record or its log. In the log, "the worker is alive again" counts only within 6 seconds of the suspicion, because a Lifeline that ignores a dead worker says that too, only later. One that crashed or slept never passes.
 - **Both kernels are counted.** At the end, Quorum asks both workers how many machines they run, and takes off those from before the run. More than one is a second copy, whatever virtax and Lifeline say. None at all means that the count itself is wrong, and then promise 3 isn't judged.
 - **`new-worker-dies` needs both workers empty.** It cuts the power of both, so Quorum refuses to start while anybody else has a machine on one of them.
 - **Promise 4 isn't judged after `new-worker-dies`.** The test cluster has only two workers, so nothing can come back before a person turns one on. The run says so, and the time.

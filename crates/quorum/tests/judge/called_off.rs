@@ -148,3 +148,13 @@ fn too_little_evidence_is_no_pass() {
     run.calls.retain(|call| call.end_ns < at(200));
     assert!(said(&run, 3).starts_with("not_run: No write was confirmed after the fault"));
 }
+
+/// There is one copy, but not the old one. In strict mode nothing is lost by that, so no other promise shows it.
+#[test]
+fn the_one_copy_has_to_be_the_old_one() {
+    let mut run = called_off();
+    run.returned = Some(Returned { back_ns: at(500), machines: 0, copies: Some(1) });
+    let other = "fail: Nothing was restored, but the only copy that runs isn't on the old worker.";
+    assert_eq!(said(&run, 3), other);
+    assert_eq!(failed(&run), ["one copy"]);
+}

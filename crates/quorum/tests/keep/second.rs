@@ -4,7 +4,7 @@ use resurgo_quorum::evidence::Evidence;
 use resurgo_quorum::keep::{Folder, Moments, load};
 use resurgo_quorum::run::harder::{Event, Second};
 use resurgo_quorum::run::plan::{Fault, Plan};
-use resurgo_quorum::watch::suspicion::{DROPPED, RAISED};
+use resurgo_quorum::watch::suspicion::{ALIVE_AGAIN, DROPPED, RAISED};
 use serde_json::{Value, json};
 
 use crate::run::normal;
@@ -29,10 +29,13 @@ fn change(saved: &Saved, change: impl FnOnce(&mut Moments)) {
     saved.folder.write_json(Folder::MOMENTS, &moments).unwrap();
 }
 
-/// What Lifeline said about the worker, one after the other. It makes no record if it calls the recovery off at once.
+/// What Lifeline said about the worker, one second after the other. It makes no record if it calls the recovery off at once.
 fn log(saved: &Saved, said: &[&str]) {
     std::fs::remove_file(saved.folder.path(Folder::RECOVERY)).unwrap();
-    let lines: Vec<_> = said.iter().map(|what| format!("{what} worker=\"worker-0\"\n")).collect();
+    let lines: Vec<_> = (10..)
+        .zip(said)
+        .map(|(second, what)| format!("2026-12-29T11:03:{second}Z  {what} worker=\"worker-0\"\n"))
+        .collect();
     saved.folder.write(Folder::LIFELINE_LOG, &lines.concat()).unwrap();
 }
 
@@ -49,8 +52,10 @@ fn a_recovery_is_called_off_only_if_lifeline_says_so() {
         read(&saved).called_off
     };
     assert!(called_off(&[RAISED, DROPPED]));
+    assert!(called_off(&[RAISED, ALIVE_AGAIN]));
     assert!(!called_off(&[]), "it never noticed anything");
     assert!(!called_off(&[RAISED]), "it crashed");
+    assert!(!called_off(&[RAISED, "", "", "", "", "", "", ALIVE_AGAIN]), "it did nothing for 7 seconds");
 
     // After the first step, it says so in its record.
     let saved = saved(Event::OldWorkerReturns, Fault::Pause);

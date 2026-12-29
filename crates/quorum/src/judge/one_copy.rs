@@ -89,10 +89,13 @@ pub(super) fn check(evidence: &Evidence, writes: Option<&[Write]>) -> Verdict {
 
 /// Its worker came back in time, so it runs on, and nobody may have started another one.
 fn only_the_old_one(evidence: &Evidence, writes: Option<&[Write]>) -> Verdict {
-    match evidence.returned.and_then(|returned| returned.copies) {
-        Some(1) => {}
-        Some(0) => return Verdict::fail("Nothing was restored, but no copy of the machine runs any more."),
-        Some(copies) => return too_many(copies),
+    match evidence.returned.and_then(|returned| Some((returned.copies?, returned.machines))) {
+        Some((1, 1)) => {}
+        Some((0, _)) => return Verdict::fail("Nothing was restored, but no copy of the machine runs any more."),
+        Some((1, _)) => {
+            return Verdict::fail("Nothing was restored, but the only copy that runs isn't on the old worker.");
+        }
+        Some((copies, _)) => return too_many(copies),
         None => return Verdict::not_run("Nobody counted the copies on both workers."),
     }
     let (Some(writes), Some(direct)) = (writes, writes::confirmed(evidence, &evidence.direct)) else {

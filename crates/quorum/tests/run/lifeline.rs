@@ -37,8 +37,7 @@ pub fn start(now: Arc<Mutex<Now>>, process: &str, settings: &Path) {
     let log = settings.with_file_name("lifeline.log");
     let say = move |what: &str| {
         let mut log = fs::OpenOptions::new().append(true).open(&log).unwrap();
-        writeln!(log, "2026-12-28T15:00:15.000000Z  WARN resurgo_lifeline::detect: {what} worker=\"worker-0\"")
-            .unwrap();
+        writeln!(log, "{}  WARN resurgo_lifeline::detect: {what} worker=\"worker-0\"", Timestamp::now()).unwrap();
     };
     std::thread::spawn(move || {
         let flaw = now.lock().unwrap().flaw;
