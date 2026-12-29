@@ -69,7 +69,14 @@ The seed decides about the second moment too, and `quorum replay` repeats it.
 
 ## What snapshots cost
 
-`quorum cost` breaks nothing. It measures how much the same clients can write in three cases: to a machine without Resurgo, with it, and in strict mode.
+**21 to 23% of the writes, if the service runs at full speed.** `quorum cost` measures how much the same clients can write in three cases: to a machine without Resurgo, with it, and in strict mode. It breaks nothing.
+
+| Writes a second | Without Resurgo | With Resurgo | Strict mode |
+|---|---|---|---|
+| 8 clients | 1,943 | 1,492 (-23.2%) | 21.1 |
+| 64 clients | 4,460 | 3,536 (-20.7%) | 98.1 |
+
+These are from 18 measurements on 29 December. [Their README](../../results/manual-snapshot-cost/README.md) has the delays, where the lost writes go, and what we don't know yet. This is how it is measured:
 
 - **The clients don't pause.** In a run, each waits up to a second between two writes, so a run's 16 writes a second say how long they wait, and not how fast the service is.
 - **With 8 clients, and with 64.** In strict mode a client mostly waits for the next snapshot, so more clients get more done. One number alone would mislead.
@@ -77,7 +84,7 @@ The seed decides about the second moment too, and `quorum replay` repeats it.
 - **Each time a new machine.** It gets 5 seconds to warm up, and then 30 seconds count. That is time for six snapshots in normal mode.
 - **A measurement has to show what it says.** If no snapshot was ready while Lifeline protected the machine, or somebody took one while nobody should, there are no numbers.
 
-Each measurement is saved in `results/manual-snapshot-cost/`, which the report skips: what was going to happen in `measurement.json`, and the numbers in `cost.json`. Its history is up to a hundred times as long as a run's, so git leaves it out.
+Each measurement is saved in `results/manual-snapshot-cost/`, which the report skips: what was going to happen in `measurement.json`, and the numbers in `cost.json`. Its history is up to 28 MB, so git leaves it out.
 
 ## The five promises
 
@@ -144,7 +151,7 @@ All three faults work on the real cluster, with and without `--strict`. `quorum`
 - **`--then`** adds one of [the harder cases](#the-harder-cases).
 - **`quorum demo`** is `quorum run --fault power --strict`, shown live. It takes about a minute and a half. It is saved, judged and cleaned up like any other run, and exits with the same codes. It fits in 80 columns, with or without colour.
 - **`quorum replay`** makes a new run from a saved one's plan. The old run isn't changed. The code can be newer than the old run's, and then Quorum says so.
-- **`quorum cost`** measures [what snapshots cost](#what-snapshots-cost). A round takes about 6 minutes, and there are three if you don't say otherwise. `--rounds 0` only shows what is saved, and needs no cluster. It exits with 0, with 2 if something failed, and with 3 if cleaning up failed.
+- **`quorum cost`** measures [what snapshots cost](#what-snapshots-cost). A round takes about 5 minutes, and there are three if you don't say otherwise. `--rounds 0` only shows what is saved, and needs no cluster. It exits with 0, with 2 if something failed, and with 3 if cleaning up failed.
 - **`quorum clean`** is only for a run or a measurement whose Quorum was killed, or failed to clean up. It also stops that run's Lifeline and strict proxy, which work on without Quorum. It refuses while any other Quorum, Lifeline or strict proxy runs.
 
 A run that broke off has no `summary.json`, but a `broke-off.txt` that says why. We [stopped three real runs](../../results/manual-2026-12-28-stopped-runs/README.md) in the middle of a recovery, and nothing was left in the cluster after any of them.

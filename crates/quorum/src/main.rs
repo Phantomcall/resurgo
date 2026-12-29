@@ -66,7 +66,7 @@ enum Command {
     Replay { run: String },
     /// Measure what snapshots cost: how much is written without Resurgo, with it, and in strict mode. Breaks nothing.
     Cost {
-        /// One takes about 6 minutes. Three put each case in each place once. 0 only shows what is saved.
+        /// One takes about 5 minutes. Three put each case in each place once. 0 only shows what is saved.
         #[arg(long, default_value_t = 3)]
         rounds: u32,
     },
