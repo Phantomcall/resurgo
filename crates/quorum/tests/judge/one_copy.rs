@@ -4,7 +4,7 @@ use resurgo_quorum::evidence::{Evidence, Returned};
 use resurgo_quorum::history::Answer;
 use resurgo_quorum::judge::judge;
 
-use crate::run::{at, call, failed, garble, lose, normal};
+use crate::run::{at, call, failed, garble, lose, normal, strict};
 
 fn said(run: &Evidence) -> String {
     judge(run).promises[2].to_string()
@@ -65,6 +65,24 @@ fn an_old_copy_that_never_ended_counts_once_there_is_a_new_one() {
     assert_eq!(said(&run), two);
     run.snapshot_ns = None;
     assert_eq!(said(&run), "not_run: The power-off was never confirmed, so nothing shows when the old copy ended.");
+}
+
+/// Nothing is lost by it in strict mode, so no other promise is broken.
+#[test]
+fn a_new_copy_that_starts_before_the_old_one_ends_fails() {
+    for mut run in [normal(), strict()] {
+        run.restoring_ns = Some(at(290));
+        let two =
+            "fail: Lifeline started a new copy while the old worker was on, and for at least 500 ms both could run.";
+        assert_eq!(said(&run), two);
+        assert_eq!(failed(&run), ["one copy"]);
+        // Nobody saw the end of the old worker. That changes nothing.
+        assert_eq!(said(&Evidence { power_off_ns: None, ..run.clone() }), two);
+        // Between the last moment at which it was on and the first at which it was off, nobody knows.
+        for restoring_ns in [Some(at(295)), Some(at(299)), None] {
+            assert!(judge(&Evidence { restoring_ns, ..run.clone() }).passed);
+        }
+    }
 }
 
 /// A write that was sent before the power-off may have been the old copy's last one. Its loss is no second copy.

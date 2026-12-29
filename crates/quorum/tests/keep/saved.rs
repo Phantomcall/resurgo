@@ -49,6 +49,7 @@ pub fn save(run: Evidence) -> Saved {
     let moments = Moments {
         fault_ns: Some(evidence.fault_ns),
         power_off_ns: evidence.power_off_ns,
+        still_on_ns: evidence.still_on_ns,
         returned: evidence.returned,
         snapshot: evidence.snapshot_ns.map(|began| Snapshot { point: "pnt_1".into(), made_ns: began + 5_500_000 }),
         clock: Some(clock),
@@ -100,6 +101,8 @@ fn move_to_december(mut run: Evidence) -> Evidence {
     let mut later = |time: &mut u64| *time += LATER_NS;
     later(&mut run.fault_ns);
     run.power_off_ns.as_mut().map(&mut later);
+    run.still_on_ns.as_mut().map(&mut later);
+    run.restoring_ns.as_mut().map(&mut later);
     run.snapshot_ns.as_mut().map(&mut later);
     if let Some(returned) = &mut run.returned {
         later(&mut returned.back_ns);

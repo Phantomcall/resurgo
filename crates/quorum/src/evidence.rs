@@ -17,6 +17,10 @@ pub struct Evidence {
     pub fault_ns: u64,
     /// When the old worker's power-off was confirmed. The new copy starts only after it.
     pub power_off_ns: Option<u64>,
+    /// The last moment at which the old worker was certainly still on, after the fault. `None` after a power cut.
+    pub still_on_ns: Option<u64>,
+    /// When Lifeline began to start the new copy. This is its own word, so it can only be used against it.
+    pub restoring_ns: Option<u64>,
     /// When the snapshot that was restored began. Virtax says it by ctl-0's clock, so it has to be corrected first.
     pub snapshot_ns: Option<u64>,
     /// The old worker, once its power was on again.

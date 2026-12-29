@@ -1,5 +1,6 @@
 //! Turns the files of a saved run back into evidence, and refuses damaged ones.
 
+use jiff::Timestamp;
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 
@@ -23,6 +24,13 @@ pub struct Saved {
 #[derive(Deserialize)]
 struct Recovery {
     id: String,
+    steps: Vec<Step>,
+}
+
+#[derive(Deserialize)]
+struct Step {
+    step: String,
+    at: Timestamp,
 }
 
 pub fn load(folder: &Folder) -> Result<Saved, Damage> {
@@ -39,10 +47,13 @@ pub fn load(folder: &Folder) -> Result<Saved, Damage> {
     };
     let calls = |file, counted| history::read(file, &plan.run, counted, text(folder, file)?.as_bytes());
     let log = read(folder, Folder::STORED)?;
+    let recovery: Option<Recovery> = json(folder, Folder::RECOVERY)?;
     let evidence = Evidence {
         strict: plan.strict,
         fault_ns,
         power_off_ns: moments.power_off_ns,
+        still_on_ns: moments.still_on_ns,
+        restoring_ns: recovery.as_ref().and_then(restoring_ns),
         // Without the difference between the clocks, the snapshot's time can't be compared with anything.
         snapshot_ns: moments.snapshot.zip(moments.clock).map(|(snapshot, clock)| snapshot.began_ns(clock)),
         returned: moments.returned,
@@ -51,8 +62,13 @@ pub fn load(folder: &Folder) -> Result<Saved, Damage> {
         probes: probes(&text(folder, Folder::PROBE)?, counted.probes)?,
         stored: log.map(|log| stored::read(Folder::STORED, plan.load.value_bytes, &log)).transpose()?,
     };
-    let recovery: Option<Recovery> = json(folder, Folder::RECOVERY)?;
     Ok(Saved { plan, evidence, recovery: recovery.map(|recovery| recovery.id) })
+}
+
+/// It works on the host, so its clock is the one of all other times.
+fn restoring_ns(recovery: &Recovery) -> Option<u64> {
+    let step = recovery.steps.iter().find(|step| step.step == "restoring")?;
+    step.at.as_nanosecond().try_into().ok()
 }
 
 fn probes(text: &str, counted: u64) -> Result<Vec<Probe>, Damage> {

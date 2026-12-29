@@ -40,6 +40,9 @@ fn run(strict: bool, calls: Vec<Call>, stored: Option<Vec<Stored>>) -> Evidence 
         strict,
         fault_ns: at(200),
         power_off_ns: Some(at(300)),
+        still_on_ns: Some(at(295)),
+        // As in the real recovery that `tests/keep` saves with this run.
+        restoring_ns: Some(29_852_979_473),
         snapshot_ns: Some(at(100)),
         returned: Some(Returned { back_ns: at(500), machines: 0 }),
         calls,

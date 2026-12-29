@@ -50,6 +50,30 @@ fn a_lifeline_that_leaves_the_power_on_is_found_out() {
     cluster.assert_clean();
 }
 
+/// Two copies run for half a second. In strict mode nothing is lost by it, so only the times show it.
+#[test]
+fn a_lifeline_that_cuts_the_power_late_is_found_out() {
+    for plan in [Cluster::plan(), Cluster::strict_plan()] {
+        let mut cluster = cluster(Flaw::LifelineCutsThePowerLate);
+        cluster.plan = Plan { fault: Fault::Network, ..plan };
+        let judged = cluster.run().unwrap();
+        assert_eq!(outcomes(&judged)[2], Outcome::Fail, "{judged:#?}");
+        let said = "Lifeline started a new copy while the old worker was on";
+        assert!(judged.promises[2].reason.starts_with(said), "{judged:#?}");
+        cluster.assert_clean();
+    }
+}
+
+/// The new copy takes writes long before that answer comes. They must not count as the old one's.
+#[test]
+fn one_slow_answer_about_the_power_fails_no_good_run() {
+    let cluster = cluster(Flaw::PowerAnswersLate);
+    let judged = cluster.run().unwrap();
+    assert!(judged.passed, "{judged:#?}");
+    assert!(!cluster.now().late, "no answer was slow");
+    cluster.assert_clean();
+}
+
 /// Nobody turned the old worker off, so its machine is still there. But that is one copy, and not two.
 #[test]
 fn without_a_recovery_there_is_only_the_old_copy() {

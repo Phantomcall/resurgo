@@ -52,8 +52,10 @@ async fn the_moment_when_a_worker_is_off_is_noted() {
     let cluster = StandIn::new();
     let (say, wait) = (|said| cluster.write("worker-0", said), || tokio::time::sleep(Duration::from_millis(150)));
     say("on");
+    let begun = now_ns();
     let noted = watch::power_off(&cluster.lab.power, "worker-0");
     wait().await;
+    let on_until = now_ns();
     // Neither of these is off. The second is a script that fails.
     say("unknown");
     wait().await;
@@ -65,9 +67,11 @@ async fn the_moment_when_a_worker_is_off_is_noted() {
     let after = now_ns();
     // It is on again before anyone asks when it was off.
     say("on");
-    let off = noted.stop().await.unwrap().unwrap();
+    let seen = noted.stop().await.unwrap();
+    let (off, on) = (seen.off_ns.unwrap(), seen.on_ns.unwrap());
     assert!((before..after).contains(&off), "{off} is not between {before} and {after}");
+    assert!((begun..on_until).contains(&on), "{on} is not between {begun} and {on_until}");
     let never = watch::power_off(&cluster.lab.power, "worker-0");
     wait().await;
-    assert_eq!(never.stop().await.unwrap(), None);
+    assert_eq!(never.stop().await.unwrap().off_ns, None);
 }

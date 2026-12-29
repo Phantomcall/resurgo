@@ -61,7 +61,8 @@ impl Quorum {
         let power_off = watch::power_off(&lab.power, &plan.worker);
         self.part(3, "Recovery");
         let recovery = recovery::wait(&lifeline, folder, limits.recovery).await?;
-        moments.power_off_ns = moments.power_off_ns.or(power_off.stop().await?);
+        let seen = power_off.stop().await?;
+        (moments.still_on_ns, moments.power_off_ns) = (seen.on_ns, moments.power_off_ns.or(seen.off_ns));
         moments.snapshot = recovery::snapshot(&lab.vx, &label, snapshots, recovery.as_ref()).await?;
         save(&moments)?;
         sleep(limits.settle).await;
