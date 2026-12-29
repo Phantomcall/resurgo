@@ -69,14 +69,18 @@ The seed decides about the second moment too, and `quorum replay` repeats it.
 
 ## What snapshots cost
 
-**21 to 23% of the writes, if the service runs at full speed.** `quorum cost` measures how much the same clients can write in three cases: to a machine without Resurgo, with it, and in strict mode. It breaks nothing.
+**21 to 23% of the writes, for a new service at full speed, measured over 30 seconds.** The loss grows as the service holds more: in a test of 4 minutes, with snapshots alone, it was 44%. `quorum cost` measures how much the same clients can write in three cases: to a machine without Resurgo, with it, and in strict mode. It breaks nothing.
 
 | Writes a second | Without Resurgo | With Resurgo | Strict mode |
 |---|---|---|---|
 | 8 clients | 1,943 | 1,492 (-23.2%) | 21.1 |
 | 64 clients | 4,460 | 3,536 (-20.7%) | 98.1 |
 
-These are from 18 measurements on 29 December. [Their README](../../results/manual-snapshot-cost/README.md) has the delays, where the lost writes go, and what we don't know yet. This is how it is measured:
+These are from 18 measurements on 29 December. [Their README](../../results/manual-snapshot-cost/README.md) has the delays, where the lost writes go, and what we don't know yet.
+
+**The memory is the reason.** After a snapshot, the first change to each piece of memory is slow. So the loss depends on how much memory a service touches, and less on how often there is a snapshot: with 10 seconds between them instead of 5, it was still 36 to 41%.
+
+This is how it is measured:
 
 - **The clients don't pause.** In a run, each waits up to a second between two writes, so a run's 16 writes a second say how long they wait, and not how fast the service is.
 - **With 8 clients, and with 64.** In strict mode a client mostly waits for the next snapshot, so more clients get more done. One number alone would mislead.
