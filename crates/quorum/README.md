@@ -4,7 +4,7 @@
 
 Lifeline claims that it can save machines from a dead server. Quorum tries to prove that false. When it honestly can't, that is our proof.
 
-Isaac owns it, together with [`scripts/`](../../scripts/README.md) (Q1 to Q8 in the [PRD](../../docs/Resurgo-PRD.pdf)). **It is being built now.** It makes and judges whole runs with a power cut, with and without strict mode, and `quorum demo` shows one live. The other two faults come next. This page says what we are building and why.
+Isaac owns it, together with [`scripts/`](../../scripts/README.md) (Q1 to Q8 in the [PRD](../../docs/Resurgo-PRD.pdf)). It makes and judges whole runs with each of [the three faults](#the-three-faults), with and without strict mode, and `quorum demo` shows one live. This page says how it works, and why.
 
 ## What it is not
 
