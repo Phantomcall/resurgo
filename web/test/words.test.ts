@@ -85,7 +85,18 @@ test("two protected machines with one name need a look, and nobody reads that th
   }
   assert.deepEqual(machineWords(shop, undefined, false, []), { mark: "wait", text: "Not protected, with a warning" });
   const full = say(live([machine("shop", { warning: "it would not come back if worker-0 died." }), shop], two));
-  assert.match(full.detail, /^It would not come back if worker-0 died\. 2 protected/);
+  assert.match(full.detail, /^It would not come back if worker-0 died\.\n2 protected/);
+});
+
+test("a problem that several machines share is said once", () => {
+  const strict = "strict mode covers one protected machine, and there are 2 (cart, shop), so no client gets a reply. Next: take the label resurgo/protect off all but one.";
+  const Strict = strict.replace("s", "S"), full = (name: string) => `${name} would not come back if worker-0 died: no worker has room. Next: add a worker.`;
+  const both = (cart: string, shop: string) => say(live([machine("cart", { warning: cart }), machine("shop", { warning: shop })], two));
+  assert.deepEqual([both(strict, strict).head, both(strict, strict).detail], ["cart and shop need a look.", Strict]);
+  assert.equal(both(strict, `${strict} ${full("shop")}`).detail, `${Strict}\n${full("shop")}`);
+  assert.equal(both(`${strict} ${full("cart")}`, strict).detail, `${Strict}\n${full("cart")}`);
+  assert.equal(both(`${strict} ${full("cart")}`, `${strict} ${full("shop")}`).detail, `${Strict}\n${full("cart")}\n${full("shop")}`);
+  assert.equal(both(full("cart"), full("shop")).detail, `${full("cart")}\n${full("shop")}`, "the same advice for another problem stays");
 });
 
 test("a machine that has just come back isn't called late before its next snapshot is due", () => {
