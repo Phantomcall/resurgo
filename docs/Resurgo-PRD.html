@@ -1,5 +1,5 @@
 <!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Resurgo PRD</title><style>
-@page{size:A4;margin:17mm 17mm 16mm;@bottom-left{content:"Resurgo PRD, version 3.2";font:8pt "Noto Sans",sans-serif;color:#666}@bottom-right{content:counter(page) " / " counter(pages);font:8pt "Noto Sans",sans-serif;color:#666}}
+@page{size:A4;margin:17mm 17mm 16mm;@bottom-left{content:"Resurgo PRD, version 3.3";font:8pt "Noto Sans",sans-serif;color:#666}@bottom-right{content:counter(page) " / " counter(pages);font:8pt "Noto Sans",sans-serif;color:#666}}
 *{box-sizing:border-box}body{font:9.7pt/1.48 "Noto Sans","Open Sans","DejaVu Sans",sans-serif;color:#1d2526;margin:0}
 h1{font-size:25pt;line-height:1.15;margin:0 0 2mm;letter-spacing:-.3pt}h2{font-size:14.5pt;margin:9mm 0 2.5mm;color:#0d4f4a;break-after:avoid}
 h3{font-size:10.6pt;margin:5mm 0 1.5mm;break-after:avoid}p{margin:0 0 2.5mm}ul,ol{margin:0 0 3mm;padding-left:5.5mm}li{margin-bottom:1mm}
@@ -10,10 +10,10 @@ code,pre{font-family:"Noto Sans Mono","DejaVu Sans Mono",monospace}code{font-siz
 a{color:#0d5f8a;text-decoration:none}ul.c{list-style:none;padding-left:0}.id{white-space:nowrap;font-weight:600}svg{width:100%;display:block;margin:1mm 0 4mm;break-inside:avoid}svg text{font-family:"Noto Sans",sans-serif;fill:#1d2526}
 </style></head><body>
 <h1>Resurgo: product requirements</h1>
-<p class="sub">For David, Jason, Isaac and Patrick. Version 3.2, 29 December 2026. Entry for the virtax holiday hackathon, which closes on Saturday 2 January 2027 at 23:59 CET (the same time in Lagos).</p>
+<p class="sub">For David, Jason, Isaac and Patrick. Version 3.3, 29 December 2026. Entry for the virtax holiday hackathon, which closes on Saturday 2 January 2027 at 23:59 CET (the same time in Lagos).</p>
 <div class="box"><p><b>In one sentence:</b> when a virtax server dies, Resurgo brings its machines back on another server with their memory intact, and proves it with real power cuts.</p>
 <ul><li><b>The core idea works.</b> On 26 December we cut the power to a real virtax server three times. Each time its machine came back on another server with its memory intact, in 10 to 16 seconds.</li>
-<li><b>Almost everything is built.</b> Lifeline brings machines back by itself after real power cuts. The demo service, strict mode, the status API, the control room and the report generator work too. Quorum makes and judges whole runs with a power cut. Its network cut, paused worker, strict mode and <code>quorum demo</code> are still to come.</li>
+<li><b>Almost everything is built.</b> Lifeline brings machines back by itself after real power cuts. The demo service, strict mode, the status API, the control room and the report generator work too. Quorum makes and judges whole runs with all three faults, with and without strict mode, and <code>quorum demo</code> shows one live. Still to come: the 40 final runs and the video.</li>
 <li><b>Must ship:</b> automatic recovery, strict mode where no confirmed write is lost, and a checker that proves both.</li>
 <li><b>Next gate, Wednesday 30 December:</b> every Must is done, and 3 runs of each fault pass.</li></ul></div>
 <table><thead><tr><th style="width:13%">Person</th><th style="width:25%">Strength</th><th>Owns</th></tr></thead><tbody>
@@ -22,9 +22,9 @@ a{color:#0d5f8a;text-decoration:none}ul.c{list-style:none;padding-left:0}.id{whi
 <tr><td><b>Isaac</b></td><td>Rust</td><td><b>Quorum:</b> test cluster, power control, faults, checker, replay</td></tr>
 <tr><td><b>Patrick</b></td><td>UI/UX design, front end, Rust</td><td><b>Control room and evidence:</b> live interface, terminal output, report generator, README, video</td></tr></tbody></table>
 
-<p><b>What changed in 3.2:</b> the plan now matches what we built. Lifeline saves its state in plain files, so there is no SQLite. Lifeline, the strict proxy and the status API run on the host and not inside <code>ctl-0</code>. Gates 2 to 4 have passed. David helps Isaac to finish Quorum.</p>
-<p><b>What changed in 3.1:</b> promise 2 only counts writes confirmed by the old copy. Quorum also checks that the machine kept its memory, and measures the recovery time with a probe of its own. A run fails after 30 seconds without the new copy. Section 8 now has the fields that Lifeline, the report and the control room already use. There is a new risk, with its fix: a worker that restarts before virtax notices.</p>
-<p><b>What changed in 3.0:</b> strict mode is now a Must, the 5-second failure setting is corrected to 15, the test cluster runs on boxd, backups are dropped, and the schedule restarts on 26 December.</p>
+<p><b>What changed in 3.3:</b> Quorum is ready for the final runs. It can cause all three faults and test strict mode. It also checks that the old worker was off before the new copy started. A pause misses our target for lost data (section 3).</p>
+<p><b>What changed in 3.2:</b> the plan now matches what we built. Lifeline saves its state in plain files, so there is no SQLite. Lifeline, the strict proxy and the status API run on the host and not inside <code>ctl-0</code>. Gates 2 to 4 have passed.</p>
+<p><b>Before that:</b> 3.1 made promise 2 only count writes that the old copy confirmed, and gave Quorum a probe of its own. 3.0 made strict mode a Must, and moved the test cluster to boxd.</p>
 
 <h2>1. Background</h2>
 <h3>The problem</h3>
@@ -55,18 +55,19 @@ a{color:#0d5f8a;text-decoration:none}ul.c{list-style:none;padding-left:0}.id{whi
 <table><thead><tr><th>Measure</th><th style="width:38%">Target</th><th style="width:30%">How it is measured</th></tr></thead><tbody>
 <tr><td>Recovery without a person</td><td>Every counted run after the code freeze</td><td>Quorum report</td></tr>
 <tr><td>Time from power cut to first good answer</td><td>20 seconds or less, typical run</td><td>Quorum's probe, median and worst</td></tr>
-<tr><td>Recent data lost, normal mode</td><td>10 seconds or less, with a snapshot every 5 seconds</td><td>Last surviving confirmed write to power cut</td></tr>
+<tr><td>Recent data lost, normal mode</td><td>10 seconds or less, with a snapshot every 5 seconds. <b>Missed after a pause:</b> 13 to 19 seconds in our first five, because the old copy goes on until its power is cut.</td><td>Last surviving confirmed write to power cut</td></tr>
 <tr><td>Confirmed writes lost, strict mode</td><td>0</td><td>Checker, promise 5</td></tr>
 <tr><td>Two copies accepting writes</td><td>0</td><td>Checker, promise 3</td></tr>
 <tr><td>Added delay in strict mode</td><td>No target yet. We publish the median and the worst.</td><td>Client history, with and without strict mode</td></tr>
 <tr><td>Test runs</td><td>At least 40: 10 each of power cut, network cut and paused worker program, plus 10 power cuts in strict mode</td><td>Files in <code>results/</code></td></tr></tbody></table>
 <h3>What we have measured</h3>
-<p>26 December, virtax 0.1.21, three virtual servers on one boxd machine, one protected machine with 512 MB.</p>
-<table><thead><tr><th style="width:16%">Power cut</th><th style="width:32%">Virtax reports the worker dead</th><th style="width:28%">First good answer</th><th>Memory kept</th></tr></thead><tbody>
-<tr><td>1</td><td>12.9 s</td><td>15.9 s</td><td>Yes</td></tr>
-<tr><td>2</td><td>8.8 s</td><td>11.2 s</td><td>Yes</td></tr>
-<tr><td>3</td><td>6.8 s</td><td>10.0 s</td><td>Yes</td></tr></tbody></table>
-<ul><li>After detection and the 2-second recheck, restoring took about 1 second.</li><li>A snapshot became ready in 0.2 to 0.5 seconds. The machine was small and almost idle, so expect more under load.</li><li>When the old worker came back, the old machine did not. This held in all three runs.</li><li>Every later test has its own page in <code>results/</code>.</li><li>These runs do not count towards the 40. A person started the script, and there was no write load or checker.</li></ul>
+<p>Quorum's first 30 runs, 28 and 29 December, virtax 0.1.23, three virtual servers on one boxd machine, one protected machine with 512 MB. They don't count towards the 40.</p>
+<table><thead><tr><th style="width:34%">Fault</th><th style="width:10%">Runs</th><th style="width:28%">Back after (median, worst)</th><th>Data lost (median, worst)</th></tr></thead><tbody>
+<tr><td>Power cut</td><td>5</td><td>11.7 s, 15.8 s</td><td>3.0 s, 5.2 s</td></tr>
+<tr><td>Network cut</td><td>5</td><td>12.6 s, 15.9 s</td><td>1.9 s, 3.3 s</td></tr>
+<tr><td>Paused worker program</td><td>5</td><td>17.2 s, 18.5 s</td><td>17.6 s, 19.0 s</td></tr>
+<tr><td>Strict mode, all three faults</td><td>15</td><td>16.2 s, 18.9 s</td><td>None</td></tr></tbody></table>
+<p>No promise was broken. One strict pause is saved as failed, because the rule of that time could not check promise 5 after a pause. In strict mode, a reply takes about 0.6 seconds (median) instead of 5 ms.</p>
 <h3>Not in this version</h3>
 <ul><li>Changing virtax's own code, or testing virtax's control servers</li><li>Surviving the loss of the control server or shared storage</li><li>Keeping users' open connections alive through a recovery</li><li>Undoing emails, payments or other messages already sent</li><li>One consistent snapshot across several machines</li><li>Backups outside the cluster</li><li>Hourly and daily snapshots, restoring to another cluster, and automatic shrinking of failed tests</li></ul>
 
@@ -101,7 +102,7 @@ a{color:#0d5f8a;text-decoration:none}ul.c{list-style:none;padding-left:0}.id{whi
 <table><thead><tr><th style="width:19%">Promise</th><th>Exact meaning</th><th style="width:38%">How Quorum checks it</th></tr></thead><tbody>
 <tr><td><b>1. Bounded loss</b></td><td>Every write confirmed before the restored snapshot began is still there.</td><td>Compare confirmed writes with the data read back. <code>started_at</code> from <code>GET /memory</code> must also be the same as before the fault. If it changed, the machine restarted and lost its memory.</td></tr>
 <tr><td><b>2. No holes</b></td><td>If a write confirmed by the old copy survived, all of that client's earlier ones did too.</td><td>Look for gaps in each client's numbers, but only among writes that the old copy confirmed. After a pause, it can go on confirming writes until its power is cut. Clients carry on with higher numbers after a recovery, so a gap between the last surviving write and the first new one is normal.</td></tr>
-<tr><td><b>3. One copy</b></td><td>The old and new copies never both accept writes.</td><td>No confirmation from the old copy after power-off is confirmed. Also try writing directly to the old copy's address.</td></tr>
+<tr><td><b>3. One copy</b></td><td>The old and new copies never both accept writes.</td><td>No confirmation from the old copy after power-off is confirmed. Also write directly to the old copy's address. The old worker must be off before the restore begins.</td></tr>
 <tr><td><b>4. Automatic return</b></td><td>The service answers again without human help, within the time we publish.</td><td>Time from the fault to the first good answer. A probe asks <code>GET /memory</code> every 200 ms and waits 1 second at most. <b>Only requests sent after power-off is confirmed count</b>, because after a pause the old copy can still answer until then. A run fails if there is no good answer within 30 seconds of the fault. The load clients wait up to 10 seconds, so their history shows a later time.</td></tr>
 <tr><td><b>5. Strict mode</b></td><td>No confirmed write is ever lost when a worker dies.</td><td>Same as promise 1, but no loss is allowed.</td></tr></tbody></table>
 
@@ -113,7 +114,6 @@ a{color:#0d5f8a;text-decoration:none}ul.c{list-style:none;padding-left:0}.id{whi
 <tr><td><b>Isaac</b></td><td>Systems Rust: starting and killing servers, then proving what happened. Kept apart from David's and Jason's code so the checks stay independent.</td><td><code>crates/quorum</code>, <code>scripts/</code></td><td>Jason</td></tr>
 <tr><td><b>Patrick</b></td><td>Makes a complex recovery easy to follow at a glance. The report generator and terminal output put their Rust to use as well.</td><td><code>web/</code>, <code>crates/report</code>, <code>README.md</code>, video</td><td>Jason</td></tr></tbody></table>
 
-<p><b>Why Patrick also has Rust work:</b> the judges score engineering, not presentation. The interface shows real recovery data, and the report ties every number to a saved run.</p>
 
 <h2>7. Requirements</h2>
 <p><b>Must</b> means we don't submit without it. <b>Should</b> means we build it once the owner's Musts work. <b>The one exception is strict mode.</b> If it fails gate 4, we submit without it and say so.</p>
@@ -285,8 +285,8 @@ GET  /health                                           ->  200</pre>
 <tr><td><b>Sat 26 Dec</b></td><td>Snapshots and restore by command, in Rust (L1, L2, L6, L12)</td><td>Service, counter, image (B1 to B3). API with sample data.</td><td>Take over the cluster scripts. Rebuild from nothing (Q1, Q2).</td><td>Email boxd, invite the team. Design the control room (U1).</td></tr>
 <tr><td><b>Sun 27 Dec</b></td><td>Clean-up, detection, fencing, reroute (L3 to L5, L7, L8)</td><td>Load clients (B4)</td><td>Three faults (Q3), checker (Q4)</td><td>Overview and recovery view on sample data (U2, U3)</td></tr>
 <tr><td><b>Mon 28 Dec</b></td><td>First automatic recovery with Isaac. Proxy calls (L10).</td><td>Live API and events (B6). Start the strict proxy (B7).</td><td>First full recovery with David. Saved runs (Q5).</td><td>Connect live data. Report generator (U5).</td></tr>
-<tr><td><b>Tue 29 Dec</b></td><td>Help Isaac: strict mode in Quorum</td><td>Review. Fix bugs.</td><td>Network cut and paused worker (Q3). Demo command (Q6).</td><td>Fix what the live data showed. README (U6).</td></tr>
-<tr><td><b>Wed 30 Dec</b></td><td>Fix bugs. First strict run by midday.</td><td>Fix bugs. Help test.</td><td>3 runs of each fault. Harder cases (Q8), cost of snapshots (Q7).</td><td>Try the control room and the README on the real cluster. Check the rivals again. Video script.</td></tr>
+<tr><td><b>Tue 29 Dec</b></td><td>Review Quorum's last parts</td><td>Review. Fix bugs.</td><td>Strict mode and demo command (Q6). Network cut and paused worker (Q3), with 3 runs of each fault.</td><td>Fix what the live data showed. Try the control room and the README (U6) on the real cluster.</td></tr>
+<tr><td><b>Wed 30 Dec</b></td><td>Fix bugs. Help test.</td><td>Fix bugs. Help test.</td><td>Harder cases (Q8), cost of snapshots (Q7). Make room on the test server's disk.</td><td>Check the rivals again. Video script.</td></tr>
 <tr><td><b>Thu 31 Dec</b></td><td>Fix only what breaks a promise. Check the README's claims.</td><td>Rebuild everything from the README alone</td><td>40 or more final runs. Run the demo for filming.</td><td>Final numbers in the README. Record the video (U7).</td></tr><tr><td><b>Fri 1 Jan</b></td><td colspan="4">Final read-through together. Make the repo public. <b>Patrick submits by 18:00.</b></td></tr>
 <tr><td><b>Sat 2 Jan</b></td><td colspan="4">Spare. We can hand in again until 23:59, and only the last one counts.</td></tr></tbody></table>
 <p><b>Code freeze: Wednesday 30 December at 20:00.</b></p>
@@ -296,13 +296,14 @@ GET  /health                                           ->  200</pre>
 <tr><td><b>1. Sat 26</b><br>Passed</td><td>Two workers alive. A machine is restored on worker-1 after worker-0 loses power, with its memory intact.</td><td>Passed three times out of three</td></tr>
 <tr><td><b>2. Sun 27</b><br>Passed</td><td>Lifeline takes 200 snapshots without error and restores a machine with <code>resurgo restore</code>.</td><td>Passed on 26 December, on the second try. On the first, the server's disk stalled.</td></tr>
 <tr><td><b>3. Mon 28</b><br>Passed</td><td>One automatic recovery passes promises 1 to 4.</td><td>Passed on 28 December, in both of Quorum's first two full runs</td></tr>
-<tr><td><b>4. Tue 29</b><br>Passed</td><td>10 strict-mode power cuts with no confirmed write lost.</td><td>Passed on 27 December: 0 of 2,803 confirmed writes lost. Quorum's own strict runs still have to come.</td></tr>
-<tr><td><b>5. Wed 30</b></td><td>Every Must is done, and 3 runs of each fault pass.</td><td>Cut Should items. Don't cut testing.</td></tr></tbody></table>
+<tr><td><b>4. Tue 29</b><br>Passed</td><td>10 strict-mode power cuts with no confirmed write lost.</td><td>Passed on 27 December: 0 of 2,803 confirmed writes lost. Quorum's own ten on 28 December: 0 of 11,690.</td></tr>
+<tr><td><b>5. Wed 30</b></td><td>Every Must is done, and 3 runs of each fault pass.</td><td>The runs passed on 29 December. If a Must isn't done, cut Should items. Don't cut testing.</td></tr></tbody></table>
 <p>Hold a 15-minute call each evening: what works, what is stuck, and whether the gate passed.</p>
 
 <h2>11. Risks</h2>
 <table><thead><tr><th style="width:36%">Risk</th><th>What we do</th><th style="width:12%">Owner</th></tr></thead><tbody>
-<tr><td>We run out of time: Quorum can't do the network cut, the paused worker or strict mode yet, and 30 of the 40 final runs need them</td><td>David helps Isaac. What doesn't work by the code freeze is left out, and the README says so. Should items come last.</td><td>Isaac</td></tr>
+<tr><td>We run out of time before the code freeze</td><td>What doesn't work by then is left out, and the README says so. Should items come last.</td><td>All</td></tr>
+<tr><td>The test server's disk fills up during the final runs. Strict mode takes about 2 GB of it a minute, and virtax never gives that back.</td><td>Check the free space before Thursday. Ten strict runs can need 30 GB. Quorum doesn't start a run with less than 10 GiB free.</td><td>Isaac</td></tr>
 <tr><td>The boxd credits run out before the final runs</td><td>Stop each machine between sessions. Check the balance before Thursday.</td><td>Patrick</td></tr>
 <tr><td>A rival publishes real results first</td><td>It happened: Understudy did, see section 2. Never claim to be first or fastest. Show our own numbers with their failures. Check again on 30 December.</td><td>Patrick</td></tr>
 <tr><td>Snapshots slow the service too much</td><td>Measure the cost (Q7) and publish it. Raise the interval if it is too high.</td><td>David</td></tr>
@@ -311,9 +312,7 @@ GET  /health                                           ->  200</pre>
 <tr><td>Powering off a worker stops its unprotected machines too</td><td>State it clearly in the README</td><td>Patrick</td></tr>
 <tr><td>The checker has a bug and passes bad runs</td><td>Feed it deliberately broken histories (Q4)</td><td>Isaac</td></tr>
 <tr><td>Small test servers give slow or uneven results</td><td>Publish the hardware, and report the worst run as well as the median</td><td>Isaac</td></tr>
-<tr><td>Four people's parts don't fit together</td><td>Fix section 8 first. Join the parts every evening, not at the end.</td><td>Jason</td></tr>
-<tr><td>Strict mode releases a reply too early</td><td>Follow the order in section 8 exactly. Ten power cuts on 27 December lost no confirmed write. Quorum checks it again in the final runs.</td><td>Jason</td></tr>
-<tr><td>The interface takes time from proof</td><td>Three views only. From 30 December, the report and README come first.</td><td>Patrick</td></tr>
+<tr><td>Strict mode releases a reply too early</td><td>Follow the order in section 8 exactly. Ten power cuts on 27 December lost no confirmed write, and neither did Quorum's first 15 strict runs. It checks this again in the final runs.</td><td>Jason</td></tr>
 <tr><td>One person is unavailable over the holidays</td><td>Push work daily. The reviewer takes over.</td><td>All</td></tr></tbody></table>
 
 <h2>12. Done and submitted</h2>
