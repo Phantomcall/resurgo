@@ -84,8 +84,8 @@ test("a stopped API is noticed, the last news is kept, and it recovers by itself
   await until((l) => l.link === "live");
   const port = Number(new URL(url).port);
   await api.stop();
-  const took = await until((l) => l.link === "lost");
-  assert.ok(took >= 2000 && took < 4500, `took ${took} ms`);
+  const took = await until((l) => l.link === "lost", 9000);
+  assert.ok(took >= 5000 && took < 7500, `took ${took} ms`);
   assert.match(connection.get().problem ?? "", /Can’t reach the status API/);
   assert.equal(connection.get().status?.machines[0]?.name, "shop");
 
@@ -96,10 +96,21 @@ test("a stopped API is noticed, the last news is kept, and it recovers by itself
   await until(() => api.streams() === 1, 6000).catch(() => assert.fail("the event stream did not come back"));
 });
 
+test("a connection that stalls for a few seconds is no outage", async () => {
+  await until((l) => l.link === "live");
+  api.status({ hang: true });
+  await until((l) => l.problem !== null);
+  await new Promise((done) => setTimeout(done, 1500)); // more than 3 seconds without news by now
+  assert.equal(connection.get().link, "live");
+  api.status({ body: good });
+  await until((l) => l.problem === null);
+  assert.equal(connection.get().link, "live");
+});
+
 test("an API that hangs counts as lost", async () => {
   await until((l) => l.link === "live");
   api.status({ hang: true });
-  await until((l) => l.link === "lost" && l.problem !== null, 6000);
+  await until((l) => l.link === "lost" && l.problem !== null, 9000);
   assert.match(connection.get().problem ?? "", /too long/);
 });
 
@@ -124,7 +135,7 @@ test("an API without news says why, in its own words", async () => {
   await until((l) => l.told === "cannot reach virtax at 10.77.0.10");
   assert.equal(connection.get().problem, "The status API has no news: cannot reach virtax at 10.77.0.10");
   assert.equal(connection.get().link, "live", "one answer without news is no outage");
-  await until((l) => l.link === "lost");
+  await until((l) => l.link === "lost", 9000);
   assert.equal(connection.get().told, "cannot reach virtax at 10.77.0.10");
   assert.equal(connection.get().status?.machines[0]?.name, "shop");
 
