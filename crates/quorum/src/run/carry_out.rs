@@ -24,6 +24,7 @@ impl Quorum {
         let mut moments = Moments::default();
         let save = |moments: &Moments| folder.write_json(Folder::MOMENTS, moments);
 
+        self.part(1, "Load");
         say(&format!("run {}: making a machine on {}", plan.run, plan.worker));
         let service = service::make(lab, plan, limits).await?;
         // Before Lifeline, which looks for it at once.
@@ -49,18 +50,28 @@ impl Quorum {
         let load = watch::load(plan, &entrance, folder.lines(Folder::HISTORY)?);
         let after = Duration::from_millis(plan.fault_after_ms);
         say(&format!("it is protected. The clients write, and the fault comes in {:.1} s", after.as_secs_f32()));
+        let live = if self.live { Some(watch::live(folder, after)?) } else { None };
         sleep(after).await;
 
+        self.part(2, "Power cut");
         let done = fault::cause(lab, plan.fault, &plan.worker).await?;
         (moments.fault_ns, moments.power_off_ns) = (Some(done.began_ns), Some(done.power_off_ns));
         save(&moments)?;
         say(&format!("{} is off. Now Lifeline is alone", plan.worker));
+        self.part(3, "Recovery");
         let recovery = recovery::wait(&lifeline, folder, limits.recovery).await?;
         moments.snapshot = recovery::snapshot(&lab.vx, &label, snapshots, recovery.as_ref()).await?;
         save(&moments)?;
         sleep(limits.settle).await;
+        // What it can't show is no error of the run.
+        if let Some(live) = live
+            && let Err(error) = live.stop().await
+        {
+            say(&format!("cannot show what happens: {error:#}"));
+        }
 
-        say(&format!("turning {} on again", plan.worker));
+        self.part(4, "Check");
+        say(&format!("turning {} on again. The old copy must not come back. This takes half a minute", plan.worker));
         match self.old_worker(plan, &mut direct).await {
             Ok(returned) => moments.returned = Some(returned),
             // The judge says what can't be checked without it.
@@ -83,6 +94,12 @@ impl Quorum {
         self.read_log(&service, folder).await?;
         moments.counted = Some(Counted { clients, direct: direct.counted, probes });
         save(&moments)
+    }
+
+    fn part(&self, number: u8, title: &str) {
+        if self.live {
+            say::part(number, title);
+        }
     }
 
     async fn strict_proxy(&self, service: &Service, folder: &Folder) -> Result<Proxy> {

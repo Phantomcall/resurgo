@@ -94,16 +94,18 @@ fn nothing_is_touched_while_somebody_else_works() {
     let other_run = cluster.path("repository/results/r-another");
     fs::create_dir(&other_run).unwrap();
     // A Quorum is never this run's own, wherever somebody started it.
-    let others: [&dyn Fn() -> Leftover; 3] = [
-        &|| Leftover::quorum(&cluster, &cluster.saved().path("")),
-        &|| Leftover::lifeline(&cluster, &other_run.join(Folder::LIFELINE), ":"),
-        &|| Leftover::proxy(&cluster, &other_run),
+    let clean_that = "target/release/quorum clean r-another";
+    let others: [(&dyn Fn() -> Leftover, &str); 3] = [
+        (&|| Leftover::quorum(&cluster, &cluster.saved().path("")), "wait until it is done, or stop it with: kill "),
+        (&|| Leftover::lifeline(&cluster, &other_run.join(Folder::LIFELINE), ":"), clean_that),
+        (&|| Leftover::proxy(&cluster, &other_run), clean_that),
     ];
-    for start in others {
+    for (start, next) in others {
         let mut other = start();
         let said = format!("{:#}", clean(&cluster).unwrap_err());
         assert!(said.starts_with("this is still running, and has to end first:\n- target/release/"), "{said}");
-        assert_eq!(said.lines().count(), 2, "only the other one is named: {said}");
+        assert_eq!(said.lines().count(), 3, "only the other one is named: {said}");
+        assert!(said.lines().last().unwrap().starts_with(&format!("  Next: {next}")), "{said}");
         assert_eq!([&mut other, &mut lifeline, &mut proxy].map(Leftover::ended_by), [None; 3]);
         assert!(cluster.now().things.len() >= things && !cluster.now().is_on("worker-0"));
     }

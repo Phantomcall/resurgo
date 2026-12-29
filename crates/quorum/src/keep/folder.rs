@@ -53,7 +53,11 @@ impl Folder {
     /// Finds a saved run.
     pub fn open(root: &Path, run: &str) -> Result<Self> {
         let folder = Self::named(root, run)?;
-        ensure!(folder.path.is_dir(), "there is no run {run} in {}", root.join("results").display());
+        ensure!(
+            folder.path.is_dir(),
+            "there is no run {run} in {}\nNext: ls results/ shows the saved ones",
+            root.join("results").display()
+        );
         Ok(folder)
     }
 
@@ -61,7 +65,9 @@ impl Folder {
         // The name goes into a path, and into the names of the clients and the machine.
         let fits = |c: char| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-';
         if !run.strip_prefix("r-").is_some_and(|rest| !rest.is_empty() && rest.chars().all(fits)) {
-            bail!("{run:?} is not a run's name. Such a name looks like r-20261228-143000");
+            bail!(
+                "{run:?} is not a run's name. Such a name looks like r-20261228-143000\nNext: ls results/ shows the saved ones"
+            );
         }
         Ok(Self { run: run.into(), path: root.join("results").join(run) })
     }

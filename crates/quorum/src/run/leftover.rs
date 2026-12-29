@@ -18,8 +18,8 @@ pub async fn stop(lab: &Lab, folder: &Folder, limit: Duration) -> Result<()> {
     let run = run.canonicalize().with_context(|| format!("cannot find {}", run.display()))?;
     let ours = |one: &Other| one.has_settings(&settings) || one.is_proxy_of(&run);
     let (left, others): (Vec<_>, Vec<_>) = lab.host.others()?.into_iter().partition(ours);
-    let others: Vec<_> = others.iter().map(ToString::to_string).collect();
-    ensure!(others.is_empty(), "this is still running, and has to end first:\n- {}", others.join("\n- "));
+    let others: Vec<_> = others.iter().map(|other| format!("- {other}\n  Next: {}", other.next())).collect();
+    ensure!(others.is_empty(), "this is still running, and has to end first:\n{}", others.join("\n"));
     for program in left {
         say(&format!("stopping what this run left behind: {program}"));
         end(lab, &program, limit).await?;
@@ -37,5 +37,5 @@ async fn end(lab: &Lab, program: &Other, limit: Duration) -> Result<()> {
             return Ok(());
         }
     }
-    bail!("cannot stop process {}: {program}", program.process)
+    bail!("cannot stop process {0}: {program}\nNext: sudo kill -9 {0}, and then the same again", program.process)
 }

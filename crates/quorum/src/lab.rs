@@ -16,7 +16,7 @@ pub use vx::{Point, Vx, Worker};
 
 use std::path::Path;
 
-use anyhow::Result;
+use anyhow::{Result, ensure};
 
 pub struct Lab {
     pub vx: Vx,
@@ -28,8 +28,25 @@ pub struct Lab {
 impl Lab {
     /// `root` is the repository's folder, `cluster` is the one that `scripts/build.sh` made, and `vx` is the program.
     pub fn find(root: &Path, cluster: &Path, vx: &Path) -> Result<Self> {
+        ensure!(
+            root.join("scripts/power").is_file(),
+            "{} is not the repository's folder\nNext: go there, or say where it is with --root",
+            root.display()
+        );
+        let key = cluster.join("virtax/.virtax-state/api-key");
+        ensure!(
+            key.is_file(),
+            "there is no test cluster in {}\nNext: scripts/build.sh builds one. If you have one already, say where it is \
+             with --cluster",
+            cluster.display()
+        );
+        ensure!(
+            vx.is_file(),
+            "virtax's own program is not in {}\nNext: install it the way scripts/steps/install.sh does",
+            vx.display()
+        );
         Ok(Self {
-            vx: Vx::new(vx, &cluster.join("virtax/.virtax-state/api-key"))?,
+            vx: Vx::new(vx, &key)?,
             power: Power::new(&root.join("scripts/power"), cluster)?,
             servers: Servers::new("ssh", &cluster.join("id")),
             host: Host::new(Path::new("/proc"), cluster),

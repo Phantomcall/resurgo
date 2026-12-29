@@ -9,6 +9,7 @@ mod judged;
 mod left;
 mod leftover;
 mod lifeline;
+mod live;
 mod proxy;
 mod ready;
 mod replay;

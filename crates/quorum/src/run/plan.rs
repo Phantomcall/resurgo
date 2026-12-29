@@ -4,6 +4,7 @@ use anyhow::{Context, Result, ensure};
 use clap::ValueEnum;
 use serde::{Deserialize, Serialize};
 
+use super::complain::advise;
 use crate::keep::Folder;
 
 /// The fault begins this long after the load, at the earliest and at the latest. Snapshots are 5 seconds apart, so over
@@ -78,6 +79,10 @@ impl Plan {
 
     /// The plan of a saved run. It has to be that run's own, because things are removed and repeated by what it says.
     pub fn of(folder: &Folder) -> Result<Self> {
+        Self::read(folder).map_err(|error| advise(error, "choose another run. This shows them: ls results/"))
+    }
+
+    fn read(folder: &Folder) -> Result<Self> {
         let text = folder.read(Folder::PLAN)?.with_context(|| format!("run {} has no plan", folder.run()))?;
         let plan: Self =
             serde_json::from_str(&text).with_context(|| format!("cannot read run {}'s plan", folder.run()))?;

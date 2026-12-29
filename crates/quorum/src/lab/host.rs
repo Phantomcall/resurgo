@@ -36,6 +36,17 @@ impl Other {
         self.words.windows(2).any(|two| two[0] == "--config" && Path::new(&two[1]) == file)
     }
 
+    /// What to do about it, if it is in the way.
+    pub fn next(&self) -> String {
+        let of_run = |file: &Path| Some(file.file_name()?.to_str()?.to_owned()).filter(|name| name.starts_with("r-"));
+        let settings = self.words.windows(2).find(|two| two[0] == "--config").map(|two| Path::new(&two[1]));
+        // Each run's settings are in its folder, and so is its proxy.
+        match settings.and_then(Path::parent).or(self.proxy_of.as_deref()).and_then(of_run) {
+            Some(run) => format!("target/release/quorum clean {run}"),
+            None => format!("wait until it is done, or stop it with: kill {}", self.process),
+        }
+    }
+
     /// Whether it is the strict proxy that was started for the run with this folder.
     pub fn is_proxy_of(&self, run: &Path) -> bool {
         self.proxy_of.as_deref() == Some(run)

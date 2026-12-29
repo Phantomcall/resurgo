@@ -6,10 +6,12 @@
 mod carry_out;
 pub mod clean;
 mod clean_later;
+pub mod complain;
 mod direct;
 mod earlier;
 pub mod ended;
 pub mod fault;
+mod fit;
 mod leftover;
 pub mod limits;
 pub mod name;
@@ -17,7 +19,7 @@ pub mod plan;
 mod ready;
 mod recovery;
 pub mod replay;
-mod say;
+pub(crate) mod say;
 mod service;
 pub mod tested;
 pub(crate) mod wait;
@@ -48,6 +50,8 @@ pub struct Quorum {
     /// Where each run gets a folder for Lifeline's own notes.
     pub notes: PathBuf,
     pub limits: Limits,
+    /// Shows each second what happens, in four parts, for `quorum demo`. The run itself is the same.
+    pub live: bool,
 }
 
 impl Quorum {
@@ -66,7 +70,7 @@ impl Quorum {
         say("removing what this run made");
         let cleaned = clean::up(&self.lab, plan, &self.notes, &self.limits).await;
         let left = cleaned.err().map(|error| {
-            format!("cleaning up after run {0} failed: {error:#}\nTry again with: quorum clean {0}", plan.run)
+            format!("cleaning up after run {0} failed: {error:#}\nNext: target/release/quorum clean {0}", plan.run)
         });
         Ok(Ended { verdict: self.verdict(&folder, went), left })
     }

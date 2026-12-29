@@ -66,10 +66,12 @@ fn another_version_is_pointed_out() {
 fn a_plan_in_the_wrong_folder_is_refused() {
     let root = tempfile::tempdir().unwrap();
     let folder = Folder::create(root.path(), "r-1").unwrap();
-    assert_eq!(Plan::of(&folder).unwrap_err().to_string(), "run r-1 has no plan");
+    let refused = || Plan::of(&folder).unwrap_err().to_string();
+    let next = "Next: choose another run. This shows them: ls results/";
+    assert_eq!(refused(), format!("run r-1 has no plan\n{next}"));
     folder.write_json(Folder::PLAN, &old()).unwrap();
-    let said = Plan::of(&folder).unwrap_err().to_string();
-    assert_eq!(said, format!("the plan in run r-1's folder belongs to run {OLD}"));
+    assert_eq!(refused(), format!("the plan in run r-1's folder belongs to run {OLD}\n{next}"));
     folder.write(Folder::PLAN, "{}").unwrap();
-    assert_eq!(Plan::of(&folder).unwrap_err().to_string(), "cannot read run r-1's plan");
+    let said = refused();
+    assert!(said.starts_with("cannot read run r-1's plan: missing field") && said.ends_with(next), "{said}");
 }

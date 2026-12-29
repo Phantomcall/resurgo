@@ -23,7 +23,7 @@ fn assert_told(ended: &Ended) {
     let begin = format!("cleaning up after run {RUN} failed: waited 3 s for everything to be gone: `vx ");
     assert!(left.starts_with(&begin), "{left}");
     // On a line of its own, or it is hard to find behind what virtax said.
-    assert_eq!(left.lines().last(), Some(&*format!("Try again with: quorum clean {RUN}")), "{left}");
+    assert_eq!(left.lines().last(), Some(&*format!("Next: target/release/quorum clean {RUN}")), "{left}");
 }
 
 #[test]
@@ -41,7 +41,7 @@ fn the_verdict_stays_and_the_next_run_waits() {
     // It is stopped as soon as it begins, because only whether it begins is of interest.
     let begin = |cluster: &Cluster| runtime.block_on(cluster.quorum.run(&next, ready(())));
     let refused = begin(&cluster).err().expect("the next run began").to_string();
-    let why = format!("- run {RUN} left something in the cluster. Remove it with: quorum clean {RUN}");
+    let why = format!("- run {RUN} left something in the cluster\n  Next: target/release/quorum clean {RUN}");
     assert_eq!(refused, format!("the cluster isn't ready for a run:\n{why}"));
 
     // The storage answers again, and what the message says is enough.

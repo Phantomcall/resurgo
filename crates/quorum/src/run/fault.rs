@@ -18,7 +18,7 @@ pub struct Done {
 pub fn known(fault: Fault) -> Result<()> {
     match fault {
         Fault::Power => Ok(()),
-        Fault::Network | Fault::Pause => bail!("Quorum can't cause this fault yet. Use: --fault power"),
+        Fault::Network | Fault::Pause => bail!("Quorum can't cause this fault yet\nNext: use --fault power"),
     }
 }
 

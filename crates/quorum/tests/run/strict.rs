@@ -1,7 +1,7 @@
 //! Runs in strict mode: the clients write through the strict proxy, and nothing that was confirmed may be lost.
 
 use std::future::pending;
-use std::net::{TcpListener, TcpStream};
+use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::time::{Duration, Instant};
 
 use resurgo_quorum::judge::Outcome::{Fail, Pass};
@@ -91,10 +91,9 @@ fn a_port_that_is_taken_is_named() {
     let taken = [cluster.quorum.proxy.clients, cluster.quorum.proxy.control];
     let _listeners = taken.map(|address| TcpListener::bind(address).unwrap());
     let said = cluster.end(pending()).err().unwrap().to_string();
-    let line = |address| {
-        format!(
-            "- the strict proxy can't listen on {address}: Address already in use (os error 98). See who does: ss -ltnp"
-        )
+    let line = |address: SocketAddr| {
+        let what = format!("- the strict proxy can't listen on {address}: Address already in use (os error 98)");
+        format!("{what}\n  Next: stop what listens there. This shows it: ss -ltnp 'sport = :{}'", address.port())
     };
     let expected = format!("the cluster isn't ready for a run:\n{}\n{}", line(taken[0]), line(taken[1]));
     assert_eq!(said, expected);

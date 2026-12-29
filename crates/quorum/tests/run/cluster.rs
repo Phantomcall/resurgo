@@ -161,6 +161,7 @@ impl Cluster {
                 host_bytes: 1 << 20,
                 pool_bytes: 20 << 30,
             },
+            live: false,
         };
         Self { now, quorum, plan: Self::plan(), folder, _answers: answers }
     }
