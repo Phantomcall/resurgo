@@ -1,7 +1,7 @@
 /** The words on the screen, worked out from the API's answers. No layout and no colour here. */
 import type { Live } from "./live/connection.ts";
 import type { Machine, Recovery, Step, Worker } from "./live/contract.ts";
-import { blocked, byHand, ending, isOff, lostMemory, lostPower, showing, silentFor, snapshotAge, switchedOn, timings } from "./live/view.ts";
+import { asItIs, blocked, byHand, ending, isOff, lostMemory, lostPower, showing, silentFor, snapshotAge, switchedOn, targetDied, timings } from "./live/view.ts";
 
 /** Snapshots come every 5 seconds and take under one to be ready. Later than this, something is wrong. */
 export const LATE = 8;
@@ -168,10 +168,24 @@ export function tell(live: Live, now: number, thisComputer = Date.now(), ages = 
     const reached = (step: Step) => running.some((r) => r.steps.some((s) => s.step === step));
     const show = running[0]!;
     if (reached("choosing")) {
-      const to = [...new Set(running.flatMap((r) => r.to ?? []))];
+      const to = [...new Set(running.flatMap((r) => r.to ?? []))], copies = names.length > 1 ? "their copies" : "the copy";
+      const too = [...new Set(running.flatMap((r) => (targetDied(r, live) ? r.to! : [])))];
+      if (too.length) {
+        const left = workers.some((w) => asItIs(w, live).health === "alive"), coming = workers.filter((w) => switchedOn(w, live)).map((w) => w.name);
+        return {
+          ...base, tone: "alarm", show: targetDied(show, live) ? { ...show, to: null } : show,
+          head: left ? `Bringing ${list(names)} back.` : `No server is left for ${list(names)}.`,
+          detail: `${list(too)} died too. ` + (left ? `Resurgo makes sure that ${too.length > 1 ? "they are" : "it is"} off, and then starts ${copies} on another server.`
+            : coming.length ? `${list(coming)} ${coming.length > 1 ? "have" : "has"} power again. Resurgo goes on by itself as soon as virtax calls ${coming.length > 1 ? "them" : "it"} alive.`
+            : "Turn a server on, and Resurgo goes on by itself."),
+        };
+      }
+      // With no other server left, it goes back to the one it came from, once that one is on again.
+      const again = to.length === 1 && from.length === 1 && to[0] === from[0];
       return {
         ...base, tone: "alarm", show, head: `Bringing ${list(names)} back.`,
-        detail: `${who} ${are} off for certain, so ${names.length > 1 ? "their copies" : "the copy"} in the pool can start on ${to.length ? list(to) : "a healthy server"}.`,
+        detail: again ? `${who} was off for certain, and it is on again. So ${copies} in the pool can start there.`
+          : `${who} ${are} off for certain, so ${copies} in the pool can start on ${to.length ? list(to) : "a healthy server"}.`,
       };
     }
     if (reached("fencing")) {
@@ -263,12 +277,12 @@ export function tell(live: Live, now: number, thisComputer = Date.now(), ages = 
     const names = [...new Set(near.map((r) => r.machine))].sort();
     const total = Math.max(...near.map((r) => timings(r, now).total));
     const strict = machines.find((m) => m.name === last.machine)?.strict;
-    const many = names.length > 1;
+    const many = names.length > 1, on = list([...new Set(near.flatMap((r) => r.to ?? []))]);
     return {
       ...base, tone: "back", show: last, offer: "replay",
       head: many ? `${list(names)} are back, with their memory.` : `${names[0]} is back, with its memory.`,
       detail: (hand ? `It was restored by hand on ${last.to}, in ${seconds(total)}. `
-        : `${many ? "They" : "It"} answered on ${list([...new Set(near.flatMap((r) => r.to ?? []))])} ${seconds(total)} after virtax gave up on ${last.from}. `)
+        : `${many ? "They" : "It"} answered on ${on}${on === last.from ? " again," : ""} ${seconds(total)} after virtax gave up on ${on === last.from ? "that server" : last.from}. `)
         + (strict && !many ? "Replies that no snapshot covered were dropped, so clients send those writes again." : `Anything ${many ? "they" : "it"} did after ${many ? "their" : "its"} last snapshot is gone.`),
     };
   }

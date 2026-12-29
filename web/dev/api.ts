@@ -7,6 +7,7 @@
  *   npm run api -- broken  the machine doesn't start from its snapshot, so it is on no server until someone acts
  *   npm run api -- back    the server is alive again before its power is cut, so nothing is moved
  *   npm run api -- restart the server restarts before virtax notices, so its machine loses its memory
+ *   npm run api -- both    the other server dies too, and someone switches the first one on again (run r-20261229-110829)
  *   npm run api -- hand    nothing breaks: someone runs `resurgo restore`, the first time with a typo
  *   npm run api -- stopped someone stops a protected machine, and starts it again 20 seconds later
  *   npm run api -- twins   two protected machines have the same name, so Lifeline protects neither
@@ -61,6 +62,12 @@ const CUT = [
 ];
 /** Seconds after `resurgo restore`, from run byhand-091917. No server died, so there is no first step. */
 const HAND = [[NaN, 0, 17.25, 17.25, 17.27, 17.59, 18.34]];
+/**
+ * Quorum's run r-20261229-110829: the server that is getting the machine loses its power too. Someone switches the first
+ * one on again, and Lifeline takes that one as soon as it is sure that the other is off.
+ */
+const BOTH = [[7.51, 10.01, 10.05, 10.05, 10.07, 53.03, 53.89]];
+const TOO = { cut: 10.2, dead: 20.5, on: 15.2, answers: 33, alive: 35.5, chosen: 52.4 };
 /** Lifeline really tries for 30 seconds. This is shorter, to have it on the screen sooner. */
 const GIVES_UP = 14;
 /** In the scene "back": seconds after the power cut at which the server is alive again. */
@@ -68,12 +75,12 @@ const RETURNS = 12.5;
 /** In the scene "restart": when the server answers again, and when Lifeline sees that the machine has restarted. Really 30 seconds. */
 const BOOTED = 10, NOTICED = 13;
 const CALM = 6;
-const AGAIN = 40;
-const SCENES = ["cut", "two", "stuck", "broken", "back", "restart", "hand", "stopped", "twins", "blind", "calm", "empty", "many"] as const;
+const SCENES = ["cut", "two", "stuck", "broken", "back", "restart", "both", "hand", "stopped", "twins", "blind", "calm", "empty", "many"] as const;
 type Scene = (typeof SCENES)[number];
 type Recovery = { id: string; machine: string; from: string; to: string | null; point: string | null; result: string; reason: string | null; may_retry: boolean; refused: boolean; called_off: boolean; restarted: boolean; steps: { step: string; at: string }[] };
 
 async function replay(scene: Scene) {
+  const AGAIN = scene === "both" ? 80 : 40;
   const api = fakeApi();
   const iso = (ms: number) => new Date(ms).toISOString();
   const began = Date.now();
@@ -88,7 +95,8 @@ async function replay(scene: Scene) {
     const now = Date.now();
     const round = Math.floor((now - began) / 1000 / AGAIN);
     const cut = began + (round * AGAIN + CALM) * 1000;
-    const breaks = scene === "cut" || scene === "two" || scene === "stuck" || scene === "broken" || scene === "back" || scene === "restart" || scene === "hand";
+    const breaks = scene === "cut" || scene === "two" || scene === "stuck" || scene === "broken" || scene === "back" || scene === "restart" || scene === "both" || scene === "hand";
+    const since = (after: number) => now >= cut + after * 1000;
     if (scene === "blind" && now >= cut && now < cut + 20_000) {
       const none = { code: 503, raw: `no fresh answer for ${2 + Math.floor((now - cut) / 1000)} s: cannot reach virtax at 10.77.0.10`, headers: { "content-type": "text/plain; charset=utf-8" } };
       api.status(none);
@@ -103,12 +111,12 @@ async function replay(scene: Scene) {
       may_retry: false, refused: false, called_off: false, restarted: true, steps: [{ step: "suspected", at: iso(cut + NOTICED * 1000) }],
     };
     const running = !breaks ? [] : scene === "restart" ? (now >= cut + NOTICED * 1000 ? [restart] : []) : victims.map((name, n): Recovery & { reached?: string } => {
-      const steps = (scene === "hand" ? HAND : CUT)[n]!.map((at, i) => ({ step: NAMES[i]!, ms: cut + at * 1000 }))
+      const steps = (scene === "hand" ? HAND : scene === "both" ? BOTH : CUT)[n]!.map((at, i) => ({ step: NAMES[i]!, ms: cut + at * 1000 }))
         .filter((s, i) => now >= s.ms && i < (scene === "stuck" || scene === "back" ? 2 : scene === "broken" ? 5 : 7));
       const alive = scene === "back" && now >= cut + RETURNS * 1000;
       const gaveUp = alive || ((scene === "stuck" || scene === "broken") && now >= cut + GIVES_UP * 1000), has = (step: string) => steps.some((s) => s.step === step);
       return {
-        id: `rec_${cut + n}`, machine: name, from: "worker-0", to: has("choosing") ? "worker-1" : null,
+        id: `rec_${cut + n}`, machine: name, from: "worker-0", to: !has("choosing") ? null : scene === "both" && since(TOO.chosen) ? "worker-0" : "worker-1",
         point: has("choosing") ? `pnt_${every(cut - 7000, now, cut)}` : null, result: has("done") ? "done" : gaveUp ? "failed" : "running",
         may_retry: alive, refused: false, called_off: alive, restarted: false,
         reason: alive ? "worker-0 is alive again, so its power was not cut and nothing was restored" : !gaveUp ? null
@@ -126,14 +134,14 @@ async function replay(scene: Scene) {
     if (scene === "hand" && now >= cut - 3000 && !past.some((p) => p.id === typo.id)) past.push(typo);
 
     const returned = scene === "back" && running.some((r) => r.result === "failed");
-    const dead = scene !== "hand" && scene !== "restart" && running.length > 0 && !returned, off = running.some((r) => r.to !== null);
-    const back = scene === "hand" ? 20_000 : 14_000;
+    const dead = scene !== "hand" && scene !== "restart" && running.length > 0 && !returned && !(scene === "both" && since(TOO.alive)), off = running.some((r) => r.to !== null);
+    const back = scene === "hand" ? 20_000 : scene === "both" ? 55_000 : 14_000;
     const protectedOnes = victims.map((name) => {
       const r = running.find((r) => r.machine === name), done = r?.result === "done", moved = done || r?.steps.at(-1)?.step === "rerouting";
       const at = !breaks ? every(began - 3000, now) : returned && now > cut + 14_000 ? every(cut + 14_000, now) : done && now > cut + back ? every(cut + back, now) : every(cut - 7000, now, cut);
       // The old copy's record is gone, and the new copy isn't there yet.
       const nowhere = r?.steps.at(-1)?.step === "restoring";
-      return machine(name, moved ? "worker-1" : nowhere ? null : "worker-0", at, { state: r?.result === "failed" ? (returned ? "protected" : "failed") : r?.result === "running" ? "recovering" : "protected" });
+      return machine(name, moved ? (scene === "both" ? "worker-0" : "worker-1") : nowhere ? null : "worker-0", at, { state: r?.result === "failed" ? (returned ? "protected" : "failed") : r?.result === "running" ? "recovering" : "protected" });
     });
     const stopped = scene === "stopped" && now >= cut && now < cut + 20_000;
     if (scene === "stopped") {
@@ -147,10 +155,10 @@ async function replay(scene: Scene) {
     }
     /** Resurgo's own check of each server, once a second. worker-0 answers none from the power cut on. */
     const heard = (until = now) => iso(began + Math.floor((Math.min(now, until) - began) / 1000) * 1000);
-    const silent = breaks && scene !== "hand" && now >= cut && !returned && !(scene === "restart" && now >= cut + BOOTED * 1000);
+    const silent = breaks && scene !== "hand" && now >= cut && !returned && !(scene === "restart" && now >= cut + BOOTED * 1000) && !(scene === "both" && since(TOO.answers));
     // The power control knows of a power cut within a second. In "back" only the network fails, and in "stuck" the control doesn't answer.
-    const pulled = now >= cut + 700 && (scene === "cut" || scene === "two" || scene === "broken" || (scene === "restart" && now < cut + 3000));
-    const power = pulled || off ? "off" : scene === "stuck" && now >= cut ? "unknown" : "on";
+    const pulled = now >= cut + 700 && (scene === "cut" || scene === "two" || scene === "broken" || (scene === "restart" && now < cut + 3000) || (scene === "both" && !since(TOO.on)));
+    const power = pulled || (off && scene !== "both") ? "off" : scene === "stuck" && now >= cut ? "unknown" : "on";
     const worker = (name: string) => ({ name, health: "alive", power: "on", last_heard_at: heard() });
     api.status({
       body: scene === "empty" ? { machines: [machine("scratch", "worker-0", null)], workers: [worker("worker-0"), worker("worker-1")] }
@@ -158,6 +166,13 @@ async function replay(scene: Scene) {
           workers: [0, 1, 2, 3].map((n) => worker(`worker-${n}`)),
           machines: ["api", "billing", "cache", "ledger", "mail", "orders", "search", "shop", "scratch", "spare"].map((name, n) =>
             machine(name, `worker-${n % 4}`, n > 7 ? null : every(began - n * 600 - 3000, now), name === "ledger" ? { strict: true } : {})),
+        } : scene === "both" ? {
+          machines: protectedOnes,
+          workers: [
+            { name: "worker-0", health: dead ? "dead" : "alive", power, last_heard_at: heard(silent ? cut : now) },
+            !since(TOO.cut) ? worker("worker-1")
+              : { name: "worker-1", health: since(TOO.dead) ? "dead" : "alive", power: since(TOO.cut + 0.7) ? "off" : "on", last_heard_at: heard(cut + TOO.cut * 1000) },
+          ],
         } : {
           machines: [...protectedOnes, machine("ledger", "worker-1", every(began - 3000, now), { strict: true }), machine("scratch", "worker-0", null)],
           workers: [{ name: "worker-0", health: dead ? "dead" : "alive", power, last_heard_at: heard(silent ? cut : now) }, worker("worker-1")],

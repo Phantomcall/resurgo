@@ -93,6 +93,12 @@ export function switchedOn(w: Worker, live: Live): boolean {
   return off !== undefined && (w.last_heard_at === null || w.last_heard_at < off || unheardFor(w, live)! < SILENT);
 }
 
+/** The server that was to get the machine has died too. Lifeline then takes another one, and if there is none, it waits until one is back. */
+export function targetDied(r: Recovery, live: Live): boolean {
+  const target = r.result === "running" ? live.status?.workers.find((w) => w.name === r.to) : undefined;
+  return target !== undefined && asItIs(target, live).health === "dead";
+}
+
 /** The machine's latest record. A refused request changed nothing, so it doesn't count. */
 export const newest = (machine: string, recoveries: Recovery[]): Recovery | null =>
   recoveries.filter((r) => r.machine === machine && r.steps.length > 0 && ending(r) !== "refused").sort((a, b) => began(b) - began(a))[0] ?? null;

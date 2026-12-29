@@ -55,7 +55,9 @@ export function script(group: Recovery[], options: { workers?: string[]; others?
     }
     return points.at(-1)![1];
   };
-  const names = [...new Set([...(options.workers ?? []), ...group.flatMap((r) => [r.from ?? [], r.to ?? []].flat())])].sort();
+  // It went back to the server it came from, so the others had died too, or had no room. The record doesn't say which.
+  const returned = (r: Recovery) => !byHand(r) && r.to !== null && r.to === r.from;
+  const names = [...new Set([...(group.some(returned) ? [] : options.workers ?? []), ...group.flatMap((r) => [r.from ?? [], r.to ?? []].flat())])].sort();
 
   return {
     length: lastPage + tail, now, ages: options.snapshot !== undefined, recovery,
@@ -66,10 +68,10 @@ export function script(group: Recovery[], options: { workers?: string[]; others?
         const steps = r.steps.filter((s) => s.at <= clock);
         const over = r.result === "failed" ? clock >= gaveUp(r) && steps.length === r.steps.length : steps.some((s) => s.step === "done");
         const has = (step: string) => steps.some((s) => s.step === step);
-        return { ...r, steps, to: has("choosing") ? r.to : null, result: over ? (r.result === "failed" ? "failed" : "done") : "running" };
+        return { ...r, steps, to: has(returned(r) ? "rerouting" : "choosing") ? r.to : null, result: over ? (r.result === "failed" ? "failed" : "done") : "running" };
       });
       const workers = names.map((name): Worker => {
-        const mine = recoveries.filter((r) => r.from === name && r.steps.length > 0 && !byHand(r) && ending(r) !== "called off");
+        const mine = recoveries.filter((r) => r.from === name && r.steps.length > 0 && !byHand(r) && ending(r) !== "called off" && !(returned(r) && r.steps.some((s) => s.step === "rerouting")));
         const cut = name === recovery.from && options.cut !== undefined && clock >= options.cut;
         if (!mine.length) return { name, health: "alive", power: cut ? "off" : "on", last_heard_at: null };
         return { name, health: "dead", power: mine.some((r) => r.steps.some((s) => s.step === "choosing")) ? "off" : "unknown", last_heard_at: null };

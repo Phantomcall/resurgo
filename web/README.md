@@ -33,7 +33,7 @@ For the live pages without a cluster, use the sample status API instead of the t
 
 ```bash
 npm run api            # a power cut every 40 seconds, with the times of a real one
-npm run api -- stuck   # also: two, broken, back, restart, hand, stopped, twins, blind, calm, empty, many
+npm run api -- stuck   # also: two, broken, back, restart, both, hand, stopped, twins, blind, calm, empty, many
 ```
 
 `npm run build` writes `dist/`. Any web server can host it. The Evidence page and the recorded power cut work with no cluster at all. For the live pages, that server must also pass `/v1` on to the status API.

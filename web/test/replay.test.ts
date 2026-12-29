@@ -43,6 +43,18 @@ test("a replay of a server that came back ends with everything where it was", ()
   assert.deepEqual([together([lost, off], off.id).map((r) => r.id), together([lost, off], "lost")], [[off.id], []]);
 });
 
+test("a machine that went back to its own server is there at the end of the replay, and that server runs again", () => {
+  const home: Recovery = { ...recorded[0]!, to: "worker-0" }, film = script(together([home], home.id), { workers: ["worker-0", "worker-1"] });
+  const said = (t: number) => tell(film.live(t), film.now(t), film.now(t), film.ages);
+  // The record keeps only the last choice. When Lifeline made it, and what the other server did, isn't known.
+  assert.match(said(film.marks[4]! + 0.1).detail, /worker-0 is off for certain, .* can start on a healthy server/);
+  const end = film.live(film.length).status!;
+  assert.deepEqual(end.workers.map((w) => [w.name, w.health, w.power]), [["worker-0", "alive", "on"]]);
+  assert.deepEqual([end.machines[0]!.worker, end.machines[0]!.state], ["worker-0", "protected"]);
+  assert.equal(said(film.length).head, "shop-0 is back, with its memory.");
+  assert.equal(facts({ live: film.live(film.length), now: film.now(film.length), ages: false, down: false }).power, "on");
+});
+
 test("machines that lost the same server are replayed together", () => {
   const [first, second] = recorded as [Recovery, Recovery];
   const later = { ...first, id: "later", steps: first.steps.map((s) => ({ ...s, at: s.at + 3_600_000 })) };
