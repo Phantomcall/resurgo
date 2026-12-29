@@ -2,7 +2,7 @@
 
 Lifeline takes a snapshot of a machine every 5 seconds. That slows the service down, and here is how much. `quorum cost` measured it on `quorum-lab` on 29 December, with code `a8f60cf`. Nothing was broken, and the report skips this folder.
 
-**At full speed, the service takes 21 to 23% fewer writes with Resurgo.** In strict mode it is far slower, because every reply waits for a snapshot.
+**At full speed, a new service takes 21 to 23% fewer writes with Resurgo, measured over 30 seconds.** The loss grows as the service holds more: in a longer test, with snapshots alone, it was 44%. [Why](#why-it-stays-slower-and-why-the-loss-grows) is below. In strict mode it is far slower, because every reply waits for a snapshot.
 
 | Clients | Case | Writes a second | Lowest to highest | Change | Usual reply | 1 in 100 is slower than |
 |---|---|---|---|---|---|---|
@@ -17,6 +17,7 @@ Each number is the middle one of three rounds, 30 seconds each. `target/release/
 
 - **The clients never pause here.** A service that isn't busy all the time notices less: it only has to wait a little longer now and then.
 - **The slow host doesn't explain it.** Compared round by round, the loss is 21 to 25%. With the same number of clients, the slowest measurement without Resurgo was still much faster than the fastest one with it.
+- **Some waits aren't ours.** Also without Resurgo, all clients once waited 0.3 to 0.6 seconds in each measurement. It always came after about 57,344 or 114,688 writes, which is when the service's table is full and doubles its size.
 - **More clients help in strict mode.** All replies that wait for the same snapshot go out together.
 
 ## Where the lost writes go
@@ -31,14 +32,34 @@ A snapshot takes about 0.2 seconds, which is only 4% of the time. The rest of th
 
 - **The service nearly stops for a moment.** In the first 0.1 seconds after a snapshot is ready, it takes 92% fewer writes with 8 clients. With 64, it takes hardly any.
 - **Then it stays slower.** With 64 clients it is back at full speed after about 4 seconds. With 8 it is still about 16% slower when the next snapshot begins.
-- **We don't know yet why.** It would fit that the machine has to copy data when it changes it for the first time after a snapshot. We haven't tested that.
+
+## Why it stays slower, and why the loss grows
+
+We tested this later the same evening, with single snapshots at known times and without Lifeline.
+
+- **The first change to a piece of memory is slow after a snapshot.** For one page of 4 KB, it takes about 0.22 ms instead of 0.001 ms. After that, the same page is fast again. A copy of only the disk had no lasting effect, so the memory is the reason.
+- **So the loss depends on how much memory the service touches.** Ours looks up every write in a table that holds all earlier ones, and that is spread over more and more pages. One snapshot cost 16% in the next 5 seconds when the service held 22,000 writes, and 36% when it held 99,000. In a program whose memory didn't grow, the second snapshot cost the same as the first.
+- **The 18 measurements show it too.** This is the loss in each quarter of their 35 seconds, warm-up included. With 64 clients it is less clear:
+
+| Clients | First quarter | Second | Third | Last |
+|---|---|---|---|---|
+| 8 | 9% | 17% | 29% | 32% |
+| 64 | 18% | 17% | 27% | 21% |
+
+**Snapshots half as often hardly help.** We ran one service for more than 4 minutes, and changed the time between its snapshots on the way:
+
+| Clients | Without snapshots | Every 5 seconds | Every 10 seconds |
+|---|---|---|---|
+| 8 | 2,183 | 1,212 (-44%) | 1,294 (-41%) |
+| 64 | 4,973 | 2,780 (-44%) | 3,197 (-36%) |
+
+Each number is the average of two parts of 30 seconds. After 10 seconds, the service often hasn't recovered from the last snapshot yet, and a crash could lose up to twice as much work.
 
 ## What this doesn't show
 
-- **Other intervals.** With 10 seconds between snapshots, the first row should be about half as much. We can't say that about the second one. And a crash would lose up to twice as much work.
+- **A service that has run for hours.** Our longest test took 4 minutes. We don't know where the loss stops growing.
 - **Other services.** This is our demo service, on a machine with 1 CPU and 512 MB, with writes of 64 bytes.
 - **Lifeline without snapshots.** "With Resurgo" is both together, so its own share isn't known.
-- **One longer wait.** Also without Resurgo, some clients once waited 0.3 to 0.6 seconds in each measurement. We don't know where that comes from.
 
 ## What we checked beside Quorum
 
@@ -49,4 +70,4 @@ A snapshot takes about 0.2 seconds, which is only 4% of the time. The rest of th
 - **The check can fail.** We damaged copies in six ways, such as one missing write among 51,760 or a changed number. It noticed all six.
 - **Nothing was left behind** in the cluster.
 
-The raw call logs, `history.jsonl`, are up to 28 MB each. They aren't in git, but on our test server.
+The raw call logs, `history.jsonl`, are up to 28 MB each. They aren't in git, but on our test server. The files of the later tests aren't in git either.
