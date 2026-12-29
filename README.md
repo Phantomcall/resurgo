@@ -123,6 +123,8 @@ It lost its last 3.0 s of work. Strict mode prevents that, and it was off.
 
 Afterwards it removes what it made and turns worker-0 on again. The run stays in `results/`. To cut the power at the same moment as in a saved run, end the command with `-- replay r-20261228-184656` instead. If the cluster isn't ready, Quorum says why and changes nothing. [Its own page](crates/quorum/README.md) explains how it judges.
 
+To watch it live, end the command with `-- demo` instead. That is the same power cut in strict mode, and each second it shows how many writes are confirmed and whether the service answers.
+
 ### Protect a machine
 
 This is a recovery by hand, one step at a time, on the same host and with the same tools. Start from the root of this repository.
