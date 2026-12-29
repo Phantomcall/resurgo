@@ -1,0 +1,81 @@
+{
+  "id": "rec_1798541938140",
+  "machine": "r-20261229-105812",
+  "from": "worker-0",
+  "to": "worker-1",
+  "point": "pnt_d794dbe6b32e3f5661b9",
+  "result": "done",
+  "reason": null,
+  "steps": [
+    {
+      "step": "suspected",
+      "at": "2026-12-29T10:58:55.644775955Z"
+    },
+    {
+      "step": "fencing",
+      "at": "2026-12-29T10:58:58.142005543Z"
+    },
+    {
+      "step": "choosing",
+      "at": "2026-12-29T10:58:58.178975737Z"
+    },
+    {
+      "step": "retiring",
+      "at": "2026-12-29T10:58:58.185441918Z"
+    },
+    {
+      "step": "restoring",
+      "at": "2026-12-29T10:58:58.216132641Z"
+    },
+    {
+      "step": "rerouting",
+      "at": "2026-12-29T10:58:59.378010982Z"
+    },
+    {
+      "step": "done",
+      "at": "2026-12-29T10:58:59.968589978Z"
+    }
+  ],
+  "request": null,
+  "only_point": null,
+  "old": {
+    "id": "mch_9d4334a26d18daa0362f",
+    "name": "r-20261229-105812",
+    "labels": {
+      "resurgo/protect": "true"
+    },
+    "tags": [],
+    "worker": "worker-0",
+    "phase": "Running",
+    "nets": [
+      {
+        "name": "eth0",
+        "names": []
+      }
+    ],
+    "memory": 536870912,
+    "called_off": null
+  },
+  "ids": [
+    "mch_9d4334a26d18daa0362f"
+  ],
+  "ports": [
+    {
+      "id": "prt_da6728b6526e300e94c8",
+      "net": "eth0",
+      "port": 8080,
+      "tcp": true
+    }
+  ],
+  "tried": [],
+  "new_machine": "mch_f1d1670e5a71b3f34b21",
+  "may_retry": false,
+  "retired": true,
+  "refused": false,
+  "called_off": false,
+  "cuts": {
+    "worker-0": "2026-12-29T10:58:58.143917867Z"
+  },
+  "after_failure": false,
+  "restarted": false
+}

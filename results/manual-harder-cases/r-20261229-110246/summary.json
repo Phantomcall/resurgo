@@ -1,0 +1,30 @@
+{
+  "run": "r-20261229-110246",
+  "fault": "pause",
+  "then": "old-worker-returns",
+  "strict": false,
+  "seed": 4,
+  "commit": "657bab2d3b2f",
+  "fault_at": "2026-12-29T11:03:14.106287117Z",
+  "first_good_answer_ms": null,
+  "first_confirmed_write_ms": null,
+  "data_lost_ms": null,
+  "writes_confirmed": 1507,
+  "promises": {
+    "1": "not_run",
+    "2": "not_run",
+    "3": "not_run",
+    "4": "fail",
+    "5": "not_run"
+  },
+  "reasons": {
+    "1": "It is not known when the restored snapshot began.",
+    "2": "The power-off was never confirmed, so nothing shows which copy confirmed a write.",
+    "3": "The power-off was never confirmed, so nothing shows when the old copy ended.",
+    "4": "The power-off was never confirmed, so no answer is known to come from a new copy.",
+    "5": "Strict mode was off."
+  },
+  "strange": [],
+  "recovery": null,
+  "result": "fail"
+}

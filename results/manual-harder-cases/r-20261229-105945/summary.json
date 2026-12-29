@@ -1,0 +1,30 @@
+{
+  "run": "r-20261229-105945",
+  "fault": "power",
+  "then": "lifeline-dies",
+  "strict": false,
+  "seed": 9,
+  "commit": "657bab2d3b2f",
+  "fault_at": "2026-12-29T11:00:16.117220869Z",
+  "first_good_answer_ms": 13630,
+  "first_confirmed_write_ms": 13734,
+  "data_lost_ms": 1154,
+  "writes_confirmed": 810,
+  "promises": {
+    "1": "pass",
+    "2": "pass",
+    "3": "pass",
+    "4": "pass",
+    "5": "not_run"
+  },
+  "reasons": {
+    "1": "All 202 writes confirmed before the snapshot are there, and the memory was kept.",
+    "2": "202 writes of the old copy survived, each with all the earlier ones of its client.",
+    "3": "The new copy has all 595 writes confirmed after the power-off. The old worker came back without a machine, and no other copy took 1 write sent to the old address.",
+    "4": "The first good answer came 13.7 s after the fault.",
+    "5": "Strict mode was off."
+  },
+  "strange": [],
+  "recovery": "rec_1798542028954",
+  "result": "pass"
+}
