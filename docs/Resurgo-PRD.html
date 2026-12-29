@@ -1,5 +1,5 @@
 <!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Resurgo PRD</title><style>
-@page{size:A4;margin:17mm 17mm 16mm;@bottom-left{content:"Resurgo PRD, version 3.4";font:8pt "Noto Sans",sans-serif;color:#666}@bottom-right{content:counter(page) " / " counter(pages);font:8pt "Noto Sans",sans-serif;color:#666}}
+@page{size:A4;margin:17mm 17mm 16mm;@bottom-left{content:"Resurgo PRD, version 3.5";font:8pt "Noto Sans",sans-serif;color:#666}@bottom-right{content:counter(page) " / " counter(pages);font:8pt "Noto Sans",sans-serif;color:#666}}
 *{box-sizing:border-box}body{font:9.7pt/1.48 "Noto Sans","Open Sans","DejaVu Sans",sans-serif;color:#1d2526;margin:0}
 h1{font-size:25pt;line-height:1.15;margin:0 0 2mm;letter-spacing:-.3pt}h2{font-size:14.5pt;margin:9mm 0 2.5mm;color:#0d4f4a;break-after:avoid}
 h3{font-size:10.6pt;margin:5mm 0 1.5mm;break-after:avoid}p{margin:0 0 2.5mm}ul,ol{margin:0 0 3mm;padding-left:5.5mm}li{margin-bottom:1mm}
@@ -10,7 +10,7 @@ code,pre{font-family:"Noto Sans Mono","DejaVu Sans Mono",monospace}code{font-siz
 a{color:#0d5f8a;text-decoration:none}ul.c{list-style:none;padding-left:0}.id{white-space:nowrap;font-weight:600}svg{width:100%;display:block;margin:1mm 0 4mm;break-inside:avoid}svg text{font-family:"Noto Sans",sans-serif;fill:#1d2526}
 </style></head><body>
 <h1>Resurgo: product requirements</h1>
-<p class="sub">For David, Jason, Isaac and Patrick. Version 3.4, 29 December 2026. Entry for the virtax holiday hackathon, which closes on Saturday 2 January 2027 at 23:59 CET (the same time in Lagos).</p>
+<p class="sub">For David, Jason, Isaac and Patrick. Version 3.5, 29 December 2026. Entry for the virtax holiday hackathon, which closes on Saturday 2 January 2027 at 23:59 CET (the same time in Lagos).</p>
 <div class="box"><p><b>In one sentence:</b> when a virtax server dies, Resurgo brings its machines back on another server with their memory intact, and proves it with real power cuts.</p>
 <ul><li><b>The core idea works.</b> On 26 December we cut the power to a real virtax server three times. Each time its machine came back on another server with its memory intact, in 10 to 16 seconds.</li>
 <li><b>Almost everything is built.</b> Lifeline brings machines back by itself after real power cuts. The demo service, strict mode, the status API, the control room and the report generator work too. Quorum makes and judges whole runs with all three faults, with and without strict mode, and <code>quorum demo</code> shows one live. Still to come: the 40 final runs and the video.</li>
@@ -22,8 +22,8 @@ a{color:#0d5f8a;text-decoration:none}ul.c{list-style:none;padding-left:0}.id{whi
 <tr><td><b>Isaac</b></td><td>Rust</td><td><b>Quorum:</b> test cluster, power control, faults, checker, replay</td></tr>
 <tr><td><b>Patrick</b></td><td>UI/UX design, front end, Rust</td><td><b>Control room and evidence:</b> live interface, terminal output, report generator, README, video</td></tr></tbody></table>
 
+<p><b>What changed in 3.5:</b> the build from nothing (Q1) and the harder cases (Q8) are done. Promise 4 now names its limit: 30 seconds.</p>
 <p><b>What changed in 3.4:</b> we checked the rivals again. Aegis-VX now recovers from stopped servers by itself (section 2). Resurgo also passed four runs on virtax 0.1.26, but we stay on 0.1.23.</p>
-<p><b>What changed in 3.3:</b> Quorum is ready for the final runs. It can cause all three faults and test strict mode. It also checks that the old worker was off before the new copy started. A pause misses our target for lost data (section 3).</p>
 <h2>1. Background</h2>
 <h3>The problem</h3>
 <p>Virtax runs virtual machines (“machines”) on servers (“workers”). When a worker dies, the virtax docs say its machines “can't be started on another worker”. They stay down until someone repairs the server, then restart from the beginning. Everything in memory is gone.</p>
@@ -102,7 +102,7 @@ a{color:#0d5f8a;text-decoration:none}ul.c{list-style:none;padding-left:0}.id{whi
 <tr><td><b>1. Bounded loss</b></td><td>Every write confirmed before the restored snapshot began is still there.</td><td>Compare confirmed writes with the data read back. <code>started_at</code> from <code>GET /memory</code> must also be the same as before the fault. If it changed, the machine restarted and lost its memory.</td></tr>
 <tr><td><b>2. No holes</b></td><td>If a write confirmed by the old copy survived, all of that client's earlier ones did too.</td><td>Look for gaps in each client's numbers, but only among writes that the old copy confirmed. After a pause, it can go on confirming writes until its power is cut. Clients carry on with higher numbers after a recovery, so a gap between the last surviving write and the first new one is normal.</td></tr>
 <tr><td><b>3. One copy</b></td><td>The old and new copies never both accept writes.</td><td>No confirmation from the old copy after power-off is confirmed. Also write directly to the old copy's address. The old worker must be off before the restore begins.</td></tr>
-<tr><td><b>4. Automatic return</b></td><td>The service answers again without human help, within the time we publish.</td><td>Time from the fault to the first good answer. A probe asks <code>GET /memory</code> every 200 ms and waits 1 second at most. <b>Only requests sent after power-off is confirmed count</b>, because after a pause the old copy can still answer until then. A run fails if there is no good answer within 30 seconds of the fault. The load clients wait up to 10 seconds, so their history shows a later time.</td></tr>
+<tr><td><b>4. Automatic return</b></td><td>The service answers again without human help, within 30 seconds of the failure.</td><td>Time from the fault to the first good answer. A probe asks <code>GET /memory</code> every 200 ms and waits 1 second at most. <b>Only requests sent after power-off is confirmed count</b>, because after a pause the old copy can still answer until then. A run fails if there is no good answer within 30 seconds of the fault. The load clients wait up to 10 seconds, so their history shows a later time.</td></tr>
 <tr><td><b>5. Strict mode</b></td><td>No confirmed write is ever lost when a worker dies.</td><td>Same as promise 1, but no loss is allowed.</td></tr></tbody></table>
 
 <h2>6. Who owns what</h2>
@@ -142,14 +142,14 @@ a{color:#0d5f8a;text-decoration:none}ul.c{list-style:none;padding-left:0}.id{whi
 <tr><td class="id">B7</td><td>Strict mode proxy.</td><td>10 power cuts under load with no confirmed write lost. Added delay is published.</td><td>Must</td></tr></tbody></table>
 <h3>Isaac: test cluster and Quorum</h3>
 <table><thead><tr><th style="width:8%">ID</th><th style="width:43%">Requirement</th><th>Done when</th><th style="width:10%">Priority</th></tr></thead><tbody>
-<tr><td class="id">Q1</td><td>One script builds the test cluster from nothing. A first version is in <code>scripts/</code>.</td><td>A teammate runs it on another computer without help.</td><td>Must</td></tr>
+<tr><td class="id">Q1</td><td>One script builds the test cluster from nothing: <code>scripts/build.sh</code>. <b>Done on 29 December</b>, by Patrick on another server, with only the README.</td><td>A teammate runs it on another computer without help.</td><td>Must</td></tr>
 <tr><td class="id">Q2</td><td>Power control: off, on and status for each worker.</td><td>Status reports “off” only when the server's process is really gone.</td><td>Must</td></tr>
 <tr><td class="id">Q3</td><td>Three faults: power cut, network cut and paused worker program.</td><td>Each runs from one command, and its exact time is logged.</td><td>Must</td></tr>
 <tr><td class="id">Q4</td><td>Checker for promises 1 to 4, and 5 when strict mode is on.</td><td>It catches deliberately broken histories: a lost write, a hole, two copies and a late return.</td><td>Must</td></tr>
 <tr><td class="id">Q5</td><td>Save every run, and replay one by its id.</td><td><code>quorum replay &lt;id&gt;</code> repeats the same faults at the same offsets.</td><td>Must</td></tr>
 <tr><td class="id">Q6</td><td>One command for the judged scenario.</td><td><code>quorum demo</code> runs load, power cut, recovery and check, then prints pass or fail.</td><td>Must</td></tr>
 <tr><td class="id">Q7</td><td>Measure what snapshots cost.</td><td>Throughput with and without Resurgo, in <code>results/</code>.</td><td>Should</td></tr>
-<tr><td class="id">Q8</td><td>Harder cases: a second failure during recovery, and the old worker returning mid-recovery.</td><td>Promise 3 holds in both.</td><td>Should</td></tr></tbody></table>
+<tr><td class="id">Q8</td><td>Harder cases: a second failure during recovery, and the old worker returning mid-recovery. <b>Done on 29 December</b>, with ten runs in <code>results/manual-harder-cases/</code>.</td><td>Promise 3 holds in both.</td><td>Should</td></tr></tbody></table>
 <h3>Patrick: control room and evidence</h3>
 <table><thead><tr><th style="width:8%">ID</th><th style="width:43%">Requirement</th><th>Done when</th><th style="width:10%">Priority</th></tr></thead><tbody>
 <tr><td class="id">U1</td><td>Visual design for the control room: layout, type, colour, and every state (protected, recovering, failed, no data, disconnected).</td><td>The team agrees the main screen before it is built. State is never shown by colour alone.</td><td>Must</td></tr>

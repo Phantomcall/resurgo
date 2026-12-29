@@ -57,7 +57,7 @@ The promises are quoted from section 5 of the PRD. The last column is how the ju
 | **1. Bounded loss.** Every write confirmed before the restored snapshot began is still there. | One of those writes is missing or has the wrong text. Or `started_at` from `GET /memory` changed, so the machine restarted and lost its memory. |
 | **2. No holes.** If a write confirmed by the old copy survived, all of that client's earlier ones did too. | A write confirmed by the old copy survived, but an earlier one from the same client did not |
 | **3. One copy.** The old and new copies never both accept writes. | A write that was sent after the old copy's power was off is confirmed but missing, so another copy took it. That includes writes that we send straight to the old address. Or the old worker runs a machine again once it is back. Or Lifeline began to restore while the old worker was still on. |
-| **4. Automatic return.** The service answers again without human help, within the time we publish. | There is no good answer within 30 seconds of the fault. Only requests sent after the power-off was confirmed count. |
+| **4. Automatic return.** The service answers again without human help, within 30 seconds of the failure. | There is no good answer within 30 seconds of the fault. Only requests sent after the power-off was confirmed count. |
 | **5. Strict mode.** No confirmed write is ever lost when a worker dies. | Any confirmed write is missing. Checked only when strict mode is on. |
 
 A run passes only if every promise that applies passes and nothing is **strange**: damage in the service's log that no promise is about. That is a write stored twice, a missing index, a wrong text, a write that nobody sent, or an index that the client wasn't told.
