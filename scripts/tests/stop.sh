@@ -21,4 +21,6 @@ expect fails  "STOPPED in 1-servers.sh. Left of 6: 0, in time"  "a lost connecti
 expect fails  "STOPPED in 1-servers.sh. Left of 6: 0, in time"  "somebody kills only build.sh" stop_build 1-servers.sh TERM build.sh
 expect fails  "STOPPED in 3-gate1.sh. Left of 6: 0, in time"    "Ctrl-C during the test" stop_build 3-gate1.sh INT all
 expect fails  "GATE 1 FAILED"                          "then the test's own log says so too" stop_build 3-gate1.sh INT all
-expect fails  "Waiting for: bash"                      "something that takes a moment to stop" stop_build 1-servers.sh TERM build.sh "bash -c 'trap \"\" TERM; sleep 2; :' &"
+# It goes on until build.sh has said so. With a fixed time, this failed on a busy computer.
+expect fails  "Waiting for: bash"                      "something that takes a moment to stop" stop_build 1-servers.sh TERM build.sh \
+  "OUT=\$OUT bash -c 'trap \"\" TERM; for i in {1..200}; do grep -qs Waiting \$OUT/out && break; sleep 0.1; done' &"
