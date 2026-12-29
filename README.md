@@ -51,12 +51,12 @@ Quorum checks each promise on every run that it applies to.
 | 4. Automatic return | The service answers again without human help, within the time we publish. |
 | 5. Strict mode | No confirmed write is ever lost when a worker dies. |
 
-In normal mode, work done since the last snapshot is lost. After a power cut or a network cut, that was 2 to 3 s in our four runs. If only virtax's program stops, the old copy goes on until Lifeline turns its worker off, and [about 17 s were lost](crates/quorum/README.md#what-we-found-out). Strict mode closes that gap: a small proxy holds each reply until a snapshot that covers it is safe in shared storage. Replies are slower, but nobody is told "saved" about something that could still be lost.
+In normal mode, work done since the last snapshot is lost. After a power cut or a network cut, that was 1 to 5.2 s in our ten runs. If only virtax's program stops, the old copy goes on until Lifeline turns its worker off, and [13 to 19 s were lost in our five runs](crates/quorum/README.md#what-we-found-out). Strict mode closes that gap: a small proxy holds each reply until a snapshot that covers it is safe in shared storage. Replies are slower, but nobody is told "saved" about something that could still be lost.
 
 ## Results
 
 <!-- results: written by `cargo run -p resurgo-report`, don't edit by hand -->
-No counted runs yet. Only runs made after the code freeze (30 December 2026, 19:00 UTC) count. 20 runs made before it are in `results/`.
+No counted runs yet. Only runs made after the code freeze (30 December 2026, 19:00 UTC) count. 30 runs made before it are in `results/`.
 <!-- end of results -->
 
 Every number in this section comes from a saved run in [`results/`](results/). Failed runs are listed, not removed.
