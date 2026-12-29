@@ -64,3 +64,29 @@ fn without_a_power_off_nothing_returned() {
     run.probes.push(probed((499, 500), Some("10:00")));
     assert_eq!(said(&run), "fail: The power-off was never confirmed, so no answer is known to come from a new copy.");
 }
+
+/// When both workers are off, there is nowhere to go until a person turns one on. The time says nothing then, but the run
+/// can still show that the other promises were kept.
+#[test]
+fn a_return_that_needed_a_person_is_not_judged() {
+    for (end, seconds) in [(499, "29.9"), (900, "70.0")] {
+        let mut run = back_at(at(end));
+        run.helped = true;
+        let why = "Both workers were off, so a person had to turn one on.";
+        let judged = judge(&run);
+        assert_eq!(said(&run), format!("not_run: {why} The first good answer came {seconds} s after the fault."));
+        assert!(judged.passed, "{judged:#?}");
+    }
+    let mut run = back_at(at(499));
+    run.helped = true;
+    run.probes.truncate(3);
+    assert_eq!(said(&run), "fail: There was no good answer, not even after a person had turned a worker on.");
+    // The promise doesn't apply here, but a service that never came back is no good run.
+    assert_eq!(failed(&run), ["automatic return"]);
+    assert!(!judge(&run).passed);
+    // Only this promise is left out.
+    let mut run = back_at(at(499));
+    run.helped = true;
+    run.returned = None;
+    assert!(!judge(&run).passed);
+}

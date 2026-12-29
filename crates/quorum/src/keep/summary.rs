@@ -9,6 +9,7 @@ use serde::Serialize;
 use super::folder::Folder;
 use super::load::Saved;
 use crate::judge::{Judgement, Outcome};
+use crate::run::harder::Event;
 use crate::run::plan::Fault;
 
 /// The format is a shared contract, in section 8 of the PRD. Tell the others before you change it.
@@ -16,6 +17,9 @@ use crate::run::plan::Fault;
 struct Summary<'a> {
     run: &'a str,
     fault: Fault,
+    /// The second event of a harder case. The report never sees one of those.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    then: Option<Event>,
     strict: bool,
     seed: u64,
     commit: &'a str,
@@ -40,6 +44,7 @@ pub(super) fn save(folder: &Folder, saved: &Saved, judged: &Judgement) -> Result
     let summary = Summary {
         run: &plan.run,
         fault: plan.fault,
+        then: plan.second.map(|second| second.event),
         strict: plan.strict,
         seed: plan.seed,
         commit: &plan.commit,

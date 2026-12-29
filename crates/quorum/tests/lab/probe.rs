@@ -80,6 +80,7 @@ fn the_load_clients_history_is_whole() {
         worker: "worker-0".into(),
         fault_after_ms: 10_000,
         load: Load { clients: 3, timeout_ms: 5_000, pause_ms: 5, value_bytes: 64 },
+        second: None,
         replay_of: None,
     };
     let out = folder.path().join("history.jsonl");

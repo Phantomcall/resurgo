@@ -14,9 +14,10 @@ use resurgo_quorum::keep::Folder;
 use resurgo_quorum::lab::Lab;
 use resurgo_quorum::run::complain::{advise, complain};
 use resurgo_quorum::run::ended::{self, Ended};
+use resurgo_quorum::run::harder::{Event, Second};
 use resurgo_quorum::run::limits::Limits;
 use resurgo_quorum::run::plan::{Fault, Plan};
-use resurgo_quorum::run::{Quorum, name, replay, say, tested};
+use resurgo_quorum::run::{Quorum, name, replay, say, shown, tested};
 use resurgo_quorum::watch::ProxyPlace;
 
 #[derive(Parser)]
@@ -48,10 +49,13 @@ enum Command {
     Run {
         #[arg(long)]
         fault: Fault,
+        /// What else goes wrong, in the middle of the recovery. Such a run is saved apart, and never counted.
+        #[arg(long)]
+        then: Option<Event>,
         /// Confirm no write before a snapshot has it. Then none that was confirmed may be lost.
         #[arg(long)]
         strict: bool,
-        /// Decides when the fault comes. The same seed always gives the same moment. Any if not given.
+        /// Decides when each thing goes wrong. The same seed always gives the same moments. Any if not given.
         #[arg(long)]
         seed: Option<u64>,
     },
@@ -67,7 +71,7 @@ enum Command {
 async fn main() -> ExitCode {
     let Arguments { places, command } = Arguments::parse();
     let done = match command {
-        Command::Run { fault, strict, seed } => run(places, fault, strict, seed).await,
+        Command::Run { fault, then, strict, seed } => run(places, fault, then, strict, seed).await,
         Command::Demo => demo(places).await,
         Command::Replay { run } => replay(places, &run).await,
         Command::Clean { run } => {
@@ -82,8 +86,8 @@ async fn main() -> ExitCode {
     code.into()
 }
 
-async fn run(places: Places, fault: Fault, strict: bool, seed: Option<u64>) -> Result<u8> {
-    make_new(&places.quorum()?, fault, strict, seed).await
+async fn run(places: Places, fault: Fault, then: Option<Event>, strict: bool, seed: Option<u64>) -> Result<u8> {
+    make_new(&places.quorum()?, fault, then, strict, seed).await
 }
 
 async fn demo(places: Places) -> Result<u8> {
@@ -92,15 +96,16 @@ async fn demo(places: Places) -> Result<u8> {
     println!("for real. The service has to come back by itself, with every write that it");
     println!("confirmed. This takes about a minute and a half, and more the first time, to");
     println!("build the programs.");
-    make_new(&quorum, Fault::Power, true, None).await
+    make_new(&quorum, Fault::Power, None, true, None).await
 }
 
-async fn make_new(quorum: &Quorum, fault: Fault, strict: bool, seed: Option<u64>) -> Result<u8> {
+async fn make_new(quorum: &Quorum, fault: Fault, then: Option<Event>, strict: bool, seed: Option<u64>) -> Result<u8> {
     // Small enough to type, and for programs that keep numbers as fractions.
     let seed = seed.unwrap_or_else(|| RandomState::new().hash_one(0) % 1_000_000);
+    // Before anything is built, because a wrong word is known at once.
+    let second = then.map(|event| Second::new(event, fault, seed)).transpose()?;
     let commit = version(quorum)?;
-    let plan = Plan::new(name::new(), fault, strict, seed, commit);
-    make(quorum, &plan).await
+    make(quorum, &Plan { second, ..Plan::new(name::new(), fault, strict, seed, commit) }).await
 }
 
 async fn replay(places: Places, run: &str) -> Result<u8> {
@@ -128,7 +133,8 @@ async fn make(quorum: &Quorum, plan: &Plan) -> Result<u8> {
     let mut passed = verdict.and_then(|judged| show(quorum, plan, &judged));
     // If something is left in the cluster, that has to go first, and it is said below.
     if left.is_none() {
-        let again = format!("try again. Nothing is left in the cluster. What was saved is in results/{}", plan.run);
+        let place = Folder::open(&quorum.root, &plan.run)?.place(&quorum.root);
+        let again = format!("try again. Nothing is left in the cluster. What was saved is in {place}");
         passed = passed.map_err(|error| advise(error, &again));
     }
     if let Err(error) = &passed {
@@ -143,6 +149,11 @@ async fn make(quorum: &Quorum, plan: &Plan) -> Result<u8> {
 
 /// Shows the verdict. `true` if every promise was kept.
 fn show(quorum: &Quorum, plan: &Plan, judged: &Judgement) -> Result<bool> {
+    if plan.second.is_some() {
+        let place = Folder::open(&quorum.root, &plan.run)?.place(&quorum.root);
+        print!("\n{}", shown::screen(plan, judged, &place));
+        return Ok(judged.passed);
+    }
     let shown = resurgo_report::one(&quorum.root, &plan.run, resurgo_report::CODE_FREEZE.parse()?);
     let shown = shown.map_err(|problems| {
         let problems: Vec<_> = problems.iter().map(ToString::to_string).collect();

@@ -44,6 +44,14 @@ impl Program {
         anyhow::anyhow!("{} ended by itself ({status})", self.name)
     }
 
+    /// Ends it at once, as a crash would. An error if it had ended by itself before.
+    pub(super) async fn kill(&mut self) -> Result<()> {
+        if let Some(status) = self.ended()? {
+            return Err(self.ended_by_itself(status));
+        }
+        self.child.kill().await.with_context(|| format!("cannot kill {}", self.name))
+    }
+
     /// Asks it to stop, and kills it if it hasn't after `limit`. It is gone in any case, and an error says what was
     /// wrong with it.
     pub(super) async fn stop(mut self, limit: Duration) -> Result<()> {

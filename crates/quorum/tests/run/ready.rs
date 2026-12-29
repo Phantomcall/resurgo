@@ -3,6 +3,8 @@
 use std::fs;
 use std::time::{Duration, Instant};
 
+use resurgo_quorum::run::harder::{Event, Second};
+use resurgo_quorum::run::plan::Fault;
 use serde_json::json;
 
 use crate::cluster::{Cluster, Flaw, Now};
@@ -78,6 +80,15 @@ fn everything_that_is_wrong_is_told_at_once() {
              Next: remove machines, disks and points that nobody needs. This shows how full it is: vx cluster pool",
         ]
     );
+}
+
+/// `--then new-worker-dies` cuts the power of the other worker too. Everything else leaves the machines there alone.
+#[test]
+fn a_run_that_cuts_both_workers_needs_both_for_itself() {
+    let mut cluster = Cluster::new(Flaw::None);
+    cluster.plan.second = Some(Second::new(Event::NewWorkerDies, Fault::Power, 7).unwrap());
+    let what = "- worker-1 already runs 1 of somebody's machines, and the fault would hit them";
+    assert_eq!(refused(&cluster), [format!("{what}\n  Next: ask whose they are. This shows them: vx machine list")]);
 }
 
 /// A second Lifeline would work on the same machine, and a second Quorum would cut the same worker. A strict proxy is

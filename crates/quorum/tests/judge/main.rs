@@ -3,6 +3,8 @@
 
 mod automatic_return;
 mod bounded_loss;
+mod called_off;
+mod late_attempt;
 mod no_holes;
 mod numbers;
 mod one_copy;

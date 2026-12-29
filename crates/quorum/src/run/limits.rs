@@ -10,6 +10,10 @@ pub struct Limits {
     pub snapshot: Duration,
     /// For the recovery, from the fault on. It is longer than the 30 seconds of promise 4, so that a late one is seen.
     pub recovery: Duration,
+    /// How long a Lifeline that was killed is away. Whatever starts it again needs about that.
+    pub away: Duration,
+    /// How long both workers are off, before somebody turns one on.
+    pub nobody: Duration,
     /// How long the new copy is watched before the old worker is turned on again.
     pub settle: Duration,
     /// For the old worker to start, until virtax calls it healthy.
@@ -36,6 +40,8 @@ impl Default for Limits {
             service: Duration::from_secs(120),
             snapshot: Duration::from_secs(60),
             recovery: Duration::from_secs(60),
+            away: Duration::from_secs(1),
+            nobody: Duration::from_secs(5),
             settle: Duration::from_secs(5),
             worker: Duration::from_secs(180),
             returned: Duration::from_secs(10),

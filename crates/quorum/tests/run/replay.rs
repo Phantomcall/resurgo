@@ -1,6 +1,7 @@
 //! `quorum replay`: a new run that repeats a saved one.
 
 use resurgo_quorum::keep::{Folder, load};
+use resurgo_quorum::run::harder::{Event, Moment, Second};
 use resurgo_quorum::run::plan::{Load, Plan, fault_after_ms};
 use resurgo_quorum::run::replay;
 use tokio::runtime::Runtime;
@@ -43,6 +44,8 @@ fn only_the_name_and_the_version_are_new() {
     old.strict = true;
     old.worker = "worker-1".into();
     old.load = Load { clients: 3, timeout_ms: 700, pause_ms: 80, value_bytes: 48 };
+    // Not what the seed gives either.
+    old.second = Some(Second { event: Event::LifelineDies, once: Moment::Rerouting, after_ms: 999 });
     let new = replay::plan(&old, "r-2".into(), "6a98036d6b92".into());
     let expected =
         Plan { run: "r-2".into(), commit: "6a98036d6b92".into(), replay_of: Some(OLD.into()), ..old.clone() };
@@ -56,6 +59,10 @@ fn another_version_is_pointed_out() {
     let old = old();
     let same = format!("this repeats {OLD}: the same fault on worker-0, 1.200 s after the load begins");
     assert_eq!(replay::about(&old, &replay::plan(&old, "r-2".into(), old.commit.clone())), same);
+    let harder = Second { event: Event::LifelineDies, once: Moment::Rerouting, after_ms: 100 };
+    let harder = Plan { second: Some(harder), ..old.clone() };
+    let again = replay::plan(&harder, "r-2".into(), old.commit.clone());
+    assert_eq!(replay::about(&harder, &again), format!("{same}, and then the same second event"));
     let new = replay::plan(&old, "r-2".into(), "6a98036d6b92".into());
     let other = format!("{same}. But Resurgo is another version now: 6a98036d6b92, and it was 332681c0a1b2");
     assert_eq!(replay::about(&old, &new), other);

@@ -22,6 +22,9 @@ pub(super) fn check(evidence: &Evidence, writes: Option<&[Write]>) -> Verdict {
     if !writes.iter().any(|write| write.confirmed_ns < evidence.fault_ns) {
         return Verdict::not_run("No write was confirmed before the fault, so none could be lost.");
     }
+    if evidence.called_off {
+        return Verdict::pass(format!("Nothing was restored, and all {} confirmed writes are there.", writes.len()));
+    }
     let Some(snapshot) = evidence.snapshot_ns else {
         return Verdict::not_run(
             "It is not known when the restored snapshot began, so nothing shows that a write was at risk.",

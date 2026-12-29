@@ -50,8 +50,13 @@ pub fn judge(evidence: &Evidence) -> Judgement {
         strict_mode::check(evidence, writes),
     ];
     let strange = strange::find(evidence);
-    // Promise 5 applies only in strict mode.
-    let applies = if evidence.strict { &promises[..] } else { &promises[..4] };
-    let passed = strange.is_empty() && applies.iter().all(|promise| promise.outcome == Outcome::Pass);
+    // Promise 5 applies only in strict mode, and promise 4 only if nobody had to help.
+    let applies = |promise: usize| (promise != 4 || !evidence.helped) && (promise != 5 || evidence.strict);
+    let kept = |(promise, verdict): (usize, &Verdict)| match verdict.outcome {
+        Outcome::Pass => true,
+        Outcome::Fail => false,
+        Outcome::NotRun => !applies(promise),
+    };
+    let passed = strange.is_empty() && (1..).zip(&promises).all(kept);
     Judgement { promises, strange, numbers: numbers::measure(evidence, writes), passed }
 }

@@ -1,3 +1,3 @@
 #!/bin/bash
 # Stands in for scripts/link.
-exec "$(dirname "$(readlink -f "$0")")/ask" "$(cat "$CLUSTER_DIR/address")" link "$@"
+exec "${0%/*}/ask" "$(<"$CLUSTER_DIR/address")" link "$@"

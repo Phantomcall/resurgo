@@ -93,12 +93,13 @@ async fn cluster(lab: &Lab, plan: &Plan, limits: &Limits, wrong: &mut Wrong) -> 
             wrong.add(&what, "try again in a minute. It takes that long after a start");
         }
     }
-    // Afterwards, this worker has to come back without any machine. One of somebody else would look like an old copy.
-    let machines = lab.servers.machines(&plan.worker).await?;
-    if machines > 0 {
-        let what =
-            format!("{} already runs {machines} of somebody's machines, and the fault would hit them", plan.worker);
-        wrong.add(&what, "ask whose they are. This shows them: vx machine list");
+    // Afterwards, these have to come back without any machine. One of somebody else would look like an old copy.
+    for worker in plan.hits() {
+        let machines = lab.servers.machines(worker).await?;
+        if machines > 0 {
+            let what = format!("{worker} already runs {machines} of somebody's machines, and the fault would hit them");
+            wrong.add(&what, "ask whose they are. This shows them: vx machine list");
+        }
     }
     let (pool, host) = (free_in_pool(lab).await?, lab.host.free_bytes().await?);
     let needed = if plan.strict { limits.strict_pool_bytes } else { limits.pool_bytes };

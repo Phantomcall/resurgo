@@ -145,13 +145,13 @@ fn remove_machine(now: &mut Now, id: &str) -> Result<String, String> {
 pub const STARTING: Duration = Duration::from_millis(500);
 
 fn nodes(now: &mut Now) -> Value {
-    let since = now.on["worker-0"];
+    let since = now.on[&now.cut];
     if now.cut_ns > 0 && now.healthy_ns == 0 && since.is_some_and(|since| since.elapsed() > STARTING) {
         now.healthy_ns = now_ns();
     }
     let worker = |name: &str| {
         let heard = now.flaw != Flaw::WorkerSeemsDead || name != "worker-1";
-        let alive = heard && now.is_alive(name) && now.on[name].is_some_and(|since| since.elapsed() > STARTING);
+        let alive = heard && now.is_healthy(name);
         json!({ "kind": "worker", "name": name, "health": if alive { "alive" } else { "dead" } })
     };
     json!({ "members": [{ "kind": "control", "name": "ctl-0" }, worker("worker-0"), worker("worker-1")] })

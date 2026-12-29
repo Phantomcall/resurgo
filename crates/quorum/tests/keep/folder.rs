@@ -16,6 +16,18 @@ fn a_saved_run_is_never_written_over() {
     assert_eq!(found.read(Folder::SUMMARY).unwrap(), None);
 }
 
+/// The harder cases have a folder that the report skips. A run is found in either.
+#[test]
+fn a_harder_case_is_saved_apart() {
+    let root = tempfile::tempdir().unwrap();
+    let folder = Folder::create_harder(root.path(), "r-1").unwrap();
+    assert_eq!(folder.path(Folder::PLAN), root.path().join("results/manual-harder-cases/r-1/plan.json"));
+    let found = Folder::open(root.path(), "r-1").unwrap();
+    assert_eq!(found.place(root.path()), "results/manual-harder-cases/r-1");
+    Folder::create(root.path(), "r-2").unwrap();
+    assert_eq!(Folder::open(root.path(), "r-2").unwrap().place(root.path()), "results/r-2");
+}
+
 #[test]
 fn a_run_that_is_not_there_is_named() {
     let root = tempfile::tempdir().unwrap();

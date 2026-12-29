@@ -16,15 +16,16 @@ pub(super) fn old_until_ns(evidence: &Evidence) -> u64 {
     good.map(|probe| probe.start_ns).fold(evidence.fault_ns, u64::max)
 }
 
-/// The good answers of the new copy, each with its `started_at`.
+/// The good answers of the copy that goes on, each with its `started_at`.
 ///
-/// Only requests sent after the power-off was confirmed count. After a pause, the old copy can still answer until then.
+/// For the new copy, only requests sent after the power-off was confirmed count. After a pause, the old copy can still
+/// answer until then.
 pub(super) fn after(evidence: &Evidence) -> impl Iterator<Item = (&Probe, &str)> {
-    let sent_after = |probe: &&Probe| evidence.power_off_ns.is_some_and(|off| probe.start_ns > off);
+    let sent_after = |probe: &&Probe| evidence.one_copy_from_ns().is_some_and(|from| probe.start_ns > from);
     evidence.probes.iter().filter(sent_after).filter_map(|probe| Some((probe, probe.started_at.as_deref()?)))
 }
 
-/// How long after the fault the first good answer of the new copy came, in nanoseconds.
+/// How long after the fault the first good answer of that copy came, in nanoseconds.
 pub(super) fn first_good_ns(evidence: &Evidence) -> Option<u64> {
     after(evidence).map(|(probe, _)| probe.end_ns).min().map(|end| end.saturating_sub(evidence.fault_ns))
 }
