@@ -11,6 +11,7 @@ mod power;
 mod probe;
 mod servers;
 mod stand_in;
+mod suspicion;
 mod vx;
 
 /// The real demo service, as in the tests of the judge.

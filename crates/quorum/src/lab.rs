@@ -24,6 +24,14 @@ use std::path::Path;
 
 use anyhow::{Result, ensure};
 
+/// The cluster has no more than these two.
+pub const WORKERS: [&str; 2] = ["worker-0", "worker-1"];
+
+/// The one that a machine goes to when this worker dies.
+pub fn other_worker(worker: &str) -> &'static str {
+    if worker == WORKERS[0] { WORKERS[1] } else { WORKERS[0] }
+}
+
 pub struct Lab {
     pub vx: Vx,
     pub power: Power,

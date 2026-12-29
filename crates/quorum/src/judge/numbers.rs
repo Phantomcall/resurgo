@@ -10,7 +10,7 @@ use crate::history::{Answer, Call};
 pub struct Numbers {
     /// From the fault to the first good answer, measured as promise 4 says. `None` if there was none.
     pub first_good_answer_ms: Option<u64>,
-    /// From the fault to the first write that the new copy confirmed. `None` if there was none.
+    /// From the fault to the first write that the copy that goes on confirmed. `None` if there was none.
     pub first_confirmed_write_ms: Option<u64>,
     /// How much confirmed work was lost. `None` if it can't be measured.
     pub data_lost_ms: Option<u64>,
@@ -31,8 +31,9 @@ fn confirmed(evidence: &Evidence) -> impl Iterator<Item = &Call> {
 
 pub(super) fn measure(evidence: &Evidence, writes: Option<&[Write]>) -> Numbers {
     // A write that was sent earlier and confirmed later may still be the old copy's.
-    let of_new = confirmed(evidence).filter(|call| evidence.power_off_ns.is_some_and(|off| call.start_ns > off));
-    let first = of_new.map(|call| call.end_ns).min().map(|end| end.saturating_sub(evidence.fault_ns));
+    let from = evidence.one_copy_from_ns();
+    let after = confirmed(evidence).filter(|call| from.is_some_and(|from| call.start_ns > from));
+    let first = after.map(|call| call.end_ns).min().map(|end| end.saturating_sub(evidence.fault_ns));
     Numbers {
         first_good_answer_ms: answers::first_good_ns(evidence).map(ms),
         first_confirmed_write_ms: first.map(ms),

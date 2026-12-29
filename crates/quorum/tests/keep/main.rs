@@ -5,6 +5,7 @@ mod folder;
 mod outcome;
 mod plan;
 mod saved;
+mod second;
 
 /// The good runs that the judge is tested with, and the ways to break them.
 #[path = "../judge/run.rs"]

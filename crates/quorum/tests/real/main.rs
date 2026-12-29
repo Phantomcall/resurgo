@@ -115,7 +115,9 @@ fn record(end: End) -> Evidence {
         restoring_ns: None,
         snapshot_ns: Some(snapshot_ns),
         // Nobody looked at a kernel here, so only the writes can show the second copy.
-        returned: Some(Returned { back_ns, machines: 0 }),
+        returned: Some(Returned { back_ns, machines: 0, copies: None }),
+        called_off: false,
+        helped: false,
         calls,
         direct,
         probes,

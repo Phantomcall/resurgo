@@ -3,6 +3,7 @@
 
 use std::collections::{HashMap, HashSet};
 
+use super::writes::came_late;
 use crate::evidence::Evidence;
 use crate::history::Answer;
 use crate::stored::Stored;
@@ -26,6 +27,7 @@ pub(super) fn find(evidence: &Evidence) -> Vec<String> {
             Answer::Failed => {}
         }
     }
+    let late = came_late(evidence);
     let mut seen = HashSet::new();
     let mut due = 0;
     let kinds = [
@@ -37,7 +39,7 @@ pub(super) fn find(evidence: &Evidence) -> Vec<String> {
         kind("Stored, but nobody in this run can have written it", stored, |write| !possible.contains(&name(write))),
         kind("Stored with the wrong text", stored, |write| !write.intact),
         kind("Stored at another index than the client was told", stored, |write| {
-            told.get(&name(write)).is_some_and(|index| *index != write.index)
+            told.get(&name(write)).is_some_and(|index| *index != write.index) && !late.contains(&name(write))
         }),
     ];
     kinds.into_iter().flatten().collect()

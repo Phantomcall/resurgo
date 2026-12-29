@@ -44,7 +44,9 @@ fn run(strict: bool, calls: Vec<Call>, stored: Option<Vec<Stored>>) -> Evidence 
         // As in the real recovery that `tests/keep` saves with this run.
         restoring_ns: Some(29_852_979_473),
         snapshot_ns: Some(at(100)),
-        returned: Some(Returned { back_ns: at(500), machines: 0 }),
+        returned: Some(Returned { back_ns: at(500), machines: 0, copies: Some(1) }),
+        called_off: false,
+        helped: false,
         calls,
         // The second one was accepted by the new copy, because it has the old one's address.
         direct: vec![told("d", 1, (25, 26), 2), told("d", 2, (510, 511), 7)],

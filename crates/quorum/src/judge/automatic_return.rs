@@ -8,7 +8,18 @@ use crate::evidence::Evidence;
 const LIMIT_NS: u64 = 30_000_000_000;
 
 pub(super) fn check(evidence: &Evidence) -> Verdict {
-    match answers::first_good_ns(evidence) {
+    let first = answers::first_good_ns(evidence);
+    if evidence.helped {
+        // Then the time says how fast that person was. But the service has to come back all the same.
+        return match first {
+            Some(after) => Verdict::not_run(format!(
+                "Both workers were off, so a person had to turn one on. The first good answer came {} after the fault.",
+                seconds(after)
+            )),
+            None => Verdict::fail("There was no good answer, not even after a person had turned a worker on."),
+        };
+    }
+    match first {
         Some(after) if after <= LIMIT_NS => {
             return Verdict::pass(format!("The first good answer came {} after the fault.", seconds(after)));
         }

@@ -44,8 +44,10 @@ pub enum Flaw {
     LifelineCrashes,
     /// The new copy starts without its memory.
     MemoryIsLost,
-    /// The worker starts the old copy again when it is back.
+    /// The worker that lost its power last starts its copy again when it is back.
     OldCopyReturns,
+    /// A Lifeline that was killed and started again doesn't notice that it had started a copy already.
+    LifelineStartsTwo,
     /// The worker can't be turned off.
     PowerIsStuck,
     /// The worker can't be cut off from the network.
@@ -88,6 +90,10 @@ pub struct Now {
     pub on: BTreeMap<String, Option<Instant>>,
     /// Whether worker-0 is cut off from the network. No test does that to another server.
     pub cut_off: bool,
+    /// Until when virtax calls worker-0 dead, although it is connected again. The program there needs a moment to notice.
+    pub unheard: Option<Instant>,
+    /// How much longer than usual Lifeline makes sure that a worker is dead, before it cuts its power.
+    pub confirm: Duration,
     /// Whether virtax's worker program is frozen on worker-0. A restart of the worker ends that.
     pub frozen: bool,
     /// Whether that slow answer about the power is still to come.
@@ -103,7 +109,9 @@ pub struct Now {
     pub silent: bool,
     /// How many snapshots there were.
     pub count: u32,
-    /// When the worker's power really went off, and when virtax called it healthy again, on the host's clock.
+    /// The worker that lost its power last, when that really went off, and when virtax called it healthy again, on the
+    /// host's clock.
+    pub cut: String,
     pub cut_ns: u64,
     pub healthy_ns: u64,
     /// When the new copy could first answer.
@@ -115,6 +123,8 @@ pub struct Cluster {
     pub quorum: Quorum,
     pub plan: Plan,
     folder: TempDir,
+    /// What somebody else has in the cluster. A run may not touch it.
+    others: Vec<(&'static str, Value)>,
     /// The programs' questions are answered in here.
     _answers: Runtime,
 }
@@ -124,7 +134,7 @@ impl Cluster {
         let folder = tempfile::tempdir().unwrap();
         let path = |name: &str| folder.path().join(name);
         let bin = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/run/bin");
-        for program in ["vx", "power", "link", "pause", "ssh", "resurgo", "resurgo-proxy"] {
+        for program in ["ask", "vx", "power", "link", "pause", "ssh", "resurgo", "resurgo-proxy"] {
             symlink(bin.join(program), path(program)).unwrap();
         }
         for name in ["files", "processes"] {
@@ -137,6 +147,8 @@ impl Cluster {
             files: path("files"),
             on: ["ctl-0", "worker-0", "worker-1"].map(|server| (server.to_owned(), Some(long_ago))).into(),
             cut_off: false,
+            unheard: None,
+            confirm: Duration::ZERO,
             frozen: false,
             late: flaw == Flaw::PowerAnswersLate,
             things: virtax::somebody_elses(),
@@ -145,6 +157,7 @@ impl Cluster {
             used: 5 << 30,
             silent: false,
             count: 0,
+            cut: "worker-0".into(),
             cut_ns: 0,
             healthy_ns: 0,
             taken_over_ns: 0,
@@ -178,6 +191,8 @@ impl Cluster {
                 service: Duration::from_secs(20),
                 snapshot: Duration::from_secs(20),
                 recovery: Duration::from_secs(5),
+                away: Duration::from_millis(300),
+                nobody: Duration::from_secs(1),
                 settle: Duration::from_millis(700),
                 worker: Duration::from_secs(20),
                 returned: Duration::from_millis(900),
@@ -190,7 +205,20 @@ impl Cluster {
             },
             live: false,
         };
-        Self { now, quorum, plan: Self::plan(), folder, _answers: answers }
+        let mut cluster = Self { now, quorum, plan: Self::plan(), folder, others: Vec::new(), _answers: answers };
+        cluster.others = cluster.things();
+        cluster
+    }
+
+    fn things(&self) -> Vec<(&'static str, Value)> {
+        self.now().things.iter().map(|thing| (thing.kind, thing.json.clone())).collect()
+    }
+
+    /// Before a run that needs both workers for itself. There is one of somebody else on worker-1.
+    pub fn without_other_machines(mut self) -> Self {
+        self.now().things.retain(|thing| thing.kind != "machine");
+        self.others = self.things();
+        self
     }
 
     pub fn plan() -> Plan {
@@ -252,10 +280,9 @@ impl Cluster {
         assert!(now.on.values().all(Option::is_some), "a server is still off");
         assert!(!now.cut_off, "worker-0 is still cut off from the network");
         assert!(!now.frozen, "virtax's program is still frozen on worker-0");
-        let left: Vec<_> = now.things.iter().map(|thing| (thing.kind, &thing.json)).collect();
-        let before = virtax::somebody_elses();
-        assert_eq!(left, before.iter().map(|thing| (thing.kind, &thing.json)).collect::<Vec<_>>());
         assert!(now.service.is_none(), "the service still runs");
+        drop(now);
+        assert_eq!(self.things(), self.others);
         assert!(!self.path("notes").join(RUN).exists(), "Lifeline's notes are still there");
     }
 }
@@ -278,7 +305,13 @@ impl Now {
 
     /// Whether virtax hears from it, and can take snapshots there.
     pub fn is_alive(&self, server: &str) -> bool {
-        self.is_reached(server) && !(server == "worker-0" && self.frozen)
+        let is_heard = !self.frozen && self.unheard.is_none_or(|until| Instant::now() > until);
+        self.is_reached(server) && (server != "worker-0" || is_heard)
+    }
+
+    /// Whether virtax calls it healthy, and starts machines there. That takes a moment after it was turned on.
+    pub fn is_healthy(&self, server: &str) -> bool {
+        self.is_alive(server) && self.on[server].is_some_and(|since| since.elapsed() > virtax::STARTING)
     }
 
     /// Whether the service answers. After a network cut it runs, but doesn't.
@@ -345,7 +378,7 @@ fn power(now: &mut Now, what: &str, server: &str) -> Result<String, String> {
             now.kill_on(server);
             now.on.insert(server.into(), None);
             now.frozen &= server != "worker-0";
-            now.cut_ns = now_ns();
+            (now.cut, now.cut_ns, now.healthy_ns) = (server.into(), now_ns(), 0);
             now.silent = true;
         }
         "on" if !now.is_on(server) => drop(now.on.insert(server.into(), Some(Instant::now()))),
@@ -358,6 +391,10 @@ fn link(now: &mut Now, what: &str, server: &str) -> Result<String, String> {
     if what != "status" && server == "worker-0" {
         if what == "down" && now.flaw == Flaw::LinkIsStuck {
             return Err(format!("the link of {server} is up, and not down"));
+        }
+        // After a restart, it is heard as soon as it has started.
+        if now.cut_off && what == "up" && now.cut_ns == 0 {
+            now.unheard = Some(Instant::now() + Duration::from_secs(3));
         }
         now.cut_off = what == "down";
         now.service.iter().filter(|(_, on, _)| on == server).for_each(|(demo, _, _)| demo.reach(!now.cut_off));
@@ -398,9 +435,11 @@ fn name_of(server: &str) -> &'static str {
 fn kernel(now: &Now, worker: &str) -> String {
     let runs = |thing: &&Thing| thing.kind == "machine" && thing.json["on"] == worker;
     let back = now.healthy_ns > 0 && now_ns() > now.healthy_ns + 500_000_000;
-    let restarted = worker == "worker-0" && now.flaw == Flaw::OldCopyReturns && back;
+    let restarted = worker == now.cut && now.flaw == Flaw::OldCopyReturns && back;
     // Virtax only knows the new copy.
     let left = worker == "worker-0" && now.flaw == Flaw::LifelineLeavesThePowerOn && now.taken_over_ns > 0;
-    let machines = now.things.iter().filter(runs).count() + usize::from(restarted) + usize::from(left);
+    let second = worker == "worker-1" && now.flaw == Flaw::LifelineStartsTwo && now.taken_over_ns > 0;
+    let more: usize = [restarted, left, second].map(usize::from).iter().sum();
+    let machines = now.things.iter().filter(runs).count() + more;
     (0..machines).map(|number| format!("{}-12\n", 4_000 + number)).chain(["exits\n".into()]).collect()
 }

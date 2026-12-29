@@ -5,6 +5,7 @@ mod broken_off;
 mod clean_later;
 mod cluster;
 mod demo;
+mod harder;
 mod judged;
 mod left;
 mod leftover;

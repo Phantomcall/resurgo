@@ -80,7 +80,7 @@ fn the_report_accepts_every_broken_run() {
     let broken: [(&str, Break); 11] = [
         ("a lost write", |run| lose(run, "a", 2)),
         ("a wrong text in the new copy", |run| garble(run, "a", 5)),
-        ("a second copy", |run| run.returned = Some(Returned { back_ns: at(500), machines: 1 })),
+        ("a second copy", |run| run.returned = Some(Returned { back_ns: at(500), machines: 1, copies: Some(1) })),
         ("a late return", |run| run.probes[3..].iter_mut().for_each(|probe| probe.end_ns = at(700))),
         ("no return", |run| run.probes[3..].iter_mut().for_each(|probe| probe.started_at = None)),
         ("a lost memory", |run| run.probes[4].started_at = Some("10:05".into())),

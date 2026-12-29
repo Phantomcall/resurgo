@@ -1,6 +1,6 @@
 #!/bin/bash
 # Stands in for ssh. The server is this computer, but the pretend cluster says whether it is on, and what its kernel runs.
-ask=("$(dirname "$(readlink -f "$0")")/ask" "$(cat "$(dirname "$0")/address")")
+ask=("${0%/*}/ask" "$(<"${0%/*}/address")")
 server=${@: -2:1} line=${@: -1}
 service=$("${ask[@]}" ssh "$server") || exit 255
 case $line in

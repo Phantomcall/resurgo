@@ -5,7 +5,9 @@ use clap::ValueEnum;
 use serde::{Deserialize, Serialize};
 
 use super::complain::advise;
+use super::harder::{Event, Second};
 use crate::keep::Folder;
+use crate::lab::other_worker;
 
 /// The fault begins this long after the load, at the earliest and at the latest. Snapshots are 5 seconds apart, so over
 /// many seeds the cuts fall anywhere between two of them.
@@ -27,6 +29,9 @@ pub struct Plan {
     /// How long after the load began the fault begins. It follows from the seed.
     pub fault_after_ms: u64,
     pub load: Load,
+    /// What else goes wrong, in one of the harder cases.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub second: Option<Second>,
     /// The run that this one repeats, if it does.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub replay_of: Option<String>,
@@ -73,8 +78,16 @@ impl Plan {
                 pause_ms: 1_000,
                 value_bytes: 64,
             },
+            second: None,
             replay_of: None,
         }
+    }
+
+    /// The workers that this run does something to. Any machine on them suffers from it.
+    pub fn hits(&self) -> Vec<&str> {
+        let both = self.second.is_some_and(|second| second.event == Event::NewWorkerDies);
+        let new = both.then(|| other_worker(&self.worker));
+        [self.worker.as_str()].into_iter().chain(new).collect()
     }
 
     /// The plan of a saved run. It has to be that run's own, because things are removed and repeated by what it says.
@@ -98,7 +111,7 @@ pub fn fault_after_ms(seed: u64) -> u64 {
 
 /// Turns seeds that are close, such as 7 and 8, into numbers that are not. This is SplitMix64, written out because a
 /// library may change what it gives for a seed, and then an old run could not be repeated.
-fn mix(seed: u64) -> u64 {
+pub(super) fn mix(seed: u64) -> u64 {
     let mut z = seed.wrapping_add(0x9e37_79b9_7f4a_7c15);
     z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
     z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);

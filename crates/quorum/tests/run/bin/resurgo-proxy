@@ -1,4 +1,4 @@
 #!/bin/bash
 # Stands in for the strict proxy's program. The pretend cluster does its work for as long as this runs.
-"$(dirname "$(readlink -f "$0")")/ask" "$(cat "$(dirname "$0")/address")" proxy $$ "$@" || exit 1
-while :; do sleep 0.02; done
+"${0%/*}/ask" "$(<"${0%/*}/address")" proxy $$ "$@" || exit 1
+exec sleep 600

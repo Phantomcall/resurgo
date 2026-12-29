@@ -53,11 +53,16 @@ fn without_a_cluster_it_says_how_to_get_one() {
 fn each_wrong_word_has_its_own_answer() {
     let home = home(true);
     let elsewhere = home.path().display().to_string();
-    let cases: [(&[&str], &str, &str); 5] = [
+    let cases: [(&[&str], &str, &str); 6] = [
         (&["--root", &elsewhere, "demo"], "is not the repository's folder", "go there, or say where it is with --root"),
         (&["--root", "/nowhere", "demo"], "cannot find /nowhere", "say with --root where the repository is"),
         (&["replay", "r-1"], "there is no run r-1 in", "ls results/ shows the saved ones"),
         (&["clean", "r-1"], "there is no run r-1 in", "ls results/ shows the saved ones"),
+        (
+            &["run", "--fault", "power", "--then", "old-worker-returns"],
+            "--then old-worker-returns can't follow --fault power",
+            "quorum run --fault network --then old-worker-returns",
+        ),
         (&["clean", "../x"], "\"../x\" is not a run's name", "ls results/ shows the saved ones"),
     ];
     for (words, what, next) in cases {

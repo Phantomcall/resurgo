@@ -9,6 +9,7 @@ mod probe;
 mod program;
 mod proxy;
 mod snapshots;
+pub mod suspicion;
 
 pub use lifeline::{Lifeline, Recovery};
 pub use power_off::Seen;
