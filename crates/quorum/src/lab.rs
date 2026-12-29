@@ -15,7 +15,8 @@ mod vx;
 pub use host::{Host, Other};
 pub use link::Link;
 pub use pause::Pause;
-pub use power::{Power, State};
+pub use power::Power;
+pub use script::State;
 pub use servers::Servers;
 pub use vx::{Point, Vx, Worker};
 

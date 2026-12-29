@@ -1,6 +1,7 @@
 //! Promise 5: in strict mode, no confirmed write is ever lost when a worker dies.
 
-use super::verdict::Verdict;
+use super::answers;
+use super::verdict::{Verdict, count};
 use super::writes::{NO_LOG, Write};
 use crate::evidence::Evidence;
 use crate::history::Answer;
@@ -27,14 +28,18 @@ pub(super) fn check(evidence: &Evidence, writes: Option<&[Write]>) -> Verdict {
         );
     };
     // A proxy that answers too early is only found out by a write that the snapshot may not hold. A good proxy never
-    // confirms such a write before the fault, so an unknown one counts too. A failed one never reached the service.
+    // confirms such a write while the old copy runs, so an unknown one counts too. A failed one never reached it.
     let reached = evidence.calls.iter().filter(|call| call.answer != Answer::Failed);
-    let at_risk = reached.filter(|call| (snapshot..evidence.fault_ns).contains(&call.start_ns)).count();
+    let risky = snapshot..answers::old_until_ns(evidence);
+    let at_risk = reached.filter(|call| risky.contains(&call.start_ns)).count() as u64;
     if at_risk == 0 {
-        return Verdict::not_run("No write was sent between the restored snapshot and the fault, so none was at risk.");
+        return Verdict::not_run(
+            "No write reached the old copy after the restored snapshot began, so none was at risk.",
+        );
     }
     Verdict::pass(format!(
-        "All {} confirmed writes are there. {at_risk} calls between the snapshot and the fault put it to the test.",
-        writes.len()
+        "All {} confirmed writes are there. {} that reached the old copy after the snapshot began put it to the test.",
+        writes.len(),
+        count(at_risk, "call")
     ))
 }

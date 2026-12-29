@@ -4,18 +4,10 @@ use std::path::Path;
 
 use anyhow::{Result, ensure};
 
-use super::script::Script;
+use super::script::{Script, State};
 
 #[derive(Clone, Debug)]
 pub struct Power(Script);
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum State {
-    On,
-    Off,
-    /// Never to be taken for off.
-    Unknown,
-}
 
 impl Power {
     pub fn new(script: &Path, cluster: &Path) -> Result<Self> {
@@ -34,11 +26,7 @@ impl Power {
     }
 
     pub async fn status(&self, server: &str) -> Result<State> {
-        Ok(match self.0.ask("status", server).await?.as_str() {
-            "on" => State::On,
-            "off" => State::Off,
-            _ => State::Unknown,
-        })
+        self.0.status(server).await
     }
 
     /// The same as a line for a shell. Lifeline's settings need it like that.

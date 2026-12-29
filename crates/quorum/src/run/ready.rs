@@ -36,11 +36,7 @@ pub async fn check(quorum: &Quorum, plan: &Plan) -> Result<()> {
                 let next = format!("scripts/link up {server}");
                 wrong.add(&format!("{server} is not connected to the network"), &next);
             }
-            State::On if !lab.pause.is_over(server).await? => {
-                let next = format!("scripts/pause off {server}");
-                wrong.add(&format!("virtax's worker program is frozen on {server}, or doesn't run"), &next);
-            }
-            State::On => {}
+            State::On => program(lab, server, &mut wrong).await?,
             State::Off => wrong.add(&format!("{server} is off"), &format!("scripts/power on {server}")),
             State::Unknown => {
                 let next = format!("scripts/power status {server}");
@@ -60,6 +56,22 @@ pub async fn check(quorum: &Quorum, plan: &Plan) -> Result<()> {
         }
     }
     ensure!(wrong.0.is_empty(), "the cluster isn't ready for a run:\n{}", wrong.0.join("\n"));
+    Ok(())
+}
+
+/// Virtax can call a worker alive that was only just turned on, before its program there runs.
+async fn program(lab: &Lab, worker: &str, wrong: &mut Wrong) -> Result<()> {
+    match lab.pause.status(worker).await? {
+        State::Off => {}
+        State::On => {
+            let next = format!("scripts/pause off {worker}");
+            wrong.add(&format!("virtax's worker program is frozen on {worker}"), &next);
+        }
+        State::Unknown => {
+            let what = format!("nobody can tell whether virtax's worker program runs on {worker}");
+            wrong.add(&what, "try again in a minute. It takes that long after a start");
+        }
+    }
     Ok(())
 }
 

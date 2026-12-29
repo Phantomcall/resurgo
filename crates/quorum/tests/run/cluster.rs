@@ -52,6 +52,8 @@ pub enum Flaw {
     LinkIsStuck,
     /// Virtax's worker program can't be frozen.
     ProgramRunsOn,
+    /// Virtax's worker program runs on worker-1, but virtax hasn't heard from it yet.
+    WorkerSeemsDead,
     /// Lifeline starts a new copy without turning the old one's worker off.
     LifelineLeavesThePowerOn,
     /// Virtax stops answering questions about snapshots before the worker dies, and not just after. But Lifeline keeps
@@ -363,7 +365,12 @@ fn pause(now: &mut Now, what: &str, server: &str) -> Result<String, String> {
     if what != "status" && server == "worker-0" {
         now.frozen = what == "on";
     }
-    Ok(if server == "worker-0" && now.frozen { "on" } else { "off" }.into())
+    Ok(match () {
+        () if !started => "unknown",
+        () if server == "worker-0" && now.frozen => "on",
+        () => "off",
+    }
+    .into())
 }
 
 fn name_of(server: &str) -> &'static str {

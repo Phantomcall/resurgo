@@ -1,6 +1,7 @@
 //! A cluster that isn't fit for a run. Then nothing is made, and every reason is told at once.
 
 use std::fs;
+use std::time::{Duration, Instant};
 
 use serde_json::json;
 
@@ -44,16 +45,25 @@ fn a_program_that_is_frozen_is_named() {
     cluster.now().frozen = true;
     assert_eq!(
         refused(&cluster),
-        ["- virtax's worker program is frozen on worker-0, or doesn't run\n  Next: scripts/pause off worker-0"]
+        ["- virtax's worker program is frozen on worker-0\n  Next: scripts/pause off worker-0"]
     );
+}
+
+/// On 29 December, virtax still called both workers alive while they were starting.
+#[test]
+fn a_program_that_has_not_started_is_named() {
+    let cluster = Cluster::new(Flaw::None);
+    // It never gets there during this test.
+    let later = Instant::now() + Duration::from_secs(600);
+    cluster.now().on.insert("worker-1".into(), Some(later));
+    let what = "- nobody can tell whether virtax's worker program runs on worker-1";
+    assert_eq!(refused(&cluster), [format!("{what}\n  Next: try again in a minute. It takes that long after a start")]);
 }
 
 #[test]
 fn everything_that_is_wrong_is_told_at_once() {
-    let cluster = Cluster::new(Flaw::None);
+    let cluster = Cluster::new(Flaw::WorkerSeemsDead);
     let mut quorum = cluster.now();
-    // It was turned on just now, so virtax still calls it dead.
-    quorum.on.insert("worker-1".into(), Some(std::time::Instant::now() + std::time::Duration::from_secs(60)));
     virtax::add(&mut quorum, "machine", json!({ "id": "mch_2", "name": "other", "on": "worker-0" }));
     quorum.used = 80 << 30;
     drop(quorum);

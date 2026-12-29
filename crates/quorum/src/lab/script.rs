@@ -11,6 +11,15 @@ use super::command;
 /// `power off` tries for about 5 seconds before it gives up, and `power on` takes about 1.
 const LIMIT: Duration = Duration::from_secs(20);
 
+/// Of a server's power, or of a pause.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum State {
+    On,
+    Off,
+    /// Never to be taken for off.
+    Unknown,
+}
+
 #[derive(Clone, Debug)]
 pub(super) struct Script {
     /// For messages.
@@ -34,6 +43,14 @@ impl Script {
             bail!("`{} {what} {server}` said {said:?}, not {what:?}", self.name);
         }
         Ok(())
+    }
+
+    pub(super) async fn status(&self, server: &str) -> Result<State> {
+        Ok(match self.ask("status", server).await?.as_str() {
+            "on" => State::On,
+            "off" => State::Off,
+            _ => State::Unknown,
+        })
     }
 
     /// What it says.

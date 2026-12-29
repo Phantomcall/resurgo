@@ -1,5 +1,7 @@
 //! Freezing virtax's worker program, and being sure of it.
 
+use resurgo_quorum::lab::State;
+
 use crate::stand_in::StandIn;
 
 #[tokio::test]
@@ -7,11 +9,11 @@ async fn a_program_is_frozen_and_goes_on_again() {
     let cluster = StandIn::new();
     let pause = &cluster.lab.pause;
     pause.begin("worker-0").await.unwrap();
-    assert!(!pause.is_over("worker-0").await.unwrap());
+    assert_eq!(pause.status("worker-0").await.unwrap(), State::On);
     pause.end("worker-0").await.unwrap();
-    assert!(pause.is_over("worker-0").await.unwrap());
+    assert_eq!(pause.status("worker-0").await.unwrap(), State::Off);
     cluster.write("worker-0.pause", "unknown");
-    assert!(!pause.is_over("worker-0").await.unwrap(), "that isn't certain");
+    assert_eq!(pause.status("worker-0").await.unwrap(), State::Unknown);
 }
 
 /// A run without its fault would pass, and prove nothing.

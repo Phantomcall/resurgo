@@ -3,7 +3,7 @@
 //! The new copy has the old one's address, so a write that was accepted there after the power-off says nothing alone.
 //! What counts is whether the new copy has it. If not, another copy took it.
 
-use super::verdict::Verdict;
+use super::verdict::{Verdict, count};
 use super::writes::{self, NO_LOG, Write};
 use crate::evidence::Evidence;
 
@@ -62,9 +62,4 @@ pub(super) fn check(evidence: &Evidence, writes: Option<&[Write]>) -> Verdict {
         count(after.len() as u64, "write"),
         count(tried as u64, "write")
     ))
-}
-
-/// Such as "1 machine" or "2 machines".
-fn count(number: u64, what: &str) -> String {
-    format!("{number} {what}{}", if number == 1 { "" } else { "s" })
 }

@@ -4,7 +4,7 @@ use std::path::Path;
 
 use anyhow::Result;
 
-use super::script::Script;
+use super::script::{Script, State};
 
 #[derive(Clone, Debug)]
 pub struct Pause(Script);
@@ -24,8 +24,8 @@ impl Pause {
         self.0.make("off", worker).await
     }
 
-    /// Whether the program runs and isn't frozen. Only if that is certain.
-    pub async fn is_over(&self, worker: &str) -> Result<bool> {
-        Ok(self.0.ask("status", worker).await? == "off")
+    /// `Unknown` if the program doesn't run, or the worker can't be asked.
+    pub async fn status(&self, worker: &str) -> Result<State> {
+        self.0.status(worker).await
     }
 }

@@ -37,7 +37,7 @@ fn a_good_strict_run_passes() {
     let judged = judge(&strict());
     assert_eq!(
         judged.promises[4].to_string(),
-        "pass: All 6 confirmed writes are there. 2 calls between the snapshot and the fault put it to the test."
+        "pass: All 6 confirmed writes are there. 2 calls that reached the old copy after the snapshot began put it to the test."
     );
     assert!(judged.passed);
 }

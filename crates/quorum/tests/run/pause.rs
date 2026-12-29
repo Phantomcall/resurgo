@@ -38,6 +38,17 @@ fn a_good_recovery_passes_and_tells_all_that_is_lost() {
     assert!(screen.contains("virtax's worker program is frozen on worker-0"), "{screen}");
 }
 
+/// The old copy takes writes for a long time after its last snapshot, and the proxy may confirm none of them.
+#[test]
+fn strict_mode_loses_nothing_in_a_pause() {
+    let mut cluster = cluster(Flaw::None);
+    cluster.plan = Plan { fault: Fault::Pause, ..Cluster::strict_plan() };
+    let judged = cluster.run().unwrap();
+    assert_eq!(outcomes(&judged), [Pass; 5], "{judged:#?}");
+    assert!(judged.passed && judged.numbers.data_lost_ms == Some(0), "{judged:#?}");
+    cluster.assert_clean();
+}
+
 #[test]
 fn a_program_that_cannot_be_frozen_ends_the_run() {
     let cluster = cluster(Flaw::ProgramRunsOn);
