@@ -43,7 +43,7 @@ html:root[data-mode="light"] {
 .room .stage canvas { transition: opacity .7s; }
 .room .stage canvas:not([data-frames]) { opacity: 0; } /* until the first picture is there */
 .room[data-page="book"] .stage { pointer-events: none; }
-.room[data-page="book"] .stage canvas { opacity: .4; }
+.room[data-page="book"] .stage canvas[data-frames] { opacity: .4; }
 
 @media (min-width: 900px) {
   .room .says { width: min(29vw, 500px); }

@@ -115,20 +115,22 @@ fn results(all: &[Run], counted_from: Timestamp) -> String {
             continue;
         };
         let passed = runs.iter().filter(|r| r.passed()).count();
+        // Nothing lost is not a time, and no run is the worst at it.
+        let none = |ms, else_: String| if ms == Some(0) { "none".into() } else { else_ };
         let _ = writeln!(
             out,
             "| {name} | {} | {passed} | {} | {} | {} | {} |",
             runs.len(),
             or(back.median, "never"),
             worst(&runs, &back, "never", |r| r.first_good_answer_ms),
-            or(lost.median, "not known"),
-            worst(&runs, &lost, "not known", |r| r.data_lost_ms),
+            none(lost.median, or(lost.median, "not known")),
+            none(lost.worst, worst(&runs, &lost, "not known", |r| r.data_lost_ms)),
         );
     }
     out.push_str(
         "\n“Back after” is the time from the fault to the first good answer. “Data lost” is the time from the last \
          confirmed write that survived to the fault. After a pause, the old copy can go on confirming writes, and then \
-         it is the time to the last of those. It is 0 if no confirmed write was lost. Each worst time links to its \
+         it is the time to the last of those. “None” means that no confirmed write was lost. Each worst time links to its \
          run.\n\n",
     );
     out.push_str(&strict_writes(&runs));
