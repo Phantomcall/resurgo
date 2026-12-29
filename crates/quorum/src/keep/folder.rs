@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use anyhow::{Context, Result, bail};
 use serde::Serialize;
 
-/// `results/<run>/`, or a run's folder among the harder cases.
+/// `results/<run>/`, or a run's folder among the harder cases or the measurements.
 #[derive(Clone, Debug)]
 pub struct Folder {
     run: String,
@@ -17,6 +17,7 @@ pub struct Folder {
 const RUNS: &str = "results";
 /// The report counts nothing in a folder whose name begins with `manual-`, and these must never be counted.
 const HARDER: &str = "results/manual-harder-cases";
+const COSTS: &str = "results/manual-snapshot-cost";
 
 impl Folder {
     /// What the run was going to do.
@@ -44,6 +45,13 @@ impl Folder {
     pub const BROKE_OFF: &str = "broke-off.txt";
     /// The outcome and its reasons, for the report.
     pub const SUMMARY: &str = "summary.json";
+    /// What a measurement of `quorum cost` was going to do. It has this instead of a plan, so nobody can replay it as a
+    /// run.
+    pub const MEASUREMENT: &str = "measurement.json";
+    /// What it measured.
+    pub const COST: &str = "cost.json";
+    /// Where all measurements are.
+    pub(crate) const COSTS: &str = COSTS;
 
     /// Makes the folder of a new run. `root` is the repository's folder. A run that exists is never written over.
     pub fn create(root: &Path, run: &str) -> Result<Self> {
@@ -55,6 +63,11 @@ impl Folder {
         Self::create_in(&root.join(HARDER), run)
     }
 
+    /// The same for a measurement of what snapshots cost.
+    pub fn create_cost(root: &Path, run: &str) -> Result<Self> {
+        Self::create_in(&root.join(COSTS), run)
+    }
+
     fn create_in(place: &Path, run: &str) -> Result<Self> {
         let folder = Self::named(place, run)?;
         fs::create_dir_all(place).with_context(|| format!("cannot make {}", place.display()))?;
@@ -62,9 +75,9 @@ impl Folder {
         Ok(folder)
     }
 
-    /// Finds a saved run, also among the harder cases.
+    /// Finds a saved run, also among the harder cases and the measurements.
     pub fn open(root: &Path, run: &str) -> Result<Self> {
-        for place in [RUNS, HARDER] {
+        for place in [RUNS, HARDER, COSTS] {
             let folder = Self::named(&root.join(place), run)?;
             if folder.path.is_dir() {
                 return Ok(folder);

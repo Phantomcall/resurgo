@@ -129,14 +129,14 @@ impl Quorum {
         }
     }
 
-    async fn strict_proxy(&self, service: &Service, folder: &Folder) -> Result<Proxy> {
+    pub(super) async fn strict_proxy(&self, service: &Service, folder: &Folder) -> Result<Proxy> {
         say("strict mode: no write is confirmed before a snapshot has it");
         let proxy = Proxy::start(&self.proxy, &service.public, folder).await;
         proxy.with_context(|| format!("see {}", folder.path(Folder::PROXY_LOG).display()))
     }
 
     /// Where Lifeline keeps its notes about this run.
-    fn notes(&self, plan: &Plan) -> PathBuf {
+    pub(super) fn notes(&self, plan: &Plan) -> PathBuf {
         self.notes.join(&plan.run)
     }
 

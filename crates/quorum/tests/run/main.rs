@@ -4,6 +4,7 @@
 mod broken_off;
 mod clean_later;
 mod cluster;
+mod cost;
 mod demo;
 mod harder;
 mod judged;

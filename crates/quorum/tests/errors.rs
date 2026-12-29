@@ -43,7 +43,8 @@ fn without_a_cluster_it_says_how_to_get_one() {
          it is with --cluster",
         cluster.display()
     );
-    let commands: [&[&str]; 4] = [&["demo"], &["run", "--fault", "power"], &["replay", "r-1"], &["clean", "r-1"]];
+    let commands: [&[&str]; 5] =
+        [&["demo"], &["run", "--fault", "power"], &["replay", "r-1"], &["clean", "r-1"], &["cost"]];
     for words in commands {
         assert_eq!(said(home.path(), words), expected, "{words:?}");
     }

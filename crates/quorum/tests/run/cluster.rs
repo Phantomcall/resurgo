@@ -17,6 +17,9 @@ use resurgo_quorum::judge::Judgement;
 use resurgo_quorum::keep::Folder;
 use resurgo_quorum::lab::{Host, Lab, Link, Pause, Power, Servers, Vx};
 use resurgo_quorum::run::Quorum;
+use resurgo_quorum::run::cost::Measured;
+use resurgo_quorum::run::cost::measurement::{Case, Measurement};
+use resurgo_quorum::run::cost::series::One;
 use resurgo_quorum::run::ended::Ended;
 use resurgo_quorum::run::limits::Limits;
 use resurgo_quorum::run::plan::{Fault, Load, Plan};
@@ -245,6 +248,17 @@ impl Cluster {
         let ended = self.end(stop)?;
         assert_eq!(ended.left, None);
         ended.verdict
+    }
+
+    /// Nothing here is slow, so these are short.
+    pub fn measurement(case: Case) -> Measurement {
+        let one = One { round: 1, clients: 4, case };
+        let new = Measurement::new(RUN.into(), one, "332681c0a1b2".into());
+        Measurement { warm_up_ms: 300, measured_ms: 3_000, ..new }
+    }
+
+    pub fn measure(&self, case: Case, stop: impl Future<Output = ()>) -> anyhow::Result<Measured> {
+        Runtime::new().unwrap().block_on(self.quorum.measure(&Self::measurement(case), stop))
     }
 
     pub fn end(&self, stop: impl Future<Output = ()>) -> anyhow::Result<Ended> {

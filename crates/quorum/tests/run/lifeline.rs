@@ -11,6 +11,7 @@ use std::time::Duration;
 use jiff::Timestamp;
 use resurgo_lifeline::config::Config;
 use resurgo_lifeline::proxy::{Call, Http, Proxy};
+use resurgo_quorum::run::cost::snapshots::{READY, TOOK};
 use resurgo_quorum::time::now_ns;
 use resurgo_quorum::watch::suspicion::{DROPPED, RAISED};
 use serde_json::{Value, json};
@@ -35,11 +36,15 @@ pub fn start(now: Arc<Mutex<Now>>, process: &str, settings: &Path) {
     let power_off = config.power["worker-0"].off.clone();
     let mut strict = config.strict.then(|| Strict::new(&config.proxy));
     let log = settings.with_file_name("lifeline.log");
-    let say = move |what: &str| {
-        let mut log = fs::OpenOptions::new().append(true).open(&log).unwrap();
-        writeln!(log, "{}  WARN resurgo_lifeline::detect: {what} worker=\"worker-0\"", Timestamp::now()).unwrap();
-    };
     std::thread::spawn(move || {
+        let write = |line: String| {
+            let mut log = fs::OpenOptions::new().append(true).open(&log).unwrap();
+            writeln!(log, "{}  {line}", Timestamp::now()).unwrap();
+        };
+        let say = |what: &str| write(format!("WARN resurgo_lifeline::detect: {what} worker=\"worker-0\""));
+        let say_ready = |id: &str| {
+            write(format!("INFO resurgo_lifeline::snapshots: {READY} machine=\"{RUN}\" point=\"{id}\"{TOOK}7"));
+        };
         let flaw = now.lock().unwrap().flaw;
         strict.iter().for_each(|strict| strict.tell(Call::Recovered));
         // One that was killed goes on where it was.
@@ -60,6 +65,9 @@ pub fn start(now: Arc<Mutex<Now>>, process: &str, settings: &Path) {
             if dead {
                 say(RAISED);
             }
+            if strict.is_none() && flaw != Flaw::SnapshotsAreNeverReady {
+                taken.iter().for_each(|id| say_ready(id));
+            }
             // Before it acts, it has to be sure that the worker is dead. In strict mode, this is also how long a snapshot
             // takes. If one could begin and end while the power is being cut, no write would be at risk.
             sleep(Duration::from_millis(if strict.is_some() { 1_000 } else { 400 }));
@@ -67,6 +75,7 @@ pub fn start(now: Arc<Mutex<Now>>, process: &str, settings: &Path) {
                 && finish(&mut now.lock().unwrap(), &id)
             {
                 strict.tell(Call::Ready(strict.number));
+                say_ready(&id);
             }
             if dead && flaw == Flaw::LifelineCrashes {
                 Command::new("kill").args(["-9", process.file_name().unwrap().to_str().unwrap()]).status().unwrap();

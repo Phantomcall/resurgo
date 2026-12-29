@@ -1,0 +1,14 @@
+{
+  "run": "r-20261229-180337",
+  "case": "with",
+  "round": 3,
+  "commit": "a8f60cf8de64",
+  "warm_up_ms": 5000,
+  "measured_ms": 30000,
+  "load": {
+    "clients": 8,
+    "timeout_ms": 60000,
+    "pause_ms": 0,
+    "value_bytes": 64
+  }
+}
