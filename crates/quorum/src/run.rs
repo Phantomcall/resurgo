@@ -6,10 +6,12 @@
 mod carry_out;
 pub mod clean;
 mod clean_later;
+pub mod complain;
 mod direct;
 mod earlier;
 pub mod ended;
 pub mod fault;
+mod fit;
 mod leftover;
 pub mod limits;
 pub mod name;
@@ -17,10 +19,10 @@ pub mod plan;
 mod ready;
 mod recovery;
 pub mod replay;
-mod say;
+pub(crate) mod say;
 mod service;
 pub mod tested;
-mod wait;
+pub(crate) mod wait;
 mod worker;
 
 use std::path::PathBuf;
@@ -30,6 +32,7 @@ use anyhow::{Context, Result, anyhow};
 use crate::judge::Judgement;
 use crate::keep::{Folder, conclude};
 use crate::lab::Lab;
+use crate::watch::ProxyPlace;
 use ended::Ended;
 use limits::Limits;
 use plan::Plan;
@@ -42,9 +45,13 @@ pub struct Quorum {
     pub root: PathBuf,
     /// The program under test.
     pub lifeline: PathBuf,
+    /// In strict mode, this one is tested too.
+    pub proxy: ProxyPlace,
     /// Where each run gets a folder for Lifeline's own notes.
     pub notes: PathBuf,
     pub limits: Limits,
+    /// Shows each second what happens, in four parts, for `quorum demo`. The run itself is the same.
+    pub live: bool,
 }
 
 impl Quorum {
@@ -52,7 +59,7 @@ impl Quorum {
     ///
     /// An error means that the run didn't begin, and that nothing in the cluster was touched.
     pub async fn run(&self, plan: &Plan, stop: impl Future<Output = ()>) -> Result<Ended> {
-        ready::check(&self.lab, plan, &self.notes, &self.limits).await?;
+        ready::check(self, plan).await?;
         let folder = Folder::create(&self.root, &plan.run)?;
         folder.write_json(Folder::PLAN, plan)?;
         let went = tokio::select! {
@@ -63,7 +70,7 @@ impl Quorum {
         say("removing what this run made");
         let cleaned = clean::up(&self.lab, plan, &self.notes, &self.limits).await;
         let left = cleaned.err().map(|error| {
-            format!("cleaning up after run {0} failed: {error:#}. Try again with: quorum clean {0}", plan.run)
+            format!("cleaning up after run {0} failed: {error:#}\nNext: target/release/quorum clean {0}", plan.run)
         });
         Ok(Ended { verdict: self.verdict(&folder, went), left })
     }

@@ -12,7 +12,9 @@ fn refused(cluster: &Cluster) -> Vec<String> {
     assert!(!cluster.quorum.root.exists(), "a folder was made for a run that never began");
     let mut lines = said.lines().map(str::to_owned);
     assert_eq!(lines.next().unwrap(), "the cluster isn't ready for a run:");
-    lines.collect()
+    let lines: Vec<_> = lines.collect();
+    // One line for what is wrong, and one for what to do about it.
+    lines.chunks(2).map(|two| two.join("\n")).collect()
 }
 
 #[test]
@@ -23,8 +25,7 @@ fn a_server_that_is_off_is_named() {
     let said = refused(&cluster);
     assert_eq!(
         said,
-        ["ctl-0", "worker-1"]
-            .map(|server| { format!("- {server} is off. Turn it on with: scripts/power on {server}") })
+        ["ctl-0", "worker-1"].map(|server| format!("- {server} is off\n  Next: scripts/power on {server}"))
     );
 }
 
@@ -41,16 +42,19 @@ fn everything_that_is_wrong_is_told_at_once() {
     assert_eq!(
         said,
         [
-            "- virtax says that worker-1 is dead. After a start, that takes up to a minute",
-            "- worker-0 already runs 1 of somebody's machines, and the fault would hit them. See: vx machine list",
-            "- the shared storage has only 15 GiB left. See: vx cluster pool",
+            "- virtax says that worker-1 is dead\n  Next: try again in a minute. It takes that long after a start",
+            "- worker-0 already runs 1 of somebody's machines, and the fault would hit them\n  \
+             Next: ask whose they are. This shows them: vx machine list",
+            "- the shared storage has only 15 GiB left\n  \
+             Next: remove machines, disks and points that nobody needs. This shows how full it is: vx cluster pool",
         ]
     );
 }
 
-/// A second Lifeline would work on the same machine, and a second Quorum would cut the same worker.
+/// A second Lifeline would work on the same machine, and a second Quorum would cut the same worker. A strict proxy is
+/// there only for a run.
 #[test]
-fn another_lifeline_or_quorum_has_to_end_first() {
+fn whoever_works_on_the_cluster_has_to_end_first() {
     let cluster = Cluster::new(Flaw::None);
     let process = |number: &str, line: &str| {
         let folder = cluster.path("processes").join(number);
@@ -58,9 +62,12 @@ fn another_lifeline_or_quorum_has_to_end_first() {
         fs::write(folder.join("cmdline"), line).unwrap();
     };
     process("101", "target/release/resurgo\0--config\0/tmp/x.toml\0run\0");
+    // A killed run left this one, and `quorum clean` stops it.
+    process("110", "target/release/resurgo\0--config\0/x/results/r-20261228-175805/lifeline.toml\0run\0");
     process("102", "/home/boxd/resurgo/target/release/quorum\0run\0--fault\0power\0");
     process("106", "quorum\0replay\0r-20261228-175805\0");
     process("107", "target/release/quorum\0demo\0");
+    process("109", "target/release/resurgo-proxy\0--target\x0010.77.0.100:30001\0");
     // None of these does anything to the cluster.
     process("108", "quorum\0clean\0r-20261228-175805\0");
     process("103", "target/release/resurgo\0status\0");
@@ -73,13 +80,20 @@ fn another_lifeline_or_quorum_has_to_end_first() {
     fs::create_dir(cluster.path("processes/sys")).unwrap();
     let mut said = refused(&cluster);
     said.sort();
+    let told = |who: &str, next: &str| format!("- this is still running, and has to end first: {who}\n  Next: {next}");
+    let stop = |number: &str| format!("wait until it is done, or stop it with: kill {number}");
     assert_eq!(
         said,
         [
-            "- this is still running, and has to end first: /home/boxd/resurgo/target/release/quorum run --fault power",
-            "- this is still running, and has to end first: quorum replay r-20261228-175805",
-            "- this is still running, and has to end first: target/release/quorum demo",
-            "- this is still running, and has to end first: target/release/resurgo --config /tmp/x.toml run",
+            told("/home/boxd/resurgo/target/release/quorum run --fault power", &stop("102")),
+            told("quorum replay r-20261228-175805", &stop("106")),
+            told("target/release/quorum demo", &stop("107")),
+            told("target/release/resurgo --config /tmp/x.toml run", &stop("101")),
+            told(
+                "target/release/resurgo --config /x/results/r-20261228-175805/lifeline.toml run",
+                "target/release/quorum clean r-20261228-175805"
+            ),
+            told("target/release/resurgo-proxy --target 10.77.0.100:30001", &stop("109")),
         ]
     );
 }
@@ -109,7 +123,7 @@ fn what_an_earlier_run_left_is_named() {
         ("disk", |now, name| drop(virtax::add(now, "disk", json!({ "id": "dsk_9", "name": name })))),
         ("network", |now, name| drop(virtax::add(now, "network", json!({ "id": "net_9", "name": name })))),
     ];
-    let expected = [format!("- run {OLD} left something in the cluster. Remove it with: quorum clean {OLD}")];
+    let expected = [format!("- run {OLD} left something in the cluster\n  Next: target/release/quorum clean {OLD}")];
     for (what, leave) in ways {
         let cluster = Cluster::new(Flaw::None);
         for name in [OLD, "r-shop", "r-20261227"] {

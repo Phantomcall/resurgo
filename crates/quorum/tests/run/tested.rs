@@ -35,6 +35,11 @@ fn a_changed_file_makes_it_another_version() {
     fs::write(folder.join("crates/more"), "new").unwrap();
     assert_eq!(commit(folder).unwrap(), format!("{version}-dirty"));
     fs::remove_file(folder.join("crates/more")).unwrap();
+    // The scripts cut the power, so they count as well.
+    fs::create_dir(folder.join("scripts")).unwrap();
+    fs::write(folder.join("scripts/power"), "off").unwrap();
+    assert_eq!(commit(folder).unwrap(), format!("{version}-dirty"));
+    fs::remove_dir_all(folder.join("scripts")).unwrap();
     fs::write(folder.join("crates/code"), "two").unwrap();
     assert_eq!(commit(folder).unwrap(), format!("{version}-dirty"));
     git(folder, &["commit", "--quiet", "--all", "--message", "two"]);

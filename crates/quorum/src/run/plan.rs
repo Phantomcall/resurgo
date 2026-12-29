@@ -4,6 +4,7 @@ use anyhow::{Context, Result, ensure};
 use clap::ValueEnum;
 use serde::{Deserialize, Serialize};
 
+use super::complain::advise;
 use crate::keep::Folder;
 
 /// The fault begins this long after the load, at the earliest and at the latest. Snapshots are 5 seconds apart, so over
@@ -52,25 +53,36 @@ pub struct Load {
 }
 
 impl Plan {
-    /// A normal run, not a strict one.
-    pub fn new(run: String, fault: Fault, seed: u64, commit: String) -> Self {
+    pub fn new(run: String, fault: Fault, strict: bool, seed: u64, commit: String) -> Self {
         Self {
             run,
             fault,
-            strict: false,
+            strict,
             seed,
             commit,
             worker: "worker-0".into(),
             fault_after_ms: fault_after_ms(seed),
             // About 16 writes a second. That is enough to see a loss, and keeps a run's files small enough for git.
-            // After a cut, a client waits for an answer that never comes, so the time limit is short.
-            load: Load { clients: 8, timeout_ms: 2_000, pause_ms: 1_000, value_bytes: 64 },
+            // After a cut, a client waits for an answer that never comes, so the time limit is short. The strict proxy
+            // does answer: it holds a reply on purpose, and drops it once there is a new copy. That makes each client
+            // slower, and there is a new snapshot every half second. So it takes more of them, or in some runs no write
+            // is at risk at the moment of the fault, and then nobody knows whether the proxy is any good.
+            load: Load {
+                clients: if strict { 24 } else { 8 },
+                timeout_ms: if strict { 60_000 } else { 2_000 },
+                pause_ms: 1_000,
+                value_bytes: 64,
+            },
             replay_of: None,
         }
     }
 
     /// The plan of a saved run. It has to be that run's own, because things are removed and repeated by what it says.
     pub fn of(folder: &Folder) -> Result<Self> {
+        Self::read(folder).map_err(|error| advise(error, "choose another run. This shows them: ls results/"))
+    }
+
+    fn read(folder: &Folder) -> Result<Self> {
         let text = folder.read(Folder::PLAN)?.with_context(|| format!("run {} has no plan", folder.run()))?;
         let plan: Self =
             serde_json::from_str(&text).with_context(|| format!("cannot read run {}'s plan", folder.run()))?;

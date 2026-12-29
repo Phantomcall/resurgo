@@ -1,65 +1,94 @@
 //! Looks whether the cluster is fit for a run. A run on a sick cluster says nothing about Resurgo.
 
-use std::path::Path;
+use std::net::TcpListener;
 
 use anyhow::{Result, ensure};
 use serde::Deserialize;
 
-use super::earlier;
 use super::limits::Limits;
 use super::plan::Plan;
+use super::{Quorum, earlier};
 use crate::lab::{Lab, State};
+use crate::watch::ProxyPlace;
 
-/// Changes nothing. The error has everything that is wrong, each with what to do about it. `notes` is where each run has a
-/// folder for Lifeline's notes.
-pub async fn check(lab: &Lab, plan: &Plan, notes: &Path, limits: &Limits) -> Result<()> {
-    let mut wrong = Vec::new();
+/// Everything that is wrong, each with what to do about it.
+#[derive(Default)]
+struct Wrong(Vec<String>);
+
+impl Wrong {
+    fn add(&mut self, what: &str, next: &str) {
+        self.0.push(format!("- {what}\n  Next: {next}"));
+    }
+}
+
+/// Changes nothing. The error has everything that is wrong at once.
+pub async fn check(quorum: &Quorum, plan: &Plan) -> Result<()> {
+    let Quorum { lab, proxy, notes, limits, .. } = quorum;
+    let mut wrong = Wrong::default();
     for other in lab.host.others()? {
-        wrong.push(format!("this is still running, and has to end first: {other}"));
+        wrong.add(&format!("this is still running, and has to end first: {other}"), &other.next());
     }
     for server in ["ctl-0", "worker-0", "worker-1"] {
         match lab.power.status(server).await? {
             State::On => {}
-            State::Off => wrong.push(format!("{server} is off. Turn it on with: scripts/power on {server}")),
+            State::Off => wrong.add(&format!("{server} is off"), &format!("scripts/power on {server}")),
             State::Unknown => {
-                wrong.push(format!("nobody can tell whether {server} is on. Ask: scripts/power status {server}"))
+                let next = format!("scripts/power status {server}");
+                wrong.add(&format!("nobody can tell whether {server} is on"), &next);
             }
         }
     }
     // A server that is off can't answer the rest.
-    if wrong.is_empty() {
+    if wrong.0.is_empty() {
         cluster(lab, plan, limits, &mut wrong).await?;
         for run in earlier::runs(lab, notes).await? {
-            wrong.push(format!("run {run} left something in the cluster. Remove it with: quorum clean {run}"));
+            let next = format!("target/release/quorum clean {run}");
+            wrong.add(&format!("run {run} left something in the cluster"), &next);
+        }
+        if plan.strict {
+            ports(proxy, &mut wrong);
         }
     }
-    ensure!(wrong.is_empty(), "the cluster isn't ready for a run:\n- {}", wrong.join("\n- "));
+    ensure!(wrong.0.is_empty(), "the cluster isn't ready for a run:\n{}", wrong.0.join("\n"));
     Ok(())
 }
 
-async fn cluster(lab: &Lab, plan: &Plan, limits: &Limits, wrong: &mut Vec<String>) -> Result<()> {
+/// If another program listens there, the clients would write through that one.
+fn ports(proxy: &ProxyPlace, wrong: &mut Wrong) {
+    for address in [proxy.clients, proxy.control] {
+        if let Err(error) = TcpListener::bind(address) {
+            let what = format!("the strict proxy can't listen on {address}: {error}");
+            wrong
+                .add(&what, &format!("stop what listens there. This shows it: ss -ltnp 'sport = :{}'", address.port()));
+        }
+    }
+}
+
+async fn cluster(lab: &Lab, plan: &Plan, limits: &Limits, wrong: &mut Wrong) -> Result<()> {
     for worker in lab.vx.workers().await? {
         if worker.health != "alive" {
-            wrong.push(format!(
-                "virtax says that {} is {}. After a start, that takes up to a minute",
-                worker.name, worker.health
-            ));
+            let what = format!("virtax says that {} is {}", worker.name, worker.health);
+            wrong.add(&what, "try again in a minute. It takes that long after a start");
         }
     }
     // Afterwards, this worker has to come back without any machine. One of somebody else would look like an old copy.
     let machines = lab.servers.machines(&plan.worker).await?;
     if machines > 0 {
-        wrong.push(format!(
-            "{} already runs {machines} of somebody's machines, and the fault would hit them. See: vx machine list",
-            plan.worker
-        ));
+        let what =
+            format!("{} already runs {machines} of somebody's machines, and the fault would hit them", plan.worker);
+        wrong.add(&what, "ask whose they are. This shows them: vx machine list");
     }
     let (pool, host) = (free_in_pool(lab).await?, lab.host.free_bytes().await?);
     if pool < limits.pool_bytes {
-        wrong.push(format!("the shared storage has only {} GiB left. See: vx cluster pool", pool >> 30));
+        let what = format!("the shared storage has only {} GiB left", pool >> 30);
+        wrong.add(
+            &what,
+            "remove machines, disks and points that nobody needs. This shows how full it is: vx cluster pool",
+        );
     }
     if host < limits.host_bytes {
-        wrong.push(format!("the host's disk has only {} GiB left. See: df -h", host >> 30));
+        let what = format!("the host's disk has only {} GiB left", host >> 30);
+        wrong.add(&what, "make room. This shows how full it is: df -h");
     }
     Ok(())
 }

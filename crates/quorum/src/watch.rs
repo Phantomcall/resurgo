@@ -2,20 +2,25 @@
 
 mod host;
 mod lifeline;
+mod live;
 mod load;
 mod probe;
+mod program;
+mod proxy;
 mod snapshots;
 
 pub use lifeline::{Lifeline, Recovery};
+pub use proxy::{Proxy, ProxyPlace};
 
 use std::fs::File;
+use std::time::Duration;
 
 use anyhow::{Context, Result};
 use tokio::sync::watch;
 use tokio::task::JoinHandle;
 
 use crate::history::Totals;
-use crate::keep::Snapshot;
+use crate::keep::{Folder, Snapshot};
 use crate::lab::Vx;
 use crate::run::plan::Plan;
 
@@ -57,9 +62,9 @@ impl Stop {
     }
 }
 
-/// Starts the load clients. They write to `service`, such as 10.77.0.100:30001, and say what they counted themselves.
-pub fn load(plan: &Plan, service: &str, history: File) -> Watch<Totals> {
-    let plan = load::plan(plan, service);
+/// Starts the load clients. They write to `target`, such as 10.77.0.100:30001, and say what they counted themselves.
+pub fn load(plan: &Plan, target: &str, history: File) -> Watch<Totals> {
+    let plan = load::plan(plan, target);
     Watch::start(|stop| load::write(plan, history, stop))
 }
 
@@ -78,4 +83,11 @@ pub fn host(out: File) -> Watch<()> {
 pub fn snapshots(vx: &Vx, label: String) -> Watch<Vec<Snapshot>> {
     let vx = vx.clone();
     Watch::start(|stop| snapshots::note(vx, label, stop))
+}
+
+/// Starts to show what the clients and the probe see. `fault` is how long it still takes until the fault.
+pub fn live(folder: &Folder, fault: Duration) -> Result<Watch<()>> {
+    let open = |file| File::open(folder.path(file)).with_context(|| format!("cannot read {file}"));
+    let (history, probe) = (open(Folder::HISTORY)?, open(Folder::PROBE)?);
+    Ok(Watch::start(|stop| live::show(history, probe, fault, stop)))
 }

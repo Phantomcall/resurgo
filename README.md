@@ -33,11 +33,11 @@ Resurgo is being built for the virtax holiday hackathon. This is what exists tod
 |---|---|
 | Test cluster scripts | Working. [One command](#build-the-test-cluster) builds the cluster and tests it with a power cut. |
 | Lifeline | Working on the test cluster, with real power cuts. See [its first tests](results/manual-2026-12-26-lifeline/README.md), and [the bugs we found after them, acted out before and after the fix](results/manual-2026-12-26-restore-fixes/README.md). |
-| Strict mode | Working on the test cluster. In [ten power cuts](results/manual-2026-12-27-gate-4/README.md), 0 of 2,803 confirmed writes were lost, and a write was confirmed again after 18.5 s (median). The clients of that test had no pause between writes, which can hide a mistake. The final runs will have one. See [the proxy](crates/proxy/README.md). |
+| Strict mode | Working on the test cluster. In [ten power cuts](results/manual-2026-12-27-gate-4/README.md), 0 of 2,803 confirmed writes were lost, and a write was confirmed again after 18.5 s (median). The clients of that test had no pause between writes, which can hide a mistake. So Quorum made [ten more with a pause](crates/quorum/README.md#what-we-found-out): 0 of 11,690 were lost, and a write was confirmed again after 17.7 s (median). See [the proxy](crates/proxy/README.md). |
 | Demo service and load clients | Working. The service stores numbered writes, and the clients send them and record every answer. See [the service](crates/kv-demo/README.md) and [the clients](crates/load/README.md). |
 | Report generator | Working |
 | Control room | Working on live, recorded and sample data. [The status API](crates/api/README.md) that it reads takes its answers from Lifeline and virtax, and was watched during [two real power cuts](crates/api/README.md#live). |
-| Quorum | Being built. [It makes whole runs with a power cut](crates/quorum/README.md) on the test cluster, judges them, saves them, and can repeat a saved one. Its first two both kept promises 1 to 4. The other two faults, strict mode and `quorum demo` come next. |
+| Quorum | Working for power cuts, with and without strict mode. [It makes whole runs](crates/quorum/README.md) on the test cluster, judges them, saves them, and can repeat a saved one. `quorum demo` [shows one live](crates/quorum/README.md#what-a-demo-looks-like). The other two faults come next. |
 
 ## What it promises
 
@@ -56,7 +56,7 @@ In normal mode, work done since the last snapshot is lost. Strict mode closes th
 ## Results
 
 <!-- results: written by `cargo run -p resurgo-report`, don't edit by hand -->
-No counted runs yet. Only runs made after the code freeze (30 December 2026, 19:00 UTC) count. 2 runs made before it are in `results/`.
+No counted runs yet. Only runs made after the code freeze (30 December 2026, 19:00 UTC) count. 14 runs made before it are in `results/`.
 <!-- end of results -->
 
 Every number in this section comes from a saved run in [`results/`](results/). Failed runs are listed, not removed.
@@ -122,6 +122,8 @@ It lost its last 3.0 s of work. Strict mode prevents that, and it was off.
 ```
 
 Afterwards it removes what it made and turns worker-0 on again. The run stays in `results/`. To cut the power at the same moment as in a saved run, end the command with `-- replay r-20261228-184656` instead. If the cluster isn't ready, Quorum says why and changes nothing. [Its own page](crates/quorum/README.md) explains how it judges.
+
+To watch it live, end the command with `-- demo` instead. That is the same power cut in strict mode, and each second it shows how many writes are confirmed and whether the service answers.
 
 ### Protect a machine
 

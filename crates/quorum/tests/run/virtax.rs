@@ -81,7 +81,10 @@ pub fn answer(now: &mut Now, words: &[&str]) -> Result<String, String> {
             Ok(String::new())
         }
         ["machine", "remove", id, "--disks", "all"] => remove_machine(now, id),
-        ["point", "remove", _] if now.flaw == Flaw::SnapshotsStay => Err("error: the storage does not answer".into()),
+        // The real one's errors have a second line, too.
+        ["point", "remove", id] if now.flaw == Flaw::SnapshotsStay => {
+            Err(format!("error: the storage does not answer\n  point: {id}"))
+        }
         ["port", "release", id] | ["point" | "disk" | "network", "remove", id] => {
             let used =
                 |thing: &Thing| thing.json["disk"] == *id || (*id == "net_1" && thing.json["name"] == name_of(now, id));

@@ -12,10 +12,12 @@ use tokio::signal::unix::{SignalKind, signal};
 use resurgo_quorum::judge::Judgement;
 use resurgo_quorum::keep::Folder;
 use resurgo_quorum::lab::Lab;
+use resurgo_quorum::run::complain::{advise, complain};
 use resurgo_quorum::run::ended::{self, Ended};
 use resurgo_quorum::run::limits::Limits;
 use resurgo_quorum::run::plan::{Fault, Plan};
 use resurgo_quorum::run::{Quorum, fault, name, replay, say, tested};
+use resurgo_quorum::watch::ProxyPlace;
 
 #[derive(Parser)]
 #[command(
@@ -46,10 +48,15 @@ enum Command {
     Run {
         #[arg(long)]
         fault: Fault,
+        /// Confirm no write before a snapshot has it. Then none that was confirmed may be lost.
+        #[arg(long)]
+        strict: bool,
         /// Decides when the fault comes. The same seed always gives the same moment. Any if not given.
         #[arg(long)]
         seed: Option<u64>,
     },
+    /// Show it all once: load, a power cut, the recovery and a verdict. This is `run --fault power --strict`, live.
+    Demo,
     /// Make a saved run again: the same fault at the same moment, as a new run.
     Replay { run: String },
     /// Remove what a run left in the cluster, if Quorum was killed before it could, or if it failed to.
@@ -60,25 +67,41 @@ enum Command {
 async fn main() -> ExitCode {
     let Arguments { places, command } = Arguments::parse();
     let done = match command {
-        Command::Run { fault, seed } => run(places, fault, seed).await,
+        Command::Run { fault, strict, seed } => run(places, fault, strict, seed).await,
+        Command::Demo => demo(places).await,
         Command::Replay { run } => replay(places, &run).await,
-        Command::Clean { run } => places.clean(&run).await.map(|()| 0),
+        Command::Clean { run } => {
+            let next = format!("try again: target/release/quorum clean {run}");
+            places.clean(&run).await.map(|()| 0).map_err(|error| advise(error, &next))
+        }
     };
     let code = done.unwrap_or_else(|error| {
-        eprintln!("Error: {error:#}");
+        complain(&advise(error, "try again. If it stays, crates/quorum/README.md says how a run works"));
         ended::code(None, false)
     });
     code.into()
 }
 
-async fn run(places: Places, fault: Fault, seed: Option<u64>) -> Result<u8> {
+async fn run(places: Places, fault: Fault, strict: bool, seed: Option<u64>) -> Result<u8> {
     fault::known(fault)?;
-    let quorum = places.quorum()?;
+    make_new(&places.quorum()?, fault, strict, seed).await
+}
+
+async fn demo(places: Places) -> Result<u8> {
+    let quorum = Quorum { live: true, ..places.quorum()? };
+    println!("Clients write to a service on a small cluster. Then one server loses its power,");
+    println!("for real. The service has to come back by itself, with every write that it");
+    println!("confirmed. This takes about a minute and a half, and more the first time, to");
+    println!("build the programs.");
+    make_new(&quorum, Fault::Power, true, None).await
+}
+
+async fn make_new(quorum: &Quorum, fault: Fault, strict: bool, seed: Option<u64>) -> Result<u8> {
     // Small enough to type, and for programs that keep numbers as fractions.
     let seed = seed.unwrap_or_else(|| RandomState::new().hash_one(0) % 1_000_000);
-    let commit = version(&quorum)?;
-    let plan = Plan::new(name::new(), fault, seed, commit);
-    make(&quorum, &plan).await
+    let commit = version(quorum)?;
+    let plan = Plan::new(name::new(), fault, strict, seed, commit);
+    make(quorum, &plan).await
 }
 
 async fn replay(places: Places, run: &str) -> Result<u8> {
@@ -94,19 +117,28 @@ async fn replay(places: Places, run: &str) -> Result<u8> {
 /// Builds what is tested, and says which version it is.
 fn version(quorum: &Quorum) -> Result<String> {
     tested::build(&quorum.root)?;
-    tested::commit(&quorum.root)
+    let commit = tested::commit(&quorum.root);
+    commit
+        .map_err(|error| advise(error, "use a clone that git made. Without git, nobody knows which version is tested"))
 }
 
 /// Makes the run, shows how it ended, and gives the exit code for that.
 async fn make(quorum: &Quorum, plan: &Plan) -> Result<u8> {
-    let Ended { verdict, left } = quorum.run(plan, stopped()?).await?;
-    let passed = verdict.and_then(|judged| show(quorum, plan, &judged));
+    let began = quorum.run(plan, stopped()?).await;
+    let nothing = "nothing was changed, so try again in a minute. A server may still be starting";
+    let Ended { verdict, left } = began.map_err(|error| advise(error, nothing))?;
+    let mut passed = verdict.and_then(|judged| show(quorum, plan, &judged));
+    // If something is left in the cluster, that has to go first, and it is said below.
+    if left.is_none() {
+        let again = format!("try again. Nothing is left in the cluster. What was saved is in results/{}", plan.run);
+        passed = passed.map_err(|error| advise(error, &again));
+    }
     if let Err(error) = &passed {
-        eprintln!("Error: {error:#}");
+        complain(error);
     }
     // The last line of all, or nobody sees it below a good verdict.
     if let Some(left) = &left {
-        eprintln!("Error: {left}");
+        complain(&anyhow!("{left}"));
     }
     Ok(ended::code(passed.ok(), left.is_some()))
 }
@@ -128,15 +160,25 @@ impl Places {
     }
 
     fn quorum(self) -> Result<Quorum> {
-        let home = PathBuf::from(std::env::var_os("HOME").context("HOME is not set")?);
+        let home = PathBuf::from(
+            std::env::var_os("HOME").context("HOME is not set\nNext: set it to your own folder, such as /home/you")?,
+        );
         let cluster = self.cluster.unwrap_or_else(|| home.join("cluster"));
-        let root = self.root.canonicalize().with_context(|| format!("cannot find {}", self.root.display()))?;
+        let root = self.root.canonicalize().with_context(|| format!("cannot find {}", self.root.display()));
+        let root = root.map_err(|error| advise(error, "say with --root where the repository is"))?;
         Ok(Quorum {
             lab: Lab::find(&root, &cluster, &home.join(".local/bin/vx"))?,
             lifeline: root.join("target/release/resurgo"),
+            // The clients run on this host too, so nobody else has to reach it.
+            proxy: ProxyPlace {
+                program: root.join("target/release/resurgo-proxy"),
+                clients: ([127, 0, 0, 1], 7701).into(),
+                control: ([127, 0, 0, 1], 7700).into(),
+            },
             root,
             notes: cluster.join("quorum"),
             limits: Limits::default(),
+            live: false,
         })
     }
 }

@@ -12,10 +12,15 @@ use crate::cluster::Cluster;
 pub struct Leftover(Child);
 
 impl Leftover {
-    /// Its command line begins with `name` and ends with `words`. In between is what it really does: `script`.
-    fn start(cluster: &Cluster, name: &str, script: &str, words: &[&str]) -> Self {
+    /// Its command line begins with `name` and ends with `words`. In between is what it really does: `script`. It runs in
+    /// `folder`.
+    fn start(cluster: &Cluster, folder: &Path, name: &str, script: &str, words: &[&str]) -> Self {
         let mut command = Command::new("bash");
-        command.arg0(name).args(["-c", &format!("{script}; echo ready; while :; do sleep 0.02; done")]).args(words);
+        command
+            .current_dir(folder)
+            .arg0(name)
+            .args(["-c", &format!("{script}; echo ready; while :; do sleep 0.02; done")])
+            .args(words);
         let mut child = command.stdout(Stdio::piped()).spawn().unwrap();
         // Before that, it doesn't know yet what to do when it is asked to stop.
         BufReader::new(child.stdout.take().unwrap()).read_line(&mut String::new()).unwrap();
@@ -26,11 +31,17 @@ impl Leftover {
 
     /// A Lifeline with these settings.
     pub fn lifeline(cluster: &Cluster, settings: &Path, script: &str) -> Self {
-        Self::start(cluster, "target/release/resurgo", script, &["--config", settings.to_str().unwrap(), "run"])
+        let words = ["--config", settings.to_str().unwrap(), "run"];
+        Self::start(cluster, Path::new("."), "target/release/resurgo", script, &words)
     }
 
-    pub fn quorum(cluster: &Cluster) -> Self {
-        Self::start(cluster, "target/release/quorum", ":", &["run", "--fault", "power"])
+    /// The strict proxy of the run with this folder.
+    pub fn proxy(cluster: &Cluster, run: &Path) -> Self {
+        Self::start(cluster, run, "target/release/resurgo-proxy", ":", &["--target", "10.77.0.100:30001"])
+    }
+
+    pub fn quorum(cluster: &Cluster, folder: &Path) -> Self {
+        Self::start(cluster, folder, "target/release/quorum", ":", &["run", "--fault", "power"])
     }
 
     /// The signal that ended it, or `None` if it still runs.

@@ -21,7 +21,7 @@ const REAL: &str =
 
 fn start(cluster: &StandIn) -> (Lifeline, Folder) {
     let folder = Folder::create(&cluster.path("repository"), "r-1").unwrap();
-    let started = Lifeline::start(&cluster.lab, &cluster.path("resurgo"), &cluster.path("state"), false, &folder);
+    let started = Lifeline::start(&cluster.lab, &cluster.path("resurgo"), &cluster.path("state"), None, &folder);
     (started.unwrap(), folder)
 }
 
@@ -40,13 +40,12 @@ async fn wait_for(folder: &Folder, text: &str) -> String {
 #[tokio::test]
 async fn lifeline_is_started_and_stopped() {
     let cluster = StandIn::new();
-    let (mut lifeline, folder) = start(&cluster);
+    let (lifeline, folder) = start(&cluster);
     let settings = folder.path(Folder::LIFELINE);
     let log = wait_for(&folder, "started").await;
     let expected =
         format!("started with --config {} run, api 10.77.0.10, and a key of {} letters", settings.display(), KEY.len());
     assert_eq!(log.trim(), expected);
-    assert_eq!(lifeline.ended().unwrap(), None);
     lifeline.stop(LIMIT).await.unwrap();
     assert!(wait_for(&folder, "stopped").await.ends_with("stopped\n"));
 }
@@ -68,18 +67,32 @@ async fn the_real_lifeline_understands_its_settings() {
     lifeline.stop(LIMIT).await.unwrap();
 }
 
+/// Strict mode comes with the proxy's address, so that Lifeline can't talk to another one, or to none.
+#[tokio::test]
+async fn the_strict_proxys_address_turns_strict_mode_on() {
+    let cluster = StandIn::new();
+    let folder = Folder::create(&cluster.path("repository"), "r-1").unwrap();
+    let (program, state, proxy) = (cluster.path("resurgo"), cluster.path("state"), "127.0.0.7:7000".parse().unwrap());
+    let lifeline = Lifeline::start(&cluster.lab, &program, &state, Some(proxy), &folder).unwrap();
+    let config = Config::read(&folder.path(Folder::LIFELINE)).unwrap();
+    assert_eq!((config.strict, config.proxy.as_str()), (true, "http://127.0.0.7:7000"));
+    assert_eq!(config.power.len(), 2);
+    lifeline.stop(LIMIT).await.unwrap();
+}
+
 #[tokio::test]
 async fn a_lifeline_that_ends_or_hangs_is_noticed() {
     let cluster = StandIn::new();
     cluster.write("broken", "");
-    let (mut lifeline, folder) = start(&cluster);
+    let (lifeline, folder) = start(&cluster);
     wait_for(&folder, "cannot connect to virtax").await;
     let begun = Instant::now();
-    while lifeline.ended().unwrap().is_none() {
+    while runs(&cluster.read("process")) {
         assert!(begun.elapsed() < LIMIT);
         sleep(Duration::from_millis(10)).await;
     }
-    lifeline.stop(LIMIT).await.unwrap();
+    let said = lifeline.stop(LIMIT).await.unwrap_err().to_string();
+    assert_eq!(said, "Lifeline ended by itself (exit status: 1)");
 
     let cluster = StandIn::new();
     cluster.write("stubborn", "");

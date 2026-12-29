@@ -2,21 +2,20 @@
 //! and which snapshot it restored. Everything else Quorum finds out by itself.
 
 use std::fs;
+use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
-use std::process::{ExitStatus, Stdio};
 use std::time::Duration;
 
-use anyhow::{Context, Result, bail};
+use anyhow::{Context, Result};
 use serde::Deserialize;
-use tokio::process::{Child, Command};
-use tokio::time::timeout;
+use tokio::process::Command;
 
+use super::program::Program;
 use crate::keep::Folder;
 use crate::lab::Lab;
-use crate::lab::command::signal;
 
 pub struct Lifeline {
-    child: Child,
+    program: Program,
     state: PathBuf,
 }
 
@@ -35,24 +34,15 @@ pub struct Recovery {
 }
 
 impl Lifeline {
-    /// `program` is `resurgo`, and `state` is a folder for its notes, which has to be a new one for each run. The
-    /// settings and what Lifeline says go in the run's folder.
-    pub fn start(lab: &Lab, program: &Path, state: &Path, strict: bool, folder: &Folder) -> Result<Self> {
-        folder.write(Folder::LIFELINE, &settings(lab, state, strict)?)?;
-        let log = folder.lines(Folder::LIFELINE_LOG)?;
+    /// `program` is `resurgo`, and `state` is a folder for its notes, which has to be a new one for each run. With the
+    /// address of a strict proxy, it runs in strict mode. The settings and what Lifeline says go in the run's folder.
+    pub fn start(lab: &Lab, program: &Path, state: &Path, proxy: Option<SocketAddr>, folder: &Folder) -> Result<Self> {
+        folder.write(Folder::LIFELINE, &settings(lab, state, proxy)?)?;
         let mut command = Command::new(program);
         command.arg("--config").arg(folder.path(Folder::LIFELINE)).arg("run");
         lab.vx.let_in(&mut command);
-        command.stdin(Stdio::null()).stdout(log.try_clone()?).stderr(log);
-        // In a group of its own, Ctrl-C doesn't reach it. Quorum stops it when it is time.
-        let child = command.process_group(0).kill_on_drop(true).spawn();
-        let child = child.with_context(|| format!("cannot start {}", program.display()))?;
-        Ok(Self { child, state: state.into() })
-    }
-
-    /// How it ended, if it did. It never should by itself.
-    pub fn ended(&mut self) -> Result<Option<ExitStatus>> {
-        self.child.try_wait().context("cannot tell whether Lifeline still runs")
+        let program = Program::start("Lifeline", command, folder.lines(Folder::LIFELINE_LOG)?)?;
+        Ok(Self { program, state: state.into() })
     }
 
     /// Its newest recovery of this machine, finished or not.
@@ -81,30 +71,27 @@ impl Lifeline {
         Ok(newest.map(|(_, recovery)| recovery))
     }
 
-    /// Asks it to stop, and kills it if it hasn't after `limit`.
-    pub async fn stop(mut self, limit: Duration) -> Result<()> {
-        // `None` if it has ended already.
-        let Some(process) = self.child.id() else { return Ok(()) };
-        signal("TERM", &process.to_string()).await?;
-        if timeout(limit, self.child.wait()).await.is_err() {
-            self.child.kill().await.context("cannot stop Lifeline")?;
-            bail!("Lifeline didn't stop in {} s, so it was killed", limit.as_secs_f32());
-        }
-        Ok(())
+    /// An error says what was wrong with it, such as that it had ended by itself.
+    pub async fn stop(self, limit: Duration) -> Result<()> {
+        self.program.stop(limit).await
     }
 }
 
 /// `resurgo.toml` for this run, with the values that all our runs share.
-fn settings(lab: &Lab, state: &Path, strict: bool) -> Result<String> {
+fn settings(lab: &Lab, state: &Path, proxy: Option<SocketAddr>) -> Result<String> {
     // A JSON string is a TOML string too.
     let text = |text: &str| serde_json::to_string(text);
     let state = std::path::absolute(state).context("the folder for Lifeline's notes has no path")?;
     let mut settings = format!(
         "snapshot_every = \"5s\"\nkeep_ready = 3\nconfirm_after = \"2s\"\n\
          # As in the cluster.toml that scripts/ writes.\ndead_after = \"15s\"\n\
-         strict = {strict}\nstate_dir = {}\nstatus_listen = \"127.0.0.1:7600\"\n",
+         strict = {}\nstate_dir = {}\nstatus_listen = \"127.0.0.1:7600\"\n",
+        proxy.is_some(),
         text(&state.display().to_string())?
     );
+    if let Some(proxy) = proxy {
+        settings += &format!("proxy = \"http://{proxy}\"\n");
+    }
     for worker in ["worker-0", "worker-1"] {
         settings += &format!("\n[power.{worker}]\n");
         for what in ["off", "on", "status"] {

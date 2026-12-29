@@ -1,0 +1,15 @@
+{
+  "run": "r-20261228-225024",
+  "fault": "power",
+  "strict": true,
+  "seed": 351893,
+  "commit": "79b70646351e",
+  "worker": "worker-0",
+  "fault_after_ms": 12530,
+  "load": {
+    "clients": 24,
+    "timeout_ms": 60000,
+    "pause_ms": 1000,
+    "value_bytes": 64
+  }
+}

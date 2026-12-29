@@ -9,7 +9,7 @@ use resurgo_quorum::keep::{Folder, load};
 
 use crate::cluster::{Cluster, Flaw, KEY, RUN};
 
-fn outcomes(judged: &Judgement) -> [Outcome; 5] {
+pub fn outcomes(judged: &Judgement) -> [Outcome; 5] {
     judged.promises.each_ref().map(|promise| promise.outcome)
 }
 
@@ -49,7 +49,8 @@ fn without_the_snapshots_time_there_is_no_first_verdict() {
     let judged = cluster.run().unwrap();
     assert_eq!(outcomes(&judged), [NotRun, Pass, Pass, Pass, NotRun], "{judged:#?}");
     assert!(!judged.passed);
-    assert!(began.elapsed() < Duration::from_secs(20), "it waited for the snapshot");
+    // It would wait for 20 s, and a run takes at least 8 s more.
+    assert!(began.elapsed() < Duration::from_secs(25), "it waited for the snapshot");
     cluster.assert_clean();
 }
 

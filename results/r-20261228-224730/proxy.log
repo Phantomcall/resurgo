@@ -1,0 +1,254 @@
+2026-12-28T22:47:41.326784Z  INFO resurgo_proxy: holding replies until a snapshot covers them clients=127.0.0.1:7701 control=127.0.0.1:7700 target=http://10.77.0.100:44334
+2026-12-28T22:47:41.602665Z  INFO resurgo_proxy: another copy may have taken over: dropped every held reply dropped=0
+2026-12-28T22:47:41.602944Z DEBUG resurgo_proxy: snapshot starting number=1798498061583
+2026-12-28T22:47:42.071445Z DEBUG resurgo_proxy: snapshot ready number=1798498061583 released=0
+2026-12-28T22:47:43.507754Z DEBUG resurgo_proxy: snapshot starting number=1798498061584
+2026-12-28T22:47:43.844300Z DEBUG resurgo_proxy: snapshot ready number=1798498061584 released=24
+2026-12-28T22:47:43.977445Z DEBUG resurgo_proxy: snapshot starting number=1798498061585
+2026-12-28T22:47:44.430196Z DEBUG resurgo_proxy: snapshot ready number=1798498061585 released=1
+2026-12-28T22:47:44.513889Z DEBUG resurgo_proxy: snapshot starting number=1798498061586
+2026-12-28T22:47:44.849255Z DEBUG resurgo_proxy: snapshot ready number=1798498061586 released=15
+2026-12-28T22:47:44.930839Z DEBUG resurgo_proxy: snapshot starting number=1798498061587
+2026-12-28T22:47:45.252098Z DEBUG resurgo_proxy: snapshot ready number=1798498061587 released=8
+2026-12-28T22:47:45.365521Z DEBUG resurgo_proxy: snapshot starting number=1798498061588
+2026-12-28T22:47:45.673206Z DEBUG resurgo_proxy: snapshot ready number=1798498061588 released=9
+2026-12-28T22:47:45.748160Z DEBUG resurgo_proxy: snapshot starting number=1798498061589
+2026-12-28T22:47:46.110382Z DEBUG resurgo_proxy: snapshot ready number=1798498061589 released=8
+2026-12-28T22:47:46.201656Z DEBUG resurgo_proxy: snapshot starting number=1798498061590
+2026-12-28T22:47:46.524639Z DEBUG resurgo_proxy: snapshot ready number=1798498061590 released=14
+2026-12-28T22:47:46.614853Z DEBUG resurgo_proxy: snapshot starting number=1798498061591
+2026-12-28T22:47:46.943717Z DEBUG resurgo_proxy: snapshot ready number=1798498061591 released=7
+2026-12-28T22:47:47.019828Z DEBUG resurgo_proxy: snapshot starting number=1798498061592
+2026-12-28T22:47:47.366095Z DEBUG resurgo_proxy: snapshot ready number=1798498061592 released=10
+2026-12-28T22:47:47.491045Z DEBUG resurgo_proxy: snapshot starting number=1798498061593
+2026-12-28T22:47:47.818747Z DEBUG resurgo_proxy: snapshot ready number=1798498061593 released=13
+2026-12-28T22:47:47.910023Z DEBUG resurgo_proxy: snapshot starting number=1798498061594
+2026-12-28T22:47:48.220896Z DEBUG resurgo_proxy: snapshot ready number=1798498061594 released=8
+2026-12-28T22:47:48.319497Z DEBUG resurgo_proxy: snapshot starting number=1798498061595
+2026-12-28T22:47:48.646845Z DEBUG resurgo_proxy: snapshot ready number=1798498061595 released=5
+2026-12-28T22:47:48.709940Z DEBUG resurgo_proxy: snapshot starting number=1798498061596
+2026-12-28T22:47:49.040739Z DEBUG resurgo_proxy: snapshot ready number=1798498061596 released=12
+2026-12-28T22:47:49.128464Z DEBUG resurgo_proxy: snapshot starting number=1798498061597
+2026-12-28T22:47:49.454812Z DEBUG resurgo_proxy: snapshot ready number=1798498061597 released=11
+2026-12-28T22:47:49.539599Z DEBUG resurgo_proxy: snapshot starting number=1798498061598
+2026-12-28T22:47:49.864561Z DEBUG resurgo_proxy: snapshot ready number=1798498061598 released=9
+2026-12-28T22:47:49.955807Z DEBUG resurgo_proxy: snapshot starting number=1798498061599
+2026-12-28T22:47:50.312779Z DEBUG resurgo_proxy: snapshot ready number=1798498061599 released=11
+2026-12-28T22:47:50.391195Z DEBUG resurgo_proxy: snapshot starting number=1798498061600
+2026-12-28T22:47:50.697865Z DEBUG resurgo_proxy: snapshot ready number=1798498061600 released=12
+2026-12-28T22:47:50.781721Z DEBUG resurgo_proxy: snapshot starting number=1798498061601
+2026-12-28T22:47:51.156744Z DEBUG resurgo_proxy: snapshot ready number=1798498061601 released=9
+2026-12-28T22:47:51.298090Z DEBUG resurgo_proxy: snapshot starting number=1798498061602
+2026-12-28T22:47:51.612989Z DEBUG resurgo_proxy: snapshot ready number=1798498061602 released=14
+2026-12-28T22:47:51.707927Z DEBUG resurgo_proxy: snapshot starting number=1798498061603
+2026-12-28T22:47:52.063684Z DEBUG resurgo_proxy: snapshot ready number=1798498061603 released=7
+2026-12-28T22:47:52.138802Z DEBUG resurgo_proxy: snapshot starting number=1798498061604
+2026-12-28T22:47:52.488848Z DEBUG resurgo_proxy: snapshot ready number=1798498061604 released=13
+2026-12-28T22:47:52.589619Z DEBUG resurgo_proxy: snapshot starting number=1798498061605
+2026-12-28T22:47:52.944218Z DEBUG resurgo_proxy: snapshot ready number=1798498061605 released=11
+2026-12-28T22:47:53.032297Z DEBUG resurgo_proxy: snapshot starting number=1798498061606
+2026-12-28T22:47:53.404155Z DEBUG resurgo_proxy: snapshot ready number=1798498061606 released=8
+2026-12-28T22:47:53.552369Z DEBUG resurgo_proxy: snapshot starting number=1798498061607
+2026-12-28T22:47:53.897335Z DEBUG resurgo_proxy: snapshot ready number=1798498061607 released=12
+2026-12-28T22:47:53.984495Z DEBUG resurgo_proxy: snapshot starting number=1798498061608
+2026-12-28T22:47:54.328838Z DEBUG resurgo_proxy: snapshot ready number=1798498061608 released=15
+2026-12-28T22:47:54.434841Z DEBUG resurgo_proxy: snapshot starting number=1798498061609
+2026-12-28T22:47:54.844653Z DEBUG resurgo_proxy: snapshot ready number=1798498061609 released=6
+2026-12-28T22:47:54.994694Z DEBUG resurgo_proxy: snapshot starting number=1798498061610
+2026-12-28T22:47:55.367193Z DEBUG resurgo_proxy: snapshot ready number=1798498061610 released=11
+2026-12-28T22:47:55.460503Z DEBUG resurgo_proxy: snapshot starting number=1798498061611
+2026-12-28T22:47:55.800425Z DEBUG resurgo_proxy: snapshot ready number=1798498061611 released=9
+2026-12-28T22:47:55.883155Z DEBUG resurgo_proxy: snapshot starting number=1798498061612
+2026-12-28T22:47:56.232536Z DEBUG resurgo_proxy: snapshot ready number=1798498061612 released=10
+2026-12-28T22:47:56.323674Z DEBUG resurgo_proxy: snapshot starting number=1798498061613
+2026-12-28T22:47:56.668113Z DEBUG resurgo_proxy: snapshot ready number=1798498061613 released=10
+2026-12-28T22:47:56.763349Z DEBUG resurgo_proxy: snapshot starting number=1798498061614
+2026-12-28T22:47:57.199139Z DEBUG resurgo_proxy: snapshot ready number=1798498061614 released=11
+2026-12-28T22:47:57.309054Z DEBUG resurgo_proxy: snapshot starting number=1798498061615
+2026-12-28T22:47:57.616514Z DEBUG resurgo_proxy: snapshot ready number=1798498061615 released=11
+2026-12-28T22:47:57.696331Z DEBUG resurgo_proxy: snapshot starting number=1798498061616
+2026-12-28T22:47:58.019030Z DEBUG resurgo_proxy: snapshot ready number=1798498061616 released=9
+2026-12-28T22:47:58.100977Z DEBUG resurgo_proxy: snapshot starting number=1798498061617
+2026-12-28T22:48:15.128212Z  INFO resurgo_proxy: another copy may have taken over: dropped every held reply dropped=5
+2026-12-28T22:48:15.128721Z DEBUG resurgo_proxy: snapshot starting number=1798498095085
+2026-12-28T22:48:15.439970Z DEBUG resurgo_proxy: snapshot ready number=1798498095085 released=0
+2026-12-28T22:48:15.527859Z DEBUG resurgo_proxy: snapshot starting number=1798498095086
+2026-12-28T22:48:15.747832Z DEBUG resurgo_proxy: snapshot ready number=1798498095086 released=24
+2026-12-28T22:48:15.927352Z DEBUG resurgo_proxy: snapshot starting number=1798498095087
+2026-12-28T22:48:16.186623Z DEBUG resurgo_proxy: snapshot ready number=1798498095087 released=2
+2026-12-28T22:48:16.257965Z DEBUG resurgo_proxy: snapshot starting number=1798498095088
+2026-12-28T22:48:16.524268Z DEBUG resurgo_proxy: snapshot ready number=1798498095088 released=7
+2026-12-28T22:48:16.604343Z DEBUG resurgo_proxy: snapshot starting number=1798498095089
+2026-12-28T22:48:16.858481Z DEBUG resurgo_proxy: snapshot ready number=1798498095089 released=15
+2026-12-28T22:48:16.927942Z DEBUG resurgo_proxy: snapshot starting number=1798498095090
+2026-12-28T22:48:17.180843Z DEBUG resurgo_proxy: snapshot ready number=1798498095090 released=6
+2026-12-28T22:48:17.250218Z DEBUG resurgo_proxy: snapshot starting number=1798498095091
+2026-12-28T22:48:17.503996Z DEBUG resurgo_proxy: snapshot ready number=1798498095091 released=6
+2026-12-28T22:48:17.575222Z DEBUG resurgo_proxy: snapshot starting number=1798498095092
+2026-12-28T22:48:17.839729Z DEBUG resurgo_proxy: snapshot ready number=1798498095092 released=10
+2026-12-28T22:48:17.909983Z DEBUG resurgo_proxy: snapshot starting number=1798498095093
+2026-12-28T22:48:18.143998Z DEBUG resurgo_proxy: snapshot ready number=1798498095093 released=12
+2026-12-28T22:48:18.207532Z DEBUG resurgo_proxy: snapshot starting number=1798498095094
+2026-12-28T22:48:18.466359Z DEBUG resurgo_proxy: snapshot ready number=1798498095094 released=3
+2026-12-28T22:48:18.534613Z DEBUG resurgo_proxy: snapshot starting number=1798498095095
+2026-12-28T22:48:18.809844Z DEBUG resurgo_proxy: snapshot ready number=1798498095095 released=11
+2026-12-28T22:48:18.880960Z DEBUG resurgo_proxy: snapshot starting number=1798498095096
+2026-12-28T22:48:19.148335Z DEBUG resurgo_proxy: snapshot ready number=1798498095096 released=6
+2026-12-28T22:48:19.226124Z DEBUG resurgo_proxy: snapshot starting number=1798498095097
+2026-12-28T22:48:19.481790Z DEBUG resurgo_proxy: snapshot ready number=1798498095097 released=11
+2026-12-28T22:48:19.557360Z DEBUG resurgo_proxy: snapshot starting number=1798498095098
+2026-12-28T22:48:19.841307Z DEBUG resurgo_proxy: snapshot ready number=1798498095098 released=7
+2026-12-28T22:48:19.917749Z DEBUG resurgo_proxy: snapshot starting number=1798498095099
+2026-12-28T22:48:20.217426Z DEBUG resurgo_proxy: snapshot ready number=1798498095099 released=8
+2026-12-28T22:48:20.316084Z DEBUG resurgo_proxy: snapshot starting number=1798498095100
+2026-12-28T22:48:20.609523Z DEBUG resurgo_proxy: snapshot ready number=1798498095100 released=14
+2026-12-28T22:48:20.714812Z DEBUG resurgo_proxy: snapshot starting number=1798498095101
+2026-12-28T22:48:20.988705Z DEBUG resurgo_proxy: snapshot ready number=1798498095101 released=8
+2026-12-28T22:48:21.067324Z DEBUG resurgo_proxy: snapshot starting number=1798498095102
+2026-12-28T22:48:21.337215Z DEBUG resurgo_proxy: snapshot ready number=1798498095102 released=6
+2026-12-28T22:48:21.429508Z DEBUG resurgo_proxy: snapshot starting number=1798498095103
+2026-12-28T22:48:21.715059Z DEBUG resurgo_proxy: snapshot ready number=1798498095103 released=10
+2026-12-28T22:48:21.803354Z DEBUG resurgo_proxy: snapshot starting number=1798498095104
+2026-12-28T22:48:22.095470Z DEBUG resurgo_proxy: snapshot ready number=1798498095104 released=11
+2026-12-28T22:48:22.174703Z DEBUG resurgo_proxy: snapshot starting number=1798498095105
+2026-12-28T22:48:22.449837Z DEBUG resurgo_proxy: snapshot ready number=1798498095105 released=7
+2026-12-28T22:48:22.523462Z DEBUG resurgo_proxy: snapshot starting number=1798498095106
+2026-12-28T22:48:22.788872Z DEBUG resurgo_proxy: snapshot ready number=1798498095106 released=9
+2026-12-28T22:48:22.859275Z DEBUG resurgo_proxy: snapshot starting number=1798498095107
+2026-12-28T22:48:23.140774Z DEBUG resurgo_proxy: snapshot ready number=1798498095107 released=10
+2026-12-28T22:48:23.220499Z DEBUG resurgo_proxy: snapshot starting number=1798498095108
+2026-12-28T22:48:23.488524Z DEBUG resurgo_proxy: snapshot ready number=1798498095108 released=9
+2026-12-28T22:48:23.576301Z DEBUG resurgo_proxy: snapshot starting number=1798498095109
+2026-12-28T22:48:23.844638Z DEBUG resurgo_proxy: snapshot ready number=1798498095109 released=4
+2026-12-28T22:48:23.930503Z DEBUG resurgo_proxy: snapshot starting number=1798498095110
+2026-12-28T22:48:24.215564Z DEBUG resurgo_proxy: snapshot ready number=1798498095110 released=10
+2026-12-28T22:48:24.282393Z DEBUG resurgo_proxy: snapshot starting number=1798498095111
+2026-12-28T22:48:24.546434Z DEBUG resurgo_proxy: snapshot ready number=1798498095111 released=9
+2026-12-28T22:48:24.629984Z DEBUG resurgo_proxy: snapshot starting number=1798498095112
+2026-12-28T22:48:24.953810Z DEBUG resurgo_proxy: snapshot ready number=1798498095112 released=8
+2026-12-28T22:48:25.062447Z DEBUG resurgo_proxy: snapshot starting number=1798498095113
+2026-12-28T22:48:25.357759Z DEBUG resurgo_proxy: snapshot ready number=1798498095113 released=13
+2026-12-28T22:48:25.444417Z DEBUG resurgo_proxy: snapshot starting number=1798498095114
+2026-12-28T22:48:25.763029Z DEBUG resurgo_proxy: snapshot ready number=1798498095114 released=11
+2026-12-28T22:48:25.849534Z DEBUG resurgo_proxy: snapshot starting number=1798498095115
+2026-12-28T22:48:26.124404Z DEBUG resurgo_proxy: snapshot ready number=1798498095115 released=11
+2026-12-28T22:48:26.215705Z DEBUG resurgo_proxy: snapshot starting number=1798498095116
+2026-12-28T22:48:26.537856Z DEBUG resurgo_proxy: snapshot ready number=1798498095116 released=3
+2026-12-28T22:48:26.611830Z DEBUG resurgo_proxy: snapshot starting number=1798498095117
+2026-12-28T22:48:26.901771Z DEBUG resurgo_proxy: snapshot ready number=1798498095117 released=11
+2026-12-28T22:48:26.983946Z DEBUG resurgo_proxy: snapshot starting number=1798498095118
+2026-12-28T22:48:27.299883Z DEBUG resurgo_proxy: snapshot ready number=1798498095118 released=9
+2026-12-28T22:48:27.381424Z DEBUG resurgo_proxy: snapshot starting number=1798498095119
+2026-12-28T22:48:27.769877Z DEBUG resurgo_proxy: snapshot ready number=1798498095119 released=6
+2026-12-28T22:48:27.850579Z DEBUG resurgo_proxy: snapshot starting number=1798498095120
+2026-12-28T22:48:28.179404Z DEBUG resurgo_proxy: snapshot ready number=1798498095120 released=18
+2026-12-28T22:48:28.289001Z DEBUG resurgo_proxy: snapshot starting number=1798498095121
+2026-12-28T22:48:28.567828Z DEBUG resurgo_proxy: snapshot ready number=1798498095121 released=7
+2026-12-28T22:48:28.637716Z DEBUG resurgo_proxy: snapshot starting number=1798498095122
+2026-12-28T22:48:28.954697Z DEBUG resurgo_proxy: snapshot ready number=1798498095122 released=5
+2026-12-28T22:48:29.031168Z DEBUG resurgo_proxy: snapshot starting number=1798498095123
+2026-12-28T22:48:29.323286Z DEBUG resurgo_proxy: snapshot ready number=1798498095123 released=11
+2026-12-28T22:48:29.402600Z DEBUG resurgo_proxy: snapshot starting number=1798498095124
+2026-12-28T22:48:29.691527Z DEBUG resurgo_proxy: snapshot ready number=1798498095124 released=9
+2026-12-28T22:48:29.769918Z DEBUG resurgo_proxy: snapshot starting number=1798498095125
+2026-12-28T22:48:30.040352Z DEBUG resurgo_proxy: snapshot ready number=1798498095125 released=11
+2026-12-28T22:48:30.111489Z DEBUG resurgo_proxy: snapshot starting number=1798498095126
+2026-12-28T22:48:30.389754Z DEBUG resurgo_proxy: snapshot ready number=1798498095126 released=9
+2026-12-28T22:48:30.461758Z DEBUG resurgo_proxy: snapshot starting number=1798498095127
+2026-12-28T22:48:30.804179Z DEBUG resurgo_proxy: snapshot ready number=1798498095127 released=5
+2026-12-28T22:48:30.893437Z DEBUG resurgo_proxy: snapshot starting number=1798498095128
+2026-12-28T22:48:31.192186Z DEBUG resurgo_proxy: snapshot ready number=1798498095128 released=13
+2026-12-28T22:48:31.282547Z DEBUG resurgo_proxy: snapshot starting number=1798498095129
+2026-12-28T22:48:31.636594Z DEBUG resurgo_proxy: snapshot ready number=1798498095129 released=9
+2026-12-28T22:48:31.759838Z DEBUG resurgo_proxy: snapshot starting number=1798498095130
+2026-12-28T22:48:32.127713Z DEBUG resurgo_proxy: snapshot ready number=1798498095130 released=11
+2026-12-28T22:48:32.261082Z DEBUG resurgo_proxy: snapshot starting number=1798498095131
+2026-12-28T22:48:32.604071Z DEBUG resurgo_proxy: snapshot ready number=1798498095131 released=8
+2026-12-28T22:48:32.721017Z DEBUG resurgo_proxy: snapshot starting number=1798498095132
+2026-12-28T22:48:33.040086Z DEBUG resurgo_proxy: snapshot ready number=1798498095132 released=13
+2026-12-28T22:48:33.122170Z DEBUG resurgo_proxy: snapshot starting number=1798498095133
+2026-12-28T22:48:33.470483Z DEBUG resurgo_proxy: snapshot ready number=1798498095133 released=9
+2026-12-28T22:48:33.602238Z DEBUG resurgo_proxy: snapshot starting number=1798498095134
+2026-12-28T22:48:33.966897Z DEBUG resurgo_proxy: snapshot ready number=1798498095134 released=11
+2026-12-28T22:48:34.076192Z DEBUG resurgo_proxy: snapshot starting number=1798498095135
+2026-12-28T22:48:34.415877Z DEBUG resurgo_proxy: snapshot ready number=1798498095135 released=11
+2026-12-28T22:48:34.521670Z DEBUG resurgo_proxy: snapshot starting number=1798498095136
+2026-12-28T22:48:34.930812Z DEBUG resurgo_proxy: snapshot ready number=1798498095136 released=9
+2026-12-28T22:48:35.090998Z DEBUG resurgo_proxy: snapshot starting number=1798498095137
+2026-12-28T22:48:35.453367Z DEBUG resurgo_proxy: snapshot ready number=1798498095137 released=12
+2026-12-28T22:48:35.591691Z DEBUG resurgo_proxy: snapshot starting number=1798498095138
+2026-12-28T22:48:35.925959Z DEBUG resurgo_proxy: snapshot ready number=1798498095138 released=11
+2026-12-28T22:48:36.027818Z DEBUG resurgo_proxy: snapshot starting number=1798498095139
+2026-12-28T22:48:36.376618Z DEBUG resurgo_proxy: snapshot ready number=1798498095139 released=8
+2026-12-28T22:48:36.485215Z DEBUG resurgo_proxy: snapshot starting number=1798498095140
+2026-12-28T22:48:36.787452Z DEBUG resurgo_proxy: snapshot ready number=1798498095140 released=14
+2026-12-28T22:48:36.877674Z DEBUG resurgo_proxy: snapshot starting number=1798498095141
+2026-12-28T22:48:37.246803Z DEBUG resurgo_proxy: snapshot ready number=1798498095141 released=9
+2026-12-28T22:48:37.342117Z DEBUG resurgo_proxy: snapshot starting number=1798498095142
+2026-12-28T22:48:37.627745Z DEBUG resurgo_proxy: snapshot ready number=1798498095142 released=15
+2026-12-28T22:48:37.727732Z DEBUG resurgo_proxy: snapshot starting number=1798498095143
+2026-12-28T22:48:38.153803Z DEBUG resurgo_proxy: snapshot ready number=1798498095143 released=6
+2026-12-28T22:48:38.282055Z DEBUG resurgo_proxy: snapshot starting number=1798498095144
+2026-12-28T22:48:38.634919Z DEBUG resurgo_proxy: snapshot ready number=1798498095144 released=13
+2026-12-28T22:48:38.718021Z DEBUG resurgo_proxy: snapshot starting number=1798498095145
+2026-12-28T22:48:39.024612Z DEBUG resurgo_proxy: snapshot ready number=1798498095145 released=10
+2026-12-28T22:48:39.098684Z DEBUG resurgo_proxy: snapshot starting number=1798498095146
+2026-12-28T22:48:39.446767Z DEBUG resurgo_proxy: snapshot ready number=1798498095146 released=6
+2026-12-28T22:48:39.520241Z DEBUG resurgo_proxy: snapshot starting number=1798498095147
+2026-12-28T22:48:39.816209Z DEBUG resurgo_proxy: snapshot ready number=1798498095147 released=11
+2026-12-28T22:48:39.896471Z DEBUG resurgo_proxy: snapshot starting number=1798498095148
+2026-12-28T22:48:40.200431Z DEBUG resurgo_proxy: snapshot ready number=1798498095148 released=9
+2026-12-28T22:48:40.284824Z DEBUG resurgo_proxy: snapshot starting number=1798498095149
+2026-12-28T22:48:40.661816Z DEBUG resurgo_proxy: snapshot ready number=1798498095149 released=6
+2026-12-28T22:48:40.730814Z DEBUG resurgo_proxy: snapshot starting number=1798498095150
+2026-12-28T22:48:41.036125Z DEBUG resurgo_proxy: snapshot ready number=1798498095150 released=13
+2026-12-28T22:48:41.116409Z DEBUG resurgo_proxy: snapshot starting number=1798498095151
+2026-12-28T22:48:41.473951Z DEBUG resurgo_proxy: snapshot ready number=1798498095151 released=9
+2026-12-28T22:48:41.571512Z DEBUG resurgo_proxy: snapshot starting number=1798498095152
+2026-12-28T22:48:41.879623Z DEBUG resurgo_proxy: snapshot ready number=1798498095152 released=11
+2026-12-28T22:48:41.969685Z DEBUG resurgo_proxy: snapshot starting number=1798498095153
+2026-12-28T22:48:42.265272Z DEBUG resurgo_proxy: snapshot ready number=1798498095153 released=9
+2026-12-28T22:48:42.353680Z DEBUG resurgo_proxy: snapshot starting number=1798498095154
+2026-12-28T22:48:42.693904Z DEBUG resurgo_proxy: snapshot ready number=1798498095154 released=11
+2026-12-28T22:48:42.786697Z DEBUG resurgo_proxy: snapshot starting number=1798498095155
+2026-12-28T22:48:43.068395Z DEBUG resurgo_proxy: snapshot ready number=1798498095155 released=10
+2026-12-28T22:48:43.154272Z DEBUG resurgo_proxy: snapshot starting number=1798498095156
+2026-12-28T22:48:43.472925Z DEBUG resurgo_proxy: snapshot ready number=1798498095156 released=9
+2026-12-28T22:48:43.566217Z DEBUG resurgo_proxy: snapshot starting number=1798498095157
+2026-12-28T22:48:43.872395Z DEBUG resurgo_proxy: snapshot ready number=1798498095157 released=11
+2026-12-28T22:48:43.959505Z DEBUG resurgo_proxy: snapshot starting number=1798498095158
+2026-12-28T22:48:44.263454Z DEBUG resurgo_proxy: snapshot ready number=1798498095158 released=10
+2026-12-28T22:48:44.354190Z DEBUG resurgo_proxy: snapshot starting number=1798498095159
+2026-12-28T22:48:44.671747Z DEBUG resurgo_proxy: snapshot ready number=1798498095159 released=8
+2026-12-28T22:48:44.769145Z DEBUG resurgo_proxy: snapshot starting number=1798498095160
+2026-12-28T22:48:45.092335Z DEBUG resurgo_proxy: snapshot ready number=1798498095160 released=11
+2026-12-28T22:48:45.184821Z DEBUG resurgo_proxy: snapshot starting number=1798498095161
+2026-12-28T22:48:45.464083Z DEBUG resurgo_proxy: snapshot ready number=1798498095161 released=10
+2026-12-28T22:48:45.553467Z DEBUG resurgo_proxy: snapshot starting number=1798498095162
+2026-12-28T22:48:45.836337Z DEBUG resurgo_proxy: snapshot ready number=1798498095162 released=10
+2026-12-28T22:48:45.927105Z DEBUG resurgo_proxy: snapshot starting number=1798498095163
+2026-12-28T22:48:46.215422Z DEBUG resurgo_proxy: snapshot ready number=1798498095163 released=10
+2026-12-28T22:48:46.304130Z DEBUG resurgo_proxy: snapshot starting number=1798498095164
+2026-12-28T22:48:46.616413Z DEBUG resurgo_proxy: snapshot ready number=1798498095164 released=7
+2026-12-28T22:48:46.703196Z DEBUG resurgo_proxy: snapshot starting number=1798498095165
+2026-12-28T22:48:47.008864Z DEBUG resurgo_proxy: snapshot ready number=1798498095165 released=12
+2026-12-28T22:48:47.092935Z DEBUG resurgo_proxy: snapshot starting number=1798498095166
+2026-12-28T22:48:47.466633Z DEBUG resurgo_proxy: snapshot ready number=1798498095166 released=5
+2026-12-28T22:48:47.554470Z DEBUG resurgo_proxy: snapshot starting number=1798498095167
+2026-12-28T22:48:47.919465Z DEBUG resurgo_proxy: snapshot ready number=1798498095167 released=14
+2026-12-28T22:48:48.003797Z DEBUG resurgo_proxy: snapshot starting number=1798498095168
+2026-12-28T22:48:48.350717Z DEBUG resurgo_proxy: snapshot ready number=1798498095168 released=10
+2026-12-28T22:48:48.440264Z DEBUG resurgo_proxy: snapshot starting number=1798498095169
+2026-12-28T22:48:48.785360Z DEBUG resurgo_proxy: snapshot ready number=1798498095169 released=10
+2026-12-28T22:48:48.887779Z DEBUG resurgo_proxy: snapshot starting number=1798498095170
+2026-12-28T22:48:49.251286Z DEBUG resurgo_proxy: snapshot ready number=1798498095170 released=10
+2026-12-28T22:48:49.340535Z DEBUG resurgo_proxy: snapshot starting number=1798498095171
+2026-12-28T22:48:49.759086Z DEBUG resurgo_proxy: snapshot ready number=1798498095171 released=10
+2026-12-28T22:48:49.855401Z DEBUG resurgo_proxy: snapshot starting number=1798498095172
+2026-12-28T22:48:50.211626Z DEBUG resurgo_proxy: snapshot ready number=1798498095172 released=10
+2026-12-28T22:48:50.318410Z DEBUG resurgo_proxy: snapshot starting number=1798498095173
+2026-12-28T22:48:50.794270Z DEBUG resurgo_proxy: snapshot ready number=1798498095173 released=8
+2026-12-28T22:48:50.941159Z DEBUG resurgo_proxy: snapshot starting number=1798498095174
+2026-12-28T22:48:51.283279Z DEBUG resurgo_proxy: snapshot ready number=1798498095174 released=14
+2026-12-28T22:48:51.384951Z DEBUG resurgo_proxy: snapshot starting number=1798498095175
+2026-12-28T22:48:51.677040Z DEBUG resurgo_proxy: snapshot ready number=1798498095175 released=5

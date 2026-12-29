@@ -1,0 +1,19 @@
+snapshot_every = "5s"
+keep_ready = 3
+confirm_after = "2s"
+# As in the cluster.toml that scripts/ writes.
+dead_after = "15s"
+strict = true
+state_dir = "/home/boxd/cluster/quorum/r-20261228-224730"
+status_listen = "127.0.0.1:7600"
+proxy = "http://127.0.0.1:7700"
+
+[power.worker-0]
+off = "CLUSTER_DIR='/home/boxd/cluster' '/home/boxd/resurgo/scripts/power' off worker-0"
+on = "CLUSTER_DIR='/home/boxd/cluster' '/home/boxd/resurgo/scripts/power' on worker-0"
+status = "CLUSTER_DIR='/home/boxd/cluster' '/home/boxd/resurgo/scripts/power' status worker-0"
+
+[power.worker-1]
+off = "CLUSTER_DIR='/home/boxd/cluster' '/home/boxd/resurgo/scripts/power' off worker-1"
+on = "CLUSTER_DIR='/home/boxd/cluster' '/home/boxd/resurgo/scripts/power' on worker-1"
+status = "CLUSTER_DIR='/home/boxd/cluster' '/home/boxd/resurgo/scripts/power' status worker-1"
