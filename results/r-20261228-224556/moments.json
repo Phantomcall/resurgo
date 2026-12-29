@@ -1,0 +1,29 @@
+{
+  "fault_ns": 1798497984808814531,
+  "power_off_ns": 1798497984923210091,
+  "returned": {
+    "back_ns": 1798498027334930178,
+    "machines": 0
+  },
+  "snapshot": {
+    "point": "pnt_88680b8516c9e07f7727",
+    "made_ns": 1798497984313663574
+  },
+  "clock": {
+    "ahead_ns": -194927,
+    "within_ns": 2346334
+  },
+  "counted": {
+    "clients": {
+      "confirmed": 1176,
+      "failed": 0,
+      "unknown": 36
+    },
+    "direct": {
+      "confirmed": 2,
+      "failed": 0,
+      "unknown": 0
+    },
+    "probes": 357
+  }
+}

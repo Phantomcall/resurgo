@@ -1,0 +1,13 @@
+diff --git a/crates/proxy/src/holds.rs b/crates/proxy/src/holds.rs
+index e06b306..649f1ee 100644
+--- a/crates/proxy/src/holds.rs
++++ b/crates/proxy/src/holds.rs
+@@ -106,7 +106,7 @@ impl Holds {
+         let covered: Vec<u64> = inner
+             .held
+             .iter()
+-            .filter(|(_, held)| held.number.is_some_and(|given| given <= number))
++            .filter(|(_, held)| held.number.is_none_or(|given| given <= number))
+             .map(|(id, _)| *id)
+             .collect();
+         for id in &covered {
