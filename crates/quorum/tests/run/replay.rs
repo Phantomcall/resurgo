@@ -12,7 +12,7 @@ const OLD: &str = "r-20261227-090000";
 
 /// A plan whose moment doesn't follow from its seed, as if we had changed since then how a seed is used.
 fn old() -> Plan {
-    let plan = Plan { run: OLD.into(), commit: "332681c0a1b2".into(), fault_after_ms: 1_200, ..Cluster::plan() };
+    let plan = Plan { run: OLD.into(), commit: "332681c0a1b2".into(), fault_after_ms: 2_500, ..Cluster::plan() };
     assert_ne!(plan.fault_after_ms, fault_after_ms(plan.seed));
     plan
 }
@@ -31,7 +31,7 @@ fn the_fault_comes_at_the_same_moment() {
     let saved = load(&cluster.saved()).unwrap();
     let first_call = saved.evidence.calls.iter().map(|call| call.start_ns).min().unwrap();
     let after = (saved.evidence.fault_ns - first_call) / 1_000_000;
-    assert!((1_150..1_500).contains(&after), "the fault came {after} ms after the first write, not 1200");
+    assert!((2_450..2_800).contains(&after), "the fault came {after} ms after the first write, not 2500");
     // Nobody has to guess later where this run came from, and the old one is as it was.
     assert_eq!(saved.plan.replay_of.as_deref(), Some(OLD));
     assert_eq!(before.read(Folder::PLAN).unwrap(), text);
@@ -57,7 +57,7 @@ fn only_the_name_and_the_version_are_new() {
 #[test]
 fn another_version_is_pointed_out() {
     let old = old();
-    let same = format!("this repeats {OLD}: the same fault on worker-0, 1.200 s after the load begins");
+    let same = format!("this repeats {OLD}: the same fault on worker-0, 2.500 s after the load begins");
     assert_eq!(replay::about(&old, &replay::plan(&old, "r-2".into(), old.commit.clone())), same);
     let harder = Second { event: Event::LifelineDies, once: Moment::Rerouting, after_ms: 100 };
     let harder = Plan { second: Some(harder), ..old.clone() };
