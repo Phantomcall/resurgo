@@ -1,5 +1,5 @@
 <!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Resurgo PRD</title><style>
-@page{size:A4;margin:17mm 17mm 16mm;@bottom-left{content:"Resurgo PRD, version 3.5";font:8pt "Noto Sans",sans-serif;color:#666}@bottom-right{content:counter(page) " / " counter(pages);font:8pt "Noto Sans",sans-serif;color:#666}}
+@page{size:A4;margin:17mm 17mm 16mm;@bottom-left{content:"Resurgo PRD, version 3.6";font:8pt "Noto Sans",sans-serif;color:#666}@bottom-right{content:counter(page) " / " counter(pages);font:8pt "Noto Sans",sans-serif;color:#666}}
 *{box-sizing:border-box}body{font:9.7pt/1.48 "Noto Sans","Open Sans","DejaVu Sans",sans-serif;color:#1d2526;margin:0}
 h1{font-size:25pt;line-height:1.15;margin:0 0 2mm;letter-spacing:-.3pt}h2{font-size:14.5pt;margin:9mm 0 2.5mm;color:#0d4f4a;break-after:avoid}
 h3{font-size:10.6pt;margin:5mm 0 1.5mm;break-after:avoid}p{margin:0 0 2.5mm}ul,ol{margin:0 0 3mm;padding-left:5.5mm}li{margin-bottom:1mm}
@@ -10,7 +10,7 @@ code,pre{font-family:"Noto Sans Mono","DejaVu Sans Mono",monospace}code{font-siz
 a{color:#0d5f8a;text-decoration:none}ul.c{list-style:none;padding-left:0}.id{white-space:nowrap;font-weight:600}svg{width:100%;display:block;margin:1mm 0 4mm;break-inside:avoid}svg text{font-family:"Noto Sans",sans-serif;fill:#1d2526}
 </style></head><body>
 <h1>Resurgo: product requirements</h1>
-<p class="sub">For David, Jason, Isaac and Patrick. Version 3.5, 29 December 2026. Entry for the virtax holiday hackathon, which closes on Saturday 2 January 2027 at 23:59 CET (the same time in Lagos).</p>
+<p class="sub">For David, Jason, Isaac and Patrick. Version 3.6, 29 December 2026. Entry for the virtax holiday hackathon, which closes on Saturday 2 January 2027 at 23:59 CET (the same time in Lagos).</p>
 <div class="box"><p><b>In one sentence:</b> when a virtax server dies, Resurgo brings its machines back on another server with their memory intact, and proves it with real power cuts.</p>
 <ul><li><b>The core idea works.</b> On 26 December we cut the power to a real virtax server three times. Each time its machine came back on another server with its memory intact, in 10 to 16 seconds.</li>
 <li><b>Almost everything is built.</b> Lifeline brings machines back by itself after real power cuts. The demo service, strict mode, the status API, the control room and the report generator work too. Quorum makes and judges whole runs with all three faults, with and without strict mode, and <code>quorum demo</code> shows one live. Still to come: the 40 final runs and the video.</li>
@@ -22,7 +22,7 @@ a{color:#0d5f8a;text-decoration:none}ul.c{list-style:none;padding-left:0}.id{whi
 <tr><td><b>Isaac</b></td><td>Rust</td><td><b>Quorum:</b> test cluster, power control, faults, checker, replay</td></tr>
 <tr><td><b>Patrick</b></td><td>UI/UX design, front end, Rust</td><td><b>Control room and evidence:</b> live interface, terminal output, report generator, README, video</td></tr></tbody></table>
 
-<p><b>What changed in 3.5:</b> the build from nothing (Q1) and the harder cases (Q8) are done. Promise 4 now names its limit: 30 seconds.</p>
+<p><b>What changed in 3.6:</b> the cost of snapshots (Q7) is measured: 21 to 23% fewer writes at full speed, and more in a longer test. We film on a server of our own, so the video doesn't wait for the final runs.</p>
 <p><b>What changed in 3.4:</b> we checked the rivals again. Aegis-VX now recovers from stopped servers by itself (section 2). Resurgo also passed four runs on virtax 0.1.26, but we stay on 0.1.23.</p>
 <h2>1. Background</h2>
 <h3>The problem</h3>
@@ -148,7 +148,7 @@ a{color:#0d5f8a;text-decoration:none}ul.c{list-style:none;padding-left:0}.id{whi
 <tr><td class="id">Q4</td><td>Checker for promises 1 to 4, and 5 when strict mode is on.</td><td>It catches deliberately broken histories: a lost write, a hole, two copies and a late return.</td><td>Must</td></tr>
 <tr><td class="id">Q5</td><td>Save every run, and replay one by its id.</td><td><code>quorum replay &lt;id&gt;</code> repeats the same faults at the same offsets.</td><td>Must</td></tr>
 <tr><td class="id">Q6</td><td>One command for the judged scenario.</td><td><code>quorum demo</code> runs load, power cut, recovery and check, then prints pass or fail.</td><td>Must</td></tr>
-<tr><td class="id">Q7</td><td>Measure what snapshots cost.</td><td>Throughput with and without Resurgo, in <code>results/</code>.</td><td>Should</td></tr>
+<tr><td class="id">Q7</td><td>Measure what snapshots cost. <b>Done on 29 December</b>, with 18 measurements in <code>results/manual-snapshot-cost/</code>.</td><td>Throughput with and without Resurgo, in <code>results/</code>.</td><td>Should</td></tr>
 <tr><td class="id">Q8</td><td>Harder cases: a second failure during recovery, and the old worker returning mid-recovery. <b>Done on 29 December</b>, with ten runs in <code>results/manual-harder-cases/</code>.</td><td>Promise 3 holds in both.</td><td>Should</td></tr></tbody></table>
 <h3>Patrick: control room and evidence</h3>
 <table><thead><tr><th style="width:8%">ID</th><th style="width:43%">Requirement</th><th>Done when</th><th style="width:10%">Priority</th></tr></thead><tbody>
@@ -285,8 +285,8 @@ GET  /health                                           ->  200</pre>
 <tr><td><b>Sun 27 Dec</b></td><td>Clean-up, detection, fencing, reroute (L3 to L5, L7, L8)</td><td>Load clients (B4)</td><td>Three faults (Q3), checker (Q4)</td><td>Overview and recovery view on sample data (U2, U3)</td></tr>
 <tr><td><b>Mon 28 Dec</b></td><td>First automatic recovery with Isaac. Proxy calls (L10).</td><td>Live API and events (B6). Start the strict proxy (B7).</td><td>First full recovery with David. Saved runs (Q5).</td><td>Connect live data. Report generator (U5).</td></tr>
 <tr><td><b>Tue 29 Dec</b></td><td>Review Quorum's last parts</td><td>Review. Fix bugs.</td><td>Strict mode and demo command (Q6). Network cut and paused worker (Q3), with 3 runs of each fault.</td><td>Fix what the live data showed. Try the control room and the README (U6) on the real cluster.</td></tr>
-<tr><td><b>Wed 30 Dec</b></td><td>Fix bugs. Help test.</td><td>Fix bugs. Help test.</td><td>Harder cases (Q8), cost of snapshots (Q7). Make room on the test server's disk.</td><td>Try the recording. Merge everything before 20:00.</td></tr>
-<tr><td><b>Thu 31 Dec</b></td><td>Fix only what breaks a promise. Check the README's claims.</td><td>Rebuild everything from the README alone</td><td>40 or more final runs. Run the demo for filming.</td><td>Final numbers in the README. Record the video (U7).</td></tr><tr><td><b>Fri 1 Jan</b></td><td colspan="4">Final read-through together. Make the repo public. <b>Patrick submits by 18:00.</b></td></tr>
+<tr><td><b>Wed 30 Dec</b></td><td>Fix bugs. Help test.</td><td>Fix bugs. Help test.</td><td>Harder cases (Q8) and cost of snapshots (Q7): both done on 29 December. Make room on the test server's disk.</td><td>Try the recording. Merge everything before 20:00.</td></tr>
+<tr><td><b>Thu 31 Dec</b></td><td>Fix only what breaks a promise. Check the README's claims.</td><td>Rebuild everything from the README alone</td><td>40 or more final runs on <code>quorum-lab</code>.</td><td>Final numbers in the README. Film the video (U7) on <code>resurgo-test</code>, and read its text.</td></tr><tr><td><b>Fri 1 Jan</b></td><td colspan="4">Final read-through together. Make the repo public. <b>Patrick submits by 18:00.</b></td></tr>
 <tr><td><b>Sat 2 Jan</b></td><td colspan="4">Spare. We can hand in again until 23:59, and only the last one counts.</td></tr></tbody></table>
 <p><b>Code freeze: Wednesday 30 December at 20:00.</b></p>
 <p>Saturday to Monday show the plan as it was. Some parts were done earlier or later.</p>
@@ -305,7 +305,7 @@ GET  /health                                           ->  200</pre>
 <tr><td>The test server's disk fills up during the final runs. Strict mode takes about 2 GB of it a minute, and virtax never gives that back.</td><td>Check the free space before Thursday. Ten strict runs can need 30 GB. Quorum doesn't start a run with less than 10 GiB free.</td><td>Isaac</td></tr>
 <tr><td>The boxd credits run out before the final runs</td><td>Stop each machine between sessions. Check the balance before Thursday.</td><td>Patrick</td></tr>
 <tr><td>A rival publishes real results first</td><td>It happened: Understudy did, see section 2. Never claim to be first or fastest. Show our own numbers with their failures. We checked again on 29 December, and nothing new is closer to us than Understudy.</td><td>Patrick</td></tr>
-<tr><td>Snapshots slow the service too much</td><td>Measure the cost (Q7) and publish it. Raise the interval if it is too high.</td><td>David</td></tr>
+<tr><td>Snapshots slow the service too much</td><td>It does for a service at full speed: 21 to 23% fewer writes in 30 seconds, 44% in a test of 4 minutes. A longer interval hardly helps. The README says so (Q7).</td><td>David</td></tr>
 <tr><td>A worker restarts before virtax reports it dead. Its machines lose their memory, and virtax reports nothing.</td><td>Tested on the real cluster: it happened with virtax's default <code>dead_after</code> of 30 seconds, and not in four tries with our 15. Lifeline now compares the machine's boot id after every snapshot. If it changed, Lifeline raises an alert and keeps the last good points, and a person runs <code>resurgo restore</code>. The README lists this as a limit.</td><td>David</td></tr>
 <tr><td>A healthy worker is powered off by mistake</td><td>Keep <code>dead_after</code> at 15, check twice, and never cut power when all workers look dead</td><td>David</td></tr>
 <tr><td>Powering off a worker stops its unprotected machines too</td><td>State it clearly in the README</td><td>Patrick</td></tr>
