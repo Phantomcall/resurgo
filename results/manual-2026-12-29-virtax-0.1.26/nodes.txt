@@ -1,0 +1,7 @@
+The cluster runs build 8879778c328afbbf.
+It applies changes by rules 14.
+NAME       KIND     ARCHITECTURE  ADDRESS     MEMBERSHIP  PLACEMENT  HEALTH  BUILD             RULES
+ctl-0      control  x86-64        10.77.0.10                                 8879778c328afbbf  5-14
+ingress-0  ingress  x86-64        10.77.0.11  serving                alive   8879778c328afbbf  5-14
+worker-0   worker   x86-64        10.77.0.20  serving     included   alive   8879778c328afbbf  5-14
+worker-1   worker   x86-64        10.77.0.21  serving     included   alive   8879778c328afbbf  5-14
