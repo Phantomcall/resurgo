@@ -128,6 +128,24 @@ fn failures_are_shown_not_hidden() {
     );
 }
 
+/// The longest name there is still has a space after it.
+#[test]
+fn a_mix_that_was_not_planned_is_shown_too() {
+    let repo = repo();
+    for run in ["r-0001", "r-0002"] {
+        save(&repo, run, |s| {
+            s["fault"] = json!("pause");
+            s["strict"] = json!(true);
+            s["data_lost_ms"] = json!(0);
+            s["first_confirmed_write_ms"] = json!(15_100);
+            s["promises"]["5"] = json!("pass");
+        });
+    }
+    let shown = report(&repo, false).unwrap();
+    assert!(shown.contains("  Paused worker program, strict mode  2 of 2 passed\n"), "{shown}");
+    assert!(read(&repo, README).contains("| Paused worker program, strict mode | 2 | 2 |"));
+}
+
 #[test]
 fn only_runs_after_the_freeze_count() {
     let repo = repo();

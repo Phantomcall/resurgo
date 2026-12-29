@@ -254,7 +254,7 @@ pub fn terminal(saved: &Saved) -> String {
     for (name, runs) in groups(&counted) {
         let passed = runs.iter().filter(|r| r.passed()).count();
         let score = if runs.is_empty() { "none yet".into() } else { format!("{passed} of {} passed", runs.len()) };
-        let _ = write!(out, "  {name:<34}{score}");
+        let _ = write!(out, "  {name:<35} {score}");
         if GROUPS.iter().any(|g| g.2 == name) && runs.len() < WANTED {
             let _ = write!(out, ", {} more to run", WANTED - runs.len());
         }
