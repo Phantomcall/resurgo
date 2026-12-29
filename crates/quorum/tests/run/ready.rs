@@ -53,7 +53,7 @@ fn everything_that_is_wrong_is_told_at_once() {
             "- virtax says that worker-1 is dead\n  Next: try again in a minute. It takes that long after a start",
             "- worker-0 already runs 1 of somebody's machines, and the fault would hit them\n  \
              Next: ask whose they are. This shows them: vx machine list",
-            "- the shared storage has only 15 GiB left\n  \
+            "- the shared storage has only 15 GiB left, and a run needs 20\n  \
              Next: remove machines, disks and points that nobody needs. This shows how full it is: vx cluster pool",
         ]
     );
@@ -112,6 +112,20 @@ fn a_full_host_is_named() {
     cluster.quorum.limits.host_bytes = u64::MAX;
     let said = refused(&cluster);
     assert!(said[0].starts_with("- the host's disk has only ") && said.len() == 1, "{said:?}");
+}
+
+/// It takes a snapshot every half second. When the storage is full, the machine freezes.
+#[test]
+fn strict_mode_needs_more_storage() {
+    let mut cluster = Cluster::new(Flaw::None);
+    cluster.now().used = 30 << 30;
+    // So that a normal run is refused too, but only for this.
+    cluster.quorum.limits.host_bytes = u64::MAX;
+    let storage =
+        |cluster: &Cluster| refused(cluster).iter().any(|wrong| wrong.contains("65 GiB left, and a run needs 80"));
+    assert!(!storage(&cluster));
+    cluster.plan = Cluster::strict_plan();
+    assert!(storage(&cluster));
 }
 
 /// Each of these alone, because cleaning up can fail at any of them. What others have is not our business.

@@ -26,6 +26,8 @@ pub struct Limits {
     pub host_bytes: u64,
     /// What has to be free in the shared storage. When that is full, machines freeze.
     pub pool_bytes: u64,
+    /// The same for strict mode, which fills about 16 GiB of it a minute.
+    pub strict_pool_bytes: u64,
 }
 
 impl Default for Limits {
@@ -42,6 +44,7 @@ impl Default for Limits {
             cleaning: Duration::from_secs(60),
             host_bytes: 10 << 30,
             pool_bytes: 20 << 30,
+            strict_pool_bytes: 80 << 30,
         }
     }
 }

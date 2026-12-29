@@ -84,8 +84,9 @@ async fn cluster(lab: &Lab, plan: &Plan, limits: &Limits, wrong: &mut Wrong) -> 
         wrong.add(&what, "ask whose they are. This shows them: vx machine list");
     }
     let (pool, host) = (free_in_pool(lab).await?, lab.host.free_bytes().await?);
-    if pool < limits.pool_bytes {
-        let what = format!("the shared storage has only {} GiB left", pool >> 30);
+    let needed = if plan.strict { limits.strict_pool_bytes } else { limits.pool_bytes };
+    if pool < needed {
+        let what = format!("the shared storage has only {} GiB left, and a run needs {}", pool >> 30, needed >> 30);
         wrong.add(
             &what,
             "remove machines, disks and points that nobody needs. This shows how full it is: vx cluster pool",

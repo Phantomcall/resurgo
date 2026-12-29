@@ -171,6 +171,7 @@ impl Cluster {
                 cleaning: Duration::from_secs(20),
                 host_bytes: 1 << 20,
                 pool_bytes: 20 << 30,
+                strict_pool_bytes: 80 << 30,
             },
             live: false,
         };
