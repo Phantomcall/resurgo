@@ -56,11 +56,19 @@ pub fn start(now: Arc<Mutex<Now>>, process: &str, settings: &Path) {
             }
             if dead && process.exists() {
                 // It never starts a copy before that. The worker can be cut off from the network, and run on.
-                if flaw != Flaw::LifelineLeavesThePowerOn {
+                let cut = || {
                     let off = Command::new("sh").args(["-c", &power_off]).status().unwrap();
                     assert!(off.success(), "{power_off}");
+                };
+                if !matches!(flaw, Flaw::LifelineLeavesThePowerOn | Flaw::LifelineCutsThePowerLate) {
+                    cut();
                 }
-                recover(&now, &recoveries, strict.is_some());
+                recover(&now, &recoveries, strict.is_some(), || {
+                    if flaw == Flaw::LifelineCutsThePowerLate {
+                        sleep(Duration::from_millis(500));
+                        cut();
+                    }
+                });
                 strict.iter().for_each(|strict| strict.tell(Call::Recovered));
             }
         }
@@ -128,7 +136,8 @@ fn points(now: &Now) -> Vec<String> {
     ours.map(|thing| thing.json["id"].as_str().unwrap().to_owned()).collect()
 }
 
-fn recover(now: &Mutex<Now>, recoveries: &Path, strict: bool) {
+/// `taken_over` is what it does when the new copy runs.
+fn recover(now: &Mutex<Now>, recoveries: &Path, strict: bool, taken_over: impl FnOnce()) {
     let points = {
         let mut now = now.lock().unwrap();
         // The newest one is needed now, and it can be too new to be noted already. The real one takes much longer.
@@ -179,6 +188,7 @@ fn recover(now: &Mutex<Now>, recoveries: &Path, strict: bool) {
         }
         virtax::add(&mut now, "machine", virtax::machine("mch_new", RUN, "worker-1", "dsk_copy"));
     }
+    taken_over();
     record["result"] = "done".into();
     record["steps"].as_array_mut().unwrap().last_mut().unwrap()["at"] = Timestamp::now().to_string().into();
     save(&record);

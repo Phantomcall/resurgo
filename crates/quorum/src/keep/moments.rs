@@ -12,6 +12,8 @@ use crate::history::Totals;
 pub struct Moments {
     pub fault_ns: Option<u64>,
     pub power_off_ns: Option<u64>,
+    /// The last moment at which the old worker was certainly still on. The first 30 runs don't say it.
+    pub still_on_ns: Option<u64>,
     /// The old worker, once its power was on again.
     pub returned: Option<Returned>,
     /// The snapshot that was restored.

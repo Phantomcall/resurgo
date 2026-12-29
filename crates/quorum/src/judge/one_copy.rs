@@ -26,6 +26,15 @@ pub(super) fn check(evidence: &Evidence, writes: Option<&[Write]>) -> Verdict {
             ));
         }
     }
+    // Without this, nobody would see it in strict mode: no write is confirmed in that time, so none is lost.
+    if let (Some(on), Some(restoring)) = (evidence.still_on_ns, evidence.restoring_ns)
+        && on > restoring
+    {
+        return Verdict::fail(format!(
+            "Lifeline started a new copy while the old worker was on, and for at least {} ms both could run.",
+            (on - restoring) / 1_000_000
+        ));
+    }
     let (Some(writes), Some(direct)) = (writes, writes::confirmed(evidence, &evidence.direct)) else {
         return Verdict::not_run(NO_LOG);
     };

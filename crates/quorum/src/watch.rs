@@ -11,6 +11,7 @@ mod proxy;
 mod snapshots;
 
 pub use lifeline::{Lifeline, Recovery};
+pub use power_off::Seen;
 pub use proxy::{Proxy, ProxyPlace};
 
 use std::fs::File;
@@ -86,8 +87,8 @@ pub fn snapshots(vx: &Vx, label: String) -> Watch<Vec<Snapshot>> {
     Watch::start(|stop| snapshots::note(vx, label, stop))
 }
 
-/// Starts to look whether this worker is off, and says when it was.
-pub fn power_off(power: &Power, worker: &str) -> Watch<Option<u64>> {
+/// Starts to look whether this worker is off, and says until when it ran on, and when it was off.
+pub fn power_off(power: &Power, worker: &str) -> Watch<Seen> {
     let (power, worker) = (power.clone(), worker.to_owned());
     Watch::start(|stop| power_off::note(power, worker, stop))
 }

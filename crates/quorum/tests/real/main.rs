@@ -111,6 +111,8 @@ fn record(end: End) -> Evidence {
         strict: false,
         fault_ns,
         power_off_ns: Some(power_off_ns),
+        still_on_ns: None,
+        restoring_ns: None,
         snapshot_ns: Some(snapshot_ns),
         // Nobody looked at a kernel here, so only the writes can show the second copy.
         returned: Some(Returned { back_ns, machines: 0 }),

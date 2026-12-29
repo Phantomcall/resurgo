@@ -56,6 +56,10 @@ pub enum Flaw {
     WorkerSeemsDead,
     /// Lifeline starts a new copy without turning the old one's worker off.
     LifelineLeavesThePowerOn,
+    /// Lifeline turns the old one's worker off, but only after the new copy has taken some writes.
+    LifelineCutsThePowerLate,
+    /// Once the worker is off, the first answer about it takes 2 seconds.
+    PowerAnswersLate,
     /// Virtax stops answering questions about snapshots before the worker dies, and not just after. But Lifeline keeps
     /// the restored one.
     VirtaxIsSilentEarly,
@@ -86,6 +90,8 @@ pub struct Now {
     pub cut_off: bool,
     /// Whether virtax's worker program is frozen on worker-0. A restart of the worker ends that.
     pub frozen: bool,
+    /// Whether that slow answer about the power is still to come.
+    pub late: bool,
     pub things: Vec<Thing>,
     /// The service, the worker it is on, and the folder with its files.
     pub service: Option<(Demo, String, PathBuf)>,
@@ -132,6 +138,7 @@ impl Cluster {
             on: ["ctl-0", "worker-0", "worker-1"].map(|server| (server.to_owned(), Some(long_ago))).into(),
             cut_off: false,
             frozen: false,
+            late: flaw == Flaw::PowerAnswersLate,
             things: virtax::somebody_elses(),
             service: None,
             address: None,
@@ -295,6 +302,11 @@ async fn answer(
     let answering = move || {
         let words: Vec<_> = words.lines().collect();
         let mut state = now.lock().unwrap();
+        if program == "power" && words[0] == "status" && !state.is_on(words[1]) && std::mem::take(&mut state.late) {
+            drop(state);
+            std::thread::sleep(Duration::from_secs(2));
+            state = now.lock().unwrap();
+        }
         match (program.as_str(), words.as_slice()) {
             ("vx", words) => virtax::answer(&mut state, words),
             ("power", [what, server]) => power(&mut state, what, server),

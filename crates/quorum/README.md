@@ -56,7 +56,7 @@ The promises are quoted from section 5 of the PRD. The last column is how the ju
 |---|---|
 | **1. Bounded loss.** Every write confirmed before the restored snapshot began is still there. | One of those writes is missing or has the wrong text. Or `started_at` from `GET /memory` changed, so the machine restarted and lost its memory. |
 | **2. No holes.** If a write confirmed by the old copy survived, all of that client's earlier ones did too. | A write confirmed by the old copy survived, but an earlier one from the same client did not |
-| **3. One copy.** The old and new copies never both accept writes. | A write that was sent after the old copy's power was off is confirmed but missing, so another copy took it. That includes writes that we send straight to the old address. Or the old worker runs a machine again once it is back. |
+| **3. One copy.** The old and new copies never both accept writes. | A write that was sent after the old copy's power was off is confirmed but missing, so another copy took it. That includes writes that we send straight to the old address. Or the old worker runs a machine again once it is back. Or Lifeline began to restore while the old worker was still on. |
 | **4. Automatic return.** The service answers again without human help, within the time we publish. | There is no good answer within 30 seconds of the fault. Only requests sent after the power-off was confirmed count. |
 | **5. Strict mode.** No confirmed write is ever lost when a worker dies. | Any confirmed write is missing. Checked only when strict mode is on. |
 
@@ -71,8 +71,8 @@ Four details that are easy to get wrong:
 
 ## Rules
 
-1. **Don't take Lifeline's word.** What Quorum can see for itself, such as when the power went off, it sees for itself. A checker that trusts what it is testing proves nothing.
-2. **No evidence is never a pass.** With too little to go on, a promise is `not_run`, and a run with an unchecked promise doesn't pass. This happened on 26 December: `strict-094103` found "0 lost", but it could not have found a loss. In strict mode, a write must have been sent between the restored snapshot and the fault, because only such a write shows a proxy that answers too early. Times that contradict each other, such as a power-off before the fault, are no evidence either.
+1. **Don't take Lifeline's word.** What Quorum can see for itself, such as when the power went off, it sees for itself. A checker that trusts what it is testing proves nothing. Lifeline's word can only count against it: it says when it began to restore, and that must not be before the old worker was off.
+2. **No evidence is never a pass.** With too little to go on, a promise is `not_run`, and a run with an unchecked promise doesn't pass. This happened on 26 December: `strict-094103` found "0 lost", but it could not have found a loss. In strict mode, a write must have reached the old copy after the restored snapshot began, because only such a write shows a proxy that answers too early. Times that contradict each other, such as a power-off before the fault, are no evidence either.
 3. **Judging is separate from breaking.** The checker sees only evidence. It has no network, files or clock of its own. So it treats a live run, a saved run and a made-up one the same.
 4. **A damaged file is refused. Damaged data is judged.** If our own record lost lines, we can't judge the run. If the service gives back the wrong text, it broke a promise, and the run has to say so.
 5. **The checker is tested too.** We feed it runs that are broken on purpose. If it passes one, the checker is wrong.
@@ -201,7 +201,7 @@ From virtax 0.1.21's docs and source and our own scripts, read on 27 December. T
 
 **A network cut needs its own repair.** We take the worker's network link on the host down, with [`scripts/link`](../../scripts/README.md). `power on` doesn't bring that link up again, so Quorum does. A run doesn't begin while a link is down.
 
-**Only a power cut ends the old copy at once.** After the other faults it runs on, until Lifeline turns its worker off. So from the fault on, Quorum asks all the time whether the worker is off, and notes when it was. If it never was, but a snapshot was restored, there are two copies.
+**Only a power cut ends the old copy at once.** After the other faults it runs on, until Lifeline turns its worker off. So from the fault on, Quorum asks 20 times a second whether the worker is off, and never waits for a slow answer. It notes when the worker was last on and when it was off. If it never was off, but a snapshot was restored, there are two copies. If Lifeline began to restore before the worker was off, both could run at once. In strict mode only these times show that, because no write is confirmed or lost meanwhile. In our 13 network cuts and pauses, the worker was off first every time.
 
 **A snapshot's time is safe to compare with, after a correction.** The control server sets it when it accepts the request, before the worker takes the snapshot. So it is never later than the snapshot itself. But it is ctl-0's clock, and the clients use the host's. So every run measures the difference: never more than 4.4 ms in our 30 full runs, and each measurement is right to within 3.2 ms. Lifeline also removes older snapshots, so we write their times down during the run.
 
