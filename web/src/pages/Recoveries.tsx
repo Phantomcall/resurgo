@@ -56,7 +56,7 @@ export function Recoveries({ live, missing }: { live: Live; missing: string | nu
                       <Mark kind={mark} />
                       {how === "back" ? `Back in ${total.toFixed(1)} s${byHand(r) ? ", by hand" : ""}` : WORDS[how]}
                     </td>
-                    <td>{r.to ? <><span className="whole">{r.from ?? "Unknown"}</span> to <span className="whole">{r.to}</span></> : r.from ? <>Still on <span className="whole">{r.from}</span></> : "Not found"}</td>
+                    <td>{r.to && r.to === r.from ? <>Back on <span className="whole">{r.to}</span></> : r.to ? <><span className="whole">{r.from ?? "Unknown"}</span> to <span className="whole">{r.to}</span></> : r.from ? <>Still on <span className="whole">{r.from}</span></> : "Not found"}</td>
                     <td>{day.format(began(r))}</td>
                     <td className="wide">
                       {stopped ? <span className="stopped">{r.reason ? <Words text={`“${reasonWords(r.reason)}”`} /> : <>Stopped at “{stepWords(r, byHand(r))[stopped.step].toLowerCase()}”</>}</span> : (

@@ -155,6 +155,28 @@ test("a restore by hand never says that a server died", () => {
   assert.ok(![during, after].some((s) => /dead|gave up/.test(s.head + s.detail)));
 });
 
+test("the server that was to get the machine dies too: nobody reads that it starts there, and what to do is said", () => {
+  const steps: [Step, number][] = [["suspected", 9000], ["fencing", 6500], ["choosing", 6400], ["retiring", 6390], ["restoring", 6300]];
+  const shop = machine("shop", { worker: null, state: "recovering" }), off: Partial<Worker> = { health: "dead", power: "off", last_heard_at: NOW - 9000 };
+  const unnoticed: Partial<Worker> = { power: "off", last_heard_at: NOW - 3000 }, on: Partial<Worker> = { ...off, power: "on" };
+  const at = (zero: Partial<Worker>, one: Partial<Worker>, change: Partial<Recovery> = {}) => live([shop], [worker("worker-0", zero), worker("worker-1", one)], [recovery(steps, change)]);
+
+  assert.match(say(at(off, {})).detail, /can start on worker-1\.$/);
+  for (const one of [unnoticed, off]) {
+    const s = say(at(off, one));
+    assert.deepEqual([s.tone, s.head, s.detail], ["alarm", "No server is left for shop.", "worker-1 died too. Turn a server on, and Resurgo goes on by itself."]);
+    assert.equal(stepWords(s.show!).restoring, "Start shop on a healthy server");
+  }
+  assert.equal(say(at(on, off)).detail, "worker-1 died too. worker-0 has power again. Resurgo goes on by itself as soon as virtax calls it alive.");
+  const picks = say(at({}, off));
+  assert.deepEqual([picks.head, picks.detail], ["Bringing shop back.", "worker-1 died too. Resurgo makes sure that it is off, and then starts the copy on another server."]);
+  assert.equal(say(at({}, off, { to: "worker-0" })).detail, "worker-0 was off for certain, and it is on again. So the copy in the pool can start there.");
+
+  const done = live([machine("shop")], [worker("worker-0"), worker("worker-1", off)], [recovery([...steps, ["rerouting", 2000], ["done", 1000]], { to: "worker-0", result: "done" })]);
+  assert.equal(say(done).head, "shop is back, with its memory.");
+  assert.match(say(done).detail, /^It answered on worker-0 again, 8\.0 seconds after virtax gave up on that server\./);
+});
+
 test("a refused request changes nothing on the screen", () => {
   const failure = recovery([["suspected", 9000], ["fencing", 7000]], { result: "failed", to: null, point: null, reason: "cannot confirm that worker-0 is off" });
   const typo = recovery([["fencing", 1000]], { id: "rec_2", result: "failed", to: null, point: null, reason: "shop has no ready point pnt_typo", may_retry: true, refused: true });

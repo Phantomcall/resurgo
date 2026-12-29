@@ -625,6 +625,10 @@ fn a_run_that_cannot_be_shown_says_why() {
     save(&repo, "r-0002", |s| s["promises"]["1"] = json!("fail"));
     assert!(why("r-0001").contains("The last one there is `r-0002`"));
     assert!(why("manual-2026-12-26").contains("no run with that name"));
+    // It is saved, only somewhere else. "No run with that name" would be wrong.
+    fs::create_dir_all(repo.path().join("results/manual-harder-cases/r-0003")).unwrap();
+    let harder = why("r-0003");
+    assert!(harder.contains("results/manual-harder-cases/r-0003") && harder.contains("harder cases"), "{harder}");
     assert!(why("").contains("no run with that name") && why("..").contains("no run with that name"));
     // A run that contradicts itself is not shown as a result.
     assert!(why("r-0002").contains("`result` is pass, but promise 1 failed"));

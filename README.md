@@ -37,7 +37,7 @@ We built Resurgo for the virtax holiday hackathon in December 2026. This is what
 | Demo service and load clients | Working. The service stores numbered writes, and the clients send them and record every answer. See [the service](crates/kv-demo/README.md) and [the clients](crates/load/README.md). |
 | Report generator | Working |
 | Control room | Working on live, recorded and sample data. [The status API](crates/api/README.md) that it reads takes its answers from Lifeline and virtax, and was watched during [two real power cuts](crates/api/README.md#live). |
-| Quorum | Working for all three faults: a power cut, a network cut and a frozen worker program. [It makes whole runs](crates/quorum/README.md) on the test cluster, judges them, saves them, and can repeat a saved one. `quorum demo` [shows one live](crates/quorum/README.md#what-a-demo-looks-like). |
+| Quorum | Working for all three faults: a power cut, a network cut and a frozen worker program. [It makes whole runs](crates/quorum/README.md) on the test cluster, judges them, saves them, and can repeat a saved one. `quorum demo` [shows one live](crates/quorum/README.md#what-a-demo-looks-like). In [ten harder runs](results/manual-harder-cases/README.md), a second thing failed in the middle of the recovery. There was never a second copy. One of the ten is saved as failed, because of a mistake in Quorum itself. |
 
 ## What it promises
 
@@ -51,7 +51,7 @@ Quorum checks each promise on every run that it applies to.
 | 4. Automatic return | The service answers again without human help, within 30 seconds of the failure. |
 | 5. Strict mode | No confirmed write is ever lost when a worker dies. |
 
-In normal mode, work done since the last snapshot is lost. After a power cut or a network cut, that was 1 to 5.2 s in our ten runs. If only virtax's program stops, the old copy goes on until Lifeline turns its worker off, and [13 to 19 s were lost in our five runs](crates/quorum/README.md#what-we-found-out). Strict mode closes that gap: a small proxy holds each reply until a snapshot that covers it is safe in shared storage. Replies are slower, but nobody is told "saved" about something that could still be lost.
+In normal mode, work done since the last snapshot is lost. After a power cut or a network cut, that was 1 to 5.2 s in our ten runs. If only virtax's program stops, the old copy goes on until Lifeline turns its worker off, and [13 to 19 s were lost in our five runs](crates/quorum/README.md#what-we-found-out). The same can happen if a lost network is back just before the power-off: [15 s were lost in one such run](results/manual-harder-cases/README.md). Strict mode closes that gap: a small proxy holds each reply until a snapshot that covers it is safe in shared storage. Replies are slower, but nobody is told "saved" about something that could still be lost.
 
 ## Results
 
@@ -125,6 +125,8 @@ Afterwards it removes what it made and turns worker-0 on again. The run stays in
 
 `--fault network` cuts worker-0 off from the network instead, and `--fault pause` freezes virtax's worker program on it. Add `--strict` to any of the three to test strict mode. That takes more disk, about 2 GB for every minute.
 
+`--then` lets a second thing go wrong in the middle of the recovery. After a power cut, `--then lifeline-dies` kills Lifeline, and `--then new-worker-dies` also cuts the power of the server that is getting the machine. After the other two faults, `--then old-worker-returns` undoes the fault before Lifeline cuts the power. [What has to happen then](crates/quorum/README.md#the-harder-cases).
+
 To watch it live, end the command with `-- demo` instead. That is the same power cut in strict mode, and each second it shows how many writes are confirmed and whether the service answers.
 
 ### Protect a machine
@@ -174,6 +176,8 @@ Then run the control room as before, and open http://localhost:7610. If it runs 
 ```bash
 target/release/resurgo-api --config "$(ls -d results/r-* | tail -1)/lifeline.toml"
 ```
+
+For a run with `--then`, write `results/manual-harder-cases/r-*` in that command instead of `results/r-*`.
 
 [web/README.md](web/README.md) explains what the picture means.
 

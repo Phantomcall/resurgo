@@ -208,6 +208,7 @@ test("what the cube is told, case by case", () => {
   const gone = machine({ worker: null, state: "recovering" });
   is(live([gone], dead, [recovery(["suspected", "fencing", "choosing"])]), "off", "Down with worker-0");
   is(live([gone], dead, [recovery(["suspected", "fencing", "choosing", "retiring", "restoring"])]), "off", "Starting on worker-1");
+  is(live([gone], [dead[0]!, worker("worker-1", { health: "dead" })], [recovery(["suspected", "fencing", "choosing", "retiring", "restoring"])]), "off", "Waiting for a server");
   is(live([{ ...gone, state: "failed" }], dead, [recovery(["suspected", "fencing", "choosing", "retiring", "restoring"], { result: "failed" })]), "off", "Not restored");
   is(live([gone], two), "off", "Down");
   is(live([{ ...gone, state: "protected" }], two), "off", "Down");

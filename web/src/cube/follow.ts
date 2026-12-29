@@ -1,7 +1,7 @@
 /** What the cube has to know, read from the cluster's answers. No movement and no drawing here. */
 import type { Live } from "../live/connection.ts";
 import type { Machine } from "../live/contract.ts";
-import { asItIs, byHand, isOff, lostMemory, newest, serverOf, silentFor } from "../live/view.ts";
+import { asItIs, byHand, isOff, lostMemory, newest, serverOf, silentFor, targetDied } from "../live/view.ts";
 import { type Mark, age, list, machineWords, snapshotWords } from "../words.ts";
 
 export type View = {
@@ -50,6 +50,7 @@ export function facts({ live, now, ages }: View): Facts {
     if (!mine.length) return dead.length ? { mark: "bad", text: "Dead" } : { mark: "good", text: "Running" };
     const first = mine[0]!, places = [...new Set(mine.flatMap((m) => serverOf(m, recoveries) ?? []))], where = places.length > 2 ? `${places.length} servers` : list(places);
     const r = recovery(first), w = server(first);
+    if (r && targetDied(r, live)) return { mark: "bad", text: "Waiting for a server" };
     if (r?.to && r.steps.some((s) => s.step === "restoring")) return { mark: "wait", text: `Starting on ${r.to}` };
     if (down.length) return first.state === "failed" || lostMemory(first.name, recoveries) ? machineWords(first, w, false, recoveries) : { mark: "bad", text: where ? `Down with ${where}` : "Down" };
     if (moving.length) return { mark: "wait", text: "Being restored by hand" };
