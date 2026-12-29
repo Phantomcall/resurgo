@@ -8,6 +8,7 @@ pub mod clean;
 mod clean_later;
 pub mod complain;
 mod copies;
+pub mod cost;
 mod direct;
 mod earlier;
 pub mod ended;
@@ -74,12 +75,15 @@ impl Quorum {
             // Dropping the other branch stops Lifeline, the clients and the probe.
             () = stop => Err(anyhow!("it was stopped by hand")),
         };
-        say("removing what this run made");
-        let cleaned = clean::up(&self.lab, plan, &self.notes, &self.limits).await;
-        let left = cleaned.err().map(|error| {
-            format!("cleaning up after run {0} failed: {error:#}\nNext: target/release/quorum clean {0}", plan.run)
-        });
+        let left = self.clean_up(&plan.run).await;
         Ok(Ended { verdict: self.verdict(&folder, went), left })
+    }
+
+    /// Removes what the run made in the cluster. If that fails, this says what went wrong, and what to do about it.
+    async fn clean_up(&self, run: &str) -> Option<String> {
+        say("removing what this run made");
+        let error = clean::up(&self.lab, run, &self.notes, &self.limits).await.err()?;
+        Some(format!("cleaning up after run {run} failed: {error:#}\nNext: target/release/quorum clean {run}"))
     }
 
     /// Makes the saved files fit to be published, and judges the run if it `went` to its end.

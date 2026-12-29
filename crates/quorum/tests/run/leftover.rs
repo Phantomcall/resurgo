@@ -19,7 +19,8 @@ impl Leftover {
         command
             .current_dir(folder)
             .arg0(name)
-            .args(["-c", &format!("{script}; echo ready; while :; do sleep 0.02; done")])
+            // It goes on until it is stopped. But a test that is killed can't stop it, so it also ends with the test.
+            .args(["-c", &format!("{script}; echo ready; while [ -d /proc/$PPID ]; do sleep 0.02; done")])
             .args(words);
         let mut child = command.stdout(Stdio::piped()).spawn().unwrap();
         // Before that, it doesn't know yet what to do when it is asked to stop.

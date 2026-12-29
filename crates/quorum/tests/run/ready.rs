@@ -107,6 +107,7 @@ fn whoever_works_on_the_cluster_has_to_end_first() {
     process("102", "/home/boxd/resurgo/target/release/quorum\0run\0--fault\0power\0");
     process("106", "quorum\0replay\0r-20261228-175805\0");
     process("107", "target/release/quorum\0demo\0");
+    process("111", "target/release/quorum\0cost\0");
     process("109", "target/release/resurgo-proxy\0--target\x0010.77.0.100:30001\0");
     // None of these does anything to the cluster.
     process("108", "quorum\0clean\0r-20261228-175805\0");
@@ -127,6 +128,7 @@ fn whoever_works_on_the_cluster_has_to_end_first() {
         [
             told("/home/boxd/resurgo/target/release/quorum run --fault power", &stop("102")),
             told("quorum replay r-20261228-175805", &stop("106")),
+            told("target/release/quorum cost", &stop("111")),
             told("target/release/quorum demo", &stop("107")),
             told("target/release/resurgo --config /tmp/x.toml run", &stop("101")),
             told(

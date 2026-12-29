@@ -10,11 +10,10 @@ use anyhow::{Context, Result};
 use serde::Deserialize;
 
 use super::limits::Limits;
-use super::plan::Plan;
 use super::service::MACHINE;
 use super::wait::until;
 use super::worker;
-use crate::lab::{Lab, other_worker};
+use crate::lab::{Lab, WORKERS};
 
 /// Lifeline puts this on the disks that it copies for a recovery, with the recovery's id.
 const RECOVERY: &str = "resurgo/recovery";
@@ -42,20 +41,18 @@ impl Thing {
 }
 
 /// `notes` is where each run has a folder for Lifeline's notes. This run's folder goes too.
-pub async fn up(lab: &Lab, plan: &Plan, notes: &Path, limits: &Limits) -> Result<()> {
+pub async fn up(lab: &Lab, run: &str, notes: &Path, limits: &Limits) -> Result<()> {
     // A machine on a worker that is off can't be removed. And the next run needs both workers. In a harder case, both can
     // be off.
-    let (old, new) = tokio::join!(
-        worker::bring_back(lab, &plan.worker, limits.worker),
-        worker::bring_back(lab, other_worker(&plan.worker), limits.worker)
-    );
-    let notes = notes.join(&plan.run);
+    let [first, second] = WORKERS.map(|name| worker::bring_back(lab, name, limits.worker));
+    let (first, second) = tokio::join!(first, second);
+    let notes = notes.join(run);
     let recoveries = recoveries(&notes)?;
-    until("everything to be gone", limits.cleaning, async || sweep(lab, &plan.run, &recoveries).await).await?;
+    until("everything to be gone", limits.cleaning, async || sweep(lab, run, &recoveries).await).await?;
     if notes.exists() {
         fs::remove_dir_all(&notes).with_context(|| format!("cannot remove {}", notes.display()))?;
     }
-    old.and(new)
+    first.and(second)
 }
 
 /// The ids of the recoveries that Lifeline has notes about.

@@ -11,7 +11,7 @@ use tokio::process::Command;
 use super::command;
 
 /// What Lifeline and Quorum are told to do when they work on the cluster. `quorum clean` looks for them itself.
-const WORKING: [&str; 3] = ["run", "replay", "demo"];
+const WORKING: [&str; 4] = ["run", "replay", "demo", "cost"];
 
 #[derive(Debug)]
 pub struct Host {

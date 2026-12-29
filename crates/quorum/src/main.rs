@@ -13,6 +13,7 @@ use resurgo_quorum::judge::Judgement;
 use resurgo_quorum::keep::Folder;
 use resurgo_quorum::lab::Lab;
 use resurgo_quorum::run::complain::{advise, complain};
+use resurgo_quorum::run::cost::{saved::saved, table::table};
 use resurgo_quorum::run::ended::{self, Ended};
 use resurgo_quorum::run::harder::{Event, Second};
 use resurgo_quorum::run::limits::Limits;
@@ -63,6 +64,12 @@ enum Command {
     Demo,
     /// Make a saved run again: the same fault at the same moment, as a new run.
     Replay { run: String },
+    /// Measure what snapshots cost: how much is written without Resurgo, with it, and in strict mode. Breaks nothing.
+    Cost {
+        /// One takes about 6 minutes. Three put each case in each place once. 0 only shows what is saved.
+        #[arg(long, default_value_t = 3)]
+        rounds: u32,
+    },
     /// Remove what a run left in the cluster, if Quorum was killed before it could, or if it failed to.
     Clean { run: String },
 }
@@ -74,6 +81,7 @@ async fn main() -> ExitCode {
         Command::Run { fault, then, strict, seed } => run(places, fault, then, strict, seed).await,
         Command::Demo => demo(places).await,
         Command::Replay { run } => replay(places, &run).await,
+        Command::Cost { rounds } => cost(places, rounds).await,
         Command::Clean { run } => {
             let next = format!("try again: target/release/quorum clean {run}");
             places.clean(&run).await.map(|()| 0).map_err(|error| advise(error, &next))
@@ -115,6 +123,22 @@ async fn replay(places: Places, run: &str) -> Result<u8> {
     let plan = replay::plan(&old, name::new(), commit);
     say(&replay::about(&old, &plan));
     make(&quorum, &plan).await
+}
+
+async fn cost(places: Places, rounds: u32) -> Result<u8> {
+    let root = places.root()?;
+    if rounds > 0 {
+        let quorum = places.quorum()?;
+        let commit = version(&quorum)?;
+        let done = quorum.cost(rounds, &commit, stopped()?).await;
+        let next = "try again. What was measured is saved, and this shows it: target/release/quorum cost --rounds 0";
+        if let Some(left) = done.map_err(|error| advise(error, next))? {
+            complain(&anyhow!("{left}"));
+            return Ok(ended::code(None, true));
+        }
+    }
+    print!("\n{}", table(&saved(&root)?));
+    Ok(0)
 }
 
 /// Builds what is tested, and says which version it is.
@@ -168,13 +192,17 @@ impl Places {
         self.quorum()?.clean(run).await
     }
 
+    fn root(&self) -> Result<PathBuf> {
+        let root = self.root.canonicalize().with_context(|| format!("cannot find {}", self.root.display()));
+        root.map_err(|error| advise(error, "say with --root where the repository is"))
+    }
+
     fn quorum(self) -> Result<Quorum> {
         let home = PathBuf::from(
             std::env::var_os("HOME").context("HOME is not set\nNext: set it to your own folder, such as /home/you")?,
         );
+        let root = self.root()?;
         let cluster = self.cluster.unwrap_or_else(|| home.join("cluster"));
-        let root = self.root.canonicalize().with_context(|| format!("cannot find {}", self.root.display()));
-        let root = root.map_err(|error| advise(error, "say with --root where the repository is"))?;
         Ok(Quorum {
             lab: Lab::find(&root, &cluster, &home.join(".local/bin/vx"))?,
             lifeline: root.join("target/release/resurgo"),

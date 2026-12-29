@@ -16,6 +16,15 @@ fn a_saved_run_is_never_written_over() {
     assert_eq!(found.read(Folder::SUMMARY).unwrap(), None);
 }
 
+/// So have the measurements of what snapshots cost.
+#[test]
+fn a_measurement_is_saved_apart() {
+    let root = tempfile::tempdir().unwrap();
+    let folder = Folder::create_cost(root.path(), "r-1").unwrap();
+    assert_eq!(folder.path(Folder::COST), root.path().join("results/manual-snapshot-cost/r-1/cost.json"));
+    assert_eq!(Folder::open(root.path(), "r-1").unwrap().place(root.path()), "results/manual-snapshot-cost/r-1");
+}
+
 /// The harder cases have a folder that the report skips. A run is found in either.
 #[test]
 fn a_harder_case_is_saved_apart() {
