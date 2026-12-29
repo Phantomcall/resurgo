@@ -278,6 +278,22 @@ async fn strict_only_while_exactly_one_machine_has_the_label() {
     assert!(warning.contains("no client gets a reply") && warning.contains("Next: "), "{warning}");
 }
 
+#[tokio::test]
+async fn a_machine_can_have_two_warnings() {
+    let cart = Machine { memory: 1 << 50, ..machine("cart", "worker-0", true) };
+    let machines = vec![machine("shop", "worker-1", true), cart];
+    let points = machines.iter().map(|of| point(&format!("pnt_{}", of.name), of, SystemTime::now())).collect();
+    let mut on = setup(World { machines, points, members: two_workers(), ..World::default() }, true, &[]);
+    let snapshot = read(&mut on.live).await;
+    let [cart, shop] = &snapshot.status.machines[..] else { panic!("{:?}", snapshot.status.machines) };
+    let [cart, shop] = [cart, shop].map(|one| one.warning.as_deref().expect("strict mode covers one machine"));
+
+    // The page shows a text that several machines share only once, so it has to be the same for all of them.
+    let rest = cart.strip_prefix(shop).unwrap_or_else(|| panic!("{cart}\n{shop}"));
+    assert!(shop.contains("(cart, shop), so no client gets a reply") && shop.ends_with("off all but one."), "{shop}");
+    assert!(rest.starts_with(" cart would not come back if worker-0 died: ") && rest.contains(". Next: "), "{rest}");
+}
+
 fn saved(id: &str, machine: &Machine, started: i64, steps: &[journal::Step], result: journal::Outcome) -> Recovery {
     let at = |n: usize| Timestamp::from_second(started + n as i64).unwrap();
     let done = result == journal::Outcome::Done;

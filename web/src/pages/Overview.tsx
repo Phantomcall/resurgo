@@ -25,7 +25,7 @@ export function Said({ story }: { story: Pick<Story, "head" | "detail" | "next" 
   return (
     <div role="status">
       <h1 key={story.head}><Words text={story.head} /></h1>
-      {story.detail && <p className="detail"><Words text={story.detail} /></p>}
+      {story.detail && story.detail.split("\n").map((text, n) => <p key={n} className="detail"><Words text={text} /></p>)}
       {story.next && <p className="detail"><Words text={story.next} /></p>}
       {story.command && <Command text={story.command} />}
       {story.reason && <p className="reason">Resurgo’s log says: <Words text={story.reason} /></p>}

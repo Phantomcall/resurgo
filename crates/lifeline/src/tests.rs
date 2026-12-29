@@ -1870,8 +1870,28 @@ async fn status_says_that_strict_mode_covers_one_machine_only() {
 
     let normal = read(&Config { strict: false, ..strict.clone() }).await;
     assert!(normal.no_replies.is_none() && normal.machines.iter().all(|one| one.problem.is_none()));
+    // Lifeline also counts one that does not run, and one that shares its name.
+    fake.state().machines.get_mut(&cart).unwrap().phase = Phase::Stopped;
+    assert!(read(&strict).await.no_replies.is_some());
+    fake.state().machines.get_mut(&cart).unwrap().name = "shop".into();
+    assert!(read(&strict).await.no_replies.is_some());
     fake.state().machines.get_mut(&cart).unwrap().labels.clear();
     assert!(read(&strict).await.no_replies.is_none());
+}
+
+/// What to do about a failed recovery is more urgent, and `problem` has room for only one of them.
+#[tokio::test(start_paused = true)]
+async fn strict_mode_does_not_hide_why_a_machine_failed() {
+    let (fake, dir) = (cluster().0, state_dir());
+    fake.state().add_machine("cart", "w1");
+    fake.state().power_is_broken = true;
+    fake.state().seem_dead("w0");
+    lifeline(&fake, dir.path(), 120).await;
+    let strict = Config { strict: true, ..setting(&fake, dir.path()).config.clone() };
+    let status = Status::read(&fake, &strict).await.unwrap();
+    let shop = status.machines.iter().find(|one| one.name == "shop").unwrap();
+    assert!(shop.state == State::Failed && status.no_replies.is_some(), "{shop:?}");
+    assert!(shop.problem.is_some() && shop.problem != status.no_replies, "{shop:?}");
 }
 
 /// The warning comes before any failure, and only while there is a lack of room. Every machine of a worker has to fit.

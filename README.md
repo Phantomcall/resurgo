@@ -90,9 +90,42 @@ It checks the host before it changes anything. Then it builds three virtual serv
 
 [scripts/README.md](scripts/README.md) says how to do it over SSH, what each script does, and how to clean up after a test.
 
+### Break it yourself
+
+Quorum cuts the power of a server and checks what survived. Run it on the same host, from the root of a clone of this repository. You need 10 GB of disk that is still free after the build, a C compiler (`sudo apt-get install -y build-essential`) and [rustup](https://rustup.rs), which installs the right version of Rust the first time.
+
+```bash
+cargo run --release -p resurgo-quorum -- run --fault power
+```
+
+It starts the demo service on worker-0, with eight clients that write to it, and lets Lifeline protect it. Then it cuts the power of worker-0 at a random moment and compares what came back with what the clients were told. That takes a little over a minute, and a few more the first time, to build the programs. [One of our runs](results/r-20261228-184656/summary.json) ended like this:
+
+```
+    0.0 s  the power of worker-0 is cut
+    8.9 s  virtax says that worker-0 is dead
+   10.9 s  Lifeline cuts the power of worker-0 to be sure
+   11.0 s  the power is off. Lifeline picks the newest snapshot
+   11.0 s  Lifeline copies its disks, and removes the old record
+   11.0 s  Lifeline starts the machine on worker-1
+   11.4 s  Lifeline sends its traffic to worker-1
+   11.7 s  the service answers again
+   11.8 s  the service confirms a write again
+
+  1. Bounded loss      kept
+  2. No holes          kept
+  3. One copy          kept
+  4. Automatic return  kept
+  5. Strict mode       strict mode was off
+
+PASSED: the service came back by itself after 11.7 s, with its memory.
+It lost its last 3.0 s of work. Strict mode prevents that, and it was off.
+```
+
+Afterwards it removes what it made and turns worker-0 on again. The run stays in `results/`. To cut the power at the same moment as in a saved run, end the command with `-- replay r-20261228-184656` instead. If the cluster isn't ready, Quorum says why and changes nothing. [Its own page](crates/quorum/README.md) explains how it judges.
+
 ### Protect a machine
 
-On the same host, from the root of this repository. You need a C compiler (`sudo apt-get install -y build-essential`) and [rustup](https://rustup.rs), which installs the right version of Rust the first time.
+This is a recovery by hand, one step at a time, on the same host and with the same tools. Start from the root of this repository.
 
 ```bash
 sudo mkdir -p /var/lib/resurgo && sudo chown "$USER" /var/lib/resurgo
@@ -124,7 +157,15 @@ To run it yourself, you need Node 24. The recorded power cut needs no cluster:
 cd web && npm install && npm run dev     # then open http://localhost:7610/#/recording
 ```
 
-[web/README.md](web/README.md) explains what the picture means and how to connect it to a cluster.
+To watch your own cluster, start the status API on the host, next to `resurgo run`. Use another terminal, in the root of this repository and after the same `export` line as [above](#protect-a-machine):
+
+```bash
+cargo run --release -p resurgo-api       # start only one for each cluster
+```
+
+Then run the control room as before, and open http://localhost:7610. If it runs on another computer than the host, first open a tunnel there and leave it open: `ssh -L 7600:127.0.0.1:7600 HOST`.
+
+[web/README.md](web/README.md) explains what the picture means.
 
 ### Rebuild the results
 

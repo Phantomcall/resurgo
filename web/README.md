@@ -19,11 +19,11 @@ You can drag the cube to turn it. "Light mode" and "Less motion" are in the corn
 
 ## Run it
 
-You need Node 24.
+You need Node 24. The live pages read the [status API](../crates/api/README.md#live), so start that first, on the computer that runs Resurgo.
 
 ```bash
 npm install
-ssh -L 7600:127.0.0.1:7600 SERVER  # in another terminal: SERVER is the computer that runs Resurgo
+ssh -L 7600:127.0.0.1:7600 SERVER  # in another terminal, unless you are on that computer. SERVER is its name
 npm run dev                        # http://localhost:7610
 ```
 
