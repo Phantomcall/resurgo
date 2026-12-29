@@ -30,7 +30,12 @@ pub async fn check(quorum: &Quorum, plan: &Plan) -> Result<()> {
     }
     for server in ["ctl-0", "worker-0", "worker-1"] {
         match lab.power.status(server).await? {
-            State::On => {}
+            // Nobody ever cuts ctl-0 off.
+            State::On if server == "ctl-0" || lab.link.is_connected(server).await? => {}
+            State::On => {
+                let next = format!("scripts/link up {server}");
+                wrong.add(&format!("{server} is not connected to the network"), &next);
+            }
             State::Off => wrong.add(&format!("{server} is off"), &format!("scripts/power on {server}")),
             State::Unknown => {
                 let next = format!("scripts/power status {server}");

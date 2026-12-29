@@ -4,7 +4,7 @@ use std::fs;
 use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
 
-use resurgo_quorum::lab::{Host, Lab, Power, Servers, Vx};
+use resurgo_quorum::lab::{Host, Lab, Link, Power, Servers, Vx};
 use tempfile::TempDir;
 
 pub const KEY: &str = "vx_the-key-of-the-cluster";
@@ -28,9 +28,14 @@ impl StandIn {
         fs::create_dir(path("remote")).unwrap();
         symlink(here.join("answers"), path("answers")).unwrap();
         // Links, not copies: a program can't start while another test still holds a fresh copy of it open.
-        for (program, place) in
-            [("vx", "vx"), ("power", "power"), ("ssh", "ssh"), ("resurgo", "resurgo"), ("sudo", "remote/sudo")]
-        {
+        for (program, place) in [
+            ("vx", "vx"),
+            ("power", "power"),
+            ("link", "link"),
+            ("ssh", "ssh"),
+            ("resurgo", "resurgo"),
+            ("sudo", "remote/sudo"),
+        ] {
             symlink(here.join("bin").join(program), path(place)).unwrap();
         }
         fs::write(path("key"), format!("{KEY}\n")).unwrap();
@@ -38,6 +43,7 @@ impl StandIn {
         let lab = Lab {
             vx: Vx::new(&path("vx"), &path("key")).unwrap(),
             power: Power::new(&path("power"), folder.path()).unwrap(),
+            link: Link::new(&path("link"), folder.path()).unwrap(),
             servers: Servers::new(path("ssh"), &path("id")),
             host: Host::new(&path("processes"), folder.path()),
         };

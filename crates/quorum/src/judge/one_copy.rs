@@ -12,10 +12,19 @@ pub(super) fn check(evidence: &Evidence, writes: Option<&[Write]>) -> Verdict {
     if let Some(returned) = evidence.returned
         && returned.machines > 0
     {
-        return Verdict::fail(format!(
-            "The old worker came back running {}, so there is more than one copy.",
-            count(returned.machines, "machine")
-        ));
+        let machines = count(returned.machines, "machine");
+        // Only a power cut turns the old worker off by itself. After another fault, its machine is still the only one,
+        // unless a snapshot was restored too.
+        if evidence.power_off_ns.is_some() {
+            return Verdict::fail(format!(
+                "The old worker came back running {machines}, so there is more than one copy."
+            ));
+        }
+        if evidence.snapshot_ns.is_some() {
+            return Verdict::fail(format!(
+                "The old worker still runs {machines}, but a new copy was started. Its power was never off."
+            ));
+        }
     }
     let (Some(writes), Some(direct)) = (writes, writes::confirmed(evidence, &evidence.direct)) else {
         return Verdict::not_run(NO_LOG);

@@ -55,11 +55,13 @@ impl Quorum {
 
         self.part(2, "Power cut");
         let done = fault::cause(lab, plan.fault, &plan.worker).await?;
-        (moments.fault_ns, moments.power_off_ns) = (Some(done.began_ns), Some(done.power_off_ns));
+        (moments.fault_ns, moments.power_off_ns) = (Some(done.began_ns), done.power_off_ns);
         save(&moments)?;
-        say(&format!("{} is off. Now Lifeline is alone", plan.worker));
+        say(&fault::about(plan.fault, &plan.worker));
+        let power_off = watch::power_off(&lab.power, &plan.worker);
         self.part(3, "Recovery");
         let recovery = recovery::wait(&lifeline, folder, limits.recovery).await?;
+        moments.power_off_ns = moments.power_off_ns.or(power_off.stop().await?);
         moments.snapshot = recovery::snapshot(&lab.vx, &label, snapshots, recovery.as_ref()).await?;
         save(&moments)?;
         sleep(limits.settle).await;
@@ -71,7 +73,10 @@ impl Quorum {
         }
 
         self.part(4, "Check");
-        say(&format!("turning {} on again. The old copy must not come back. This takes half a minute", plan.worker));
+        say(&format!(
+            "bringing {} back. The old copy must not come back with it. This takes half a minute",
+            plan.worker
+        ));
         match self.old_worker(plan, &mut direct).await {
             Ok(returned) => moments.returned = Some(returned),
             // The judge says what can't be checked without it.

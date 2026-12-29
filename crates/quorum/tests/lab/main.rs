@@ -5,6 +5,7 @@ mod command;
 mod direct;
 mod http;
 mod lifeline;
+mod link;
 mod power;
 mod probe;
 mod servers;

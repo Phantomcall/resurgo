@@ -56,7 +56,7 @@ fn each_wrong_word_has_its_own_answer() {
     let cases: [(&[&str], &str, &str); 6] = [
         (&["--root", &elsewhere, "demo"], "is not the repository's folder", "go there, or say where it is with --root"),
         (&["--root", "/nowhere", "demo"], "cannot find /nowhere", "say with --root where the repository is"),
-        (&["run", "--fault", "network"], "Quorum can't cause this fault yet", "use --fault power"),
+        (&["run", "--fault", "pause"], "Quorum can't cause this fault yet", "use --fault power or --fault network"),
         (&["replay", "r-1"], "there is no run r-1 in", "ls results/ shows the saved ones"),
         (&["clean", "r-1"], "there is no run r-1 in", "ls results/ shows the saved ones"),
         (&["clean", "../x"], "\"../x\" is not a run's name", "ls results/ shows the saved ones"),

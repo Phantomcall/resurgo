@@ -1,6 +1,11 @@
 //! Cutting a worker's power, and being sure of it.
 
+use std::fs;
+use std::time::Duration;
+
 use resurgo_quorum::lab::State;
+use resurgo_quorum::time::now_ns;
+use resurgo_quorum::watch;
 
 use crate::stand_in::StandIn;
 
@@ -39,4 +44,30 @@ async fn the_control_server_is_never_cut() {
     let said = cluster.lab.power.off("ctl-0").await.unwrap_err().to_string();
     assert_eq!(said, "Quorum only cuts the power of workers, not of ctl-0");
     assert_eq!(cluster.read("ctl-0"), "on");
+}
+
+/// The judge tells the two copies apart by this moment. Taken too early, a write of the old one counts for the new one.
+#[tokio::test]
+async fn the_moment_when_a_worker_is_off_is_noted() {
+    let cluster = StandIn::new();
+    let (say, wait) = (|said| cluster.write("worker-0", said), || tokio::time::sleep(Duration::from_millis(150)));
+    say("on");
+    let noted = watch::power_off(&cluster.lab.power, "worker-0");
+    wait().await;
+    // Neither of these is off. The second is a script that fails.
+    say("unknown");
+    wait().await;
+    fs::remove_file(cluster.path("worker-0")).unwrap();
+    wait().await;
+    let before = now_ns();
+    say("off");
+    wait().await;
+    let after = now_ns();
+    // It is on again before anyone asks when it was off.
+    say("on");
+    let off = noted.stop().await.unwrap().unwrap();
+    assert!((before..after).contains(&off), "{off} is not between {before} and {after}");
+    let never = watch::power_off(&cluster.lab.power, "worker-0");
+    wait().await;
+    assert_eq!(never.stop().await.unwrap(), None);
 }

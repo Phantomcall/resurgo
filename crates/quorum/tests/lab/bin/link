@@ -1,0 +1,8 @@
+#!/bin/bash
+# Stands in for scripts/link. Whether a worker is connected is written in a file with its name.
+case $1 in
+status) cat "$CLUSTER_DIR/$2.link";;
+down | up)
+  [ -e "$CLUSTER_DIR/stubborn" ] && { echo "the link of $2 is up, and not $1" >&2; exit 3; }
+  echo "$1" | tee "$CLUSTER_DIR/$2.link";;
+esac

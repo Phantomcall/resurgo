@@ -103,7 +103,7 @@ quorum demo
 quorum clean <run-id>
 ```
 
-The other two faults don't work yet. All the rest does. `quorum` stands for `target/release/quorum`, in the repository's folder on the cluster's host, after `cargo build --release -p resurgo-quorum`.
+`--fault pause` doesn't work yet. `--fault network` has only run on a pretend cluster so far. All the rest works. `quorum` stands for `target/release/quorum`, in the repository's folder on the cluster's host, after `cargo build --release -p resurgo-quorum`.
 
 - **`quorum run`** first checks that the cluster is healthy, has enough free space, that nobody else works on it, and that no earlier run left anything in it. If not, it says what is wrong and changes nothing. It removes what it made, however it ends. It exits with 0 if every promise was kept, 1 if not, 2 if there is no verdict, and 3 if cleaning up failed, whatever the verdict is. Every error ends with what to do next.
 - **`--strict`** also tests [the strict proxy](../proxy/README.md). Quorum builds it, starts it on ports 7700 and 7701 of `127.0.0.1`, and stops it at the end. What it said is in the run's `proxy.log`. If it doesn't start, the run breaks off before the fault.
@@ -179,7 +179,7 @@ Quorum and the load clients run on the host, outside the cluster, so a power cut
 
 | Part | Job | Needs a cluster | Code |
 |---|---|---|---|
-| **Break** | Turns a seed into a plan, and carries it out | To carry it out | `run.rs` for the order of a run, and one file for each step in `run/`. So far, only the power cut |
+| **Break** | Turns a seed into a plan, and carries it out | To carry it out | `run.rs` for the order of a run, and one file for each step in `run/`. So far, the power cut and the network cut |
 | **Watch** | Collects the evidence: calls, probe answers, power, snapshots, the recovery | Yes | `watch/` for what goes on during a run, and `lab/` for asking the cluster |
 | **Read** | Reads the evidence, and refuses damaged files | No | `history.rs`, `stored.rs` and `damage.rs` |
 | **Judge** | Turns evidence into five verdicts, and the numbers for the report | No | `evidence.rs`, `judge.rs`, and one file for each promise in `judge/` |
@@ -195,7 +195,9 @@ From virtax 0.1.21's docs and source and our own scripts, read on 27 December. T
 
 **A pause leaves the old copy running.** A worker runs two services, `virtax-storage` and `virtax-worker`, and each machine is a process of its own, `virtax-vmm`. The docs say that machines' traffic continues while `virtax-worker` is away. So we freeze only `virtax-worker`. We freeze it and don't kill it, because systemd starts a killed one again after 2 seconds.
 
-**A network cut needs its own repair.** We take the worker's network link on the host down. `power on` doesn't bring that link up again, so we have to.
+**A network cut needs its own repair.** We take the worker's network link on the host down, with [`scripts/link`](../../scripts/README.md). `power on` doesn't bring that link up again, so Quorum does. A run doesn't begin while a link is down.
+
+**Only a power cut ends the old copy at once.** After the other faults it runs on, until Lifeline turns its worker off. So from the fault on, Quorum asks all the time whether the worker is off, and notes when it was. If it never was, but a snapshot was restored, there are two copies.
 
 **A snapshot's time is safe to compare with, after a correction.** The control server sets it when it accepts the request, before the worker takes the snapshot. So it is never later than the snapshot itself. But it is ctl-0's clock, and the clients use the host's. So every run measures the difference: never more than 4.4 ms in our 14 full runs, and each measurement is right to within 3.2 ms. Lifeline also removes older snapshots, so we write their times down during the run.
 

@@ -55,6 +55,18 @@ fn an_old_copy_that_runs_again_fails() {
     assert_eq!(said(&run), two);
 }
 
+/// After a network cut or a pause, somebody has to turn the old worker off. If nobody did, its machine is no second copy
+/// by itself. It is one as soon as a snapshot was restored.
+#[test]
+fn an_old_copy_that_never_ended_counts_once_there_is_a_new_one() {
+    let mut run = normal();
+    (run.power_off_ns, run.returned) = (None, Some(Returned { back_ns: at(500), machines: 1 }));
+    let two = "fail: The old worker still runs 1 machine, but a new copy was started. Its power was never off.";
+    assert_eq!(said(&run), two);
+    run.snapshot_ns = None;
+    assert_eq!(said(&run), "not_run: The power-off was never confirmed, so nothing shows when the old copy ended.");
+}
+
 /// A write that was sent before the power-off may have been the old copy's last one. Its loss is no second copy.
 #[test]
 fn only_writes_sent_after_the_power_off_count() {

@@ -1,15 +1,18 @@
-//! The cluster, as Quorum asks and breaks it: with `vx`, with `scripts/power`, and over SSH. Lifeline is not asked,
+//! The cluster, as Quorum asks and breaks it: with `vx`, with `scripts/power` and `scripts/link`, and over SSH. Lifeline is not asked,
 //! because it is what is being tested.
 
 mod clock;
 pub mod command;
 mod direct;
 mod host;
+mod link;
 mod power;
+mod script;
 mod servers;
 mod vx;
 
 pub use host::{Host, Other};
+pub use link::Link;
 pub use power::{Power, State};
 pub use servers::Servers;
 pub use vx::{Point, Vx, Worker};
@@ -21,6 +24,7 @@ use anyhow::{Result, ensure};
 pub struct Lab {
     pub vx: Vx,
     pub power: Power,
+    pub link: Link,
     pub servers: Servers,
     pub host: Host,
 }
@@ -48,6 +52,7 @@ impl Lab {
         Ok(Self {
             vx: Vx::new(vx, &key)?,
             power: Power::new(&root.join("scripts/power"), cluster)?,
+            link: Link::new(&root.join("scripts/link"), cluster)?,
             servers: Servers::new("ssh", &cluster.join("id")),
             host: Host::new(Path::new("/proc"), cluster),
         })

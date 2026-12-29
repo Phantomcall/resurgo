@@ -29,6 +29,14 @@ fn a_server_that_is_off_is_named() {
     );
 }
 
+/// It stays so after a network cut whose Quorum was killed. Virtax then calls it dead, which doesn't say what to do.
+#[test]
+fn a_worker_that_is_cut_off_is_named() {
+    let cluster = Cluster::new(Flaw::None);
+    cluster.now().cut_off = true;
+    assert_eq!(refused(&cluster), ["- worker-0 is not connected to the network\n  Next: scripts/link up worker-0"]);
+}
+
 #[test]
 fn everything_that_is_wrong_is_told_at_once() {
     let cluster = Cluster::new(Flaw::None);
