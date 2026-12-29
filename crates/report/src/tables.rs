@@ -7,7 +7,7 @@ use jiff::Timestamp;
 use crate::{
     Problem, README,
     read::{BrokenOff, Fault, Outcome, Run, Saved},
-    stats::{Spread, seconds, spread},
+    stats::{Spread, seconds, spread, wait},
 };
 
 const START: &str = "<!-- results: written by `cargo run -p resurgo-report`, don't edit by hand -->";
@@ -132,6 +132,7 @@ fn results(all: &[Run], counted_from: Timestamp) -> String {
          run.\n\n",
     );
     out.push_str(&strict_writes(&runs));
+    out.push_str(&strict_cost(&runs));
 
     out.push_str("| Promise | Kept | Broken | Not checked |\n|---|---|---|---|\n");
     for (n, name) in PROMISES.iter().enumerate() {
@@ -187,6 +188,36 @@ fn strict_writes(runs: &[&Run]) -> String {
     }
     out.push_str("\n\n");
     out
+}
+
+/// What strict mode costs while nothing is wrong: how long a write waits for its reply, with and without it. The time
+/// before the fault is the same in every kind of run, so all of them count.
+fn strict_cost(runs: &[&Run]) -> String {
+    let (strict, normal): (Vec<&Run>, Vec<&Run>) = runs.iter().partition(|r| r.strict);
+    if strict.is_empty() {
+        return String::new();
+    }
+    let mut out = String::from("Strict mode makes replies slower, because each one waits for a snapshot.");
+    if let Some(waited) = waited(&strict) {
+        let _ = write!(out, " Before the fault, a write was confirmed after {waited}.");
+    }
+    if let Some(waited) = waited(&normal) {
+        let _ = write!(out, " Without strict mode, that took {waited}.");
+    }
+    let unknown: Vec<_> = runs.iter().filter(|r| r.waited_ms.is_empty()).map(|r| link(r)).collect();
+    if !unknown.is_empty() {
+        let _ = write!(out, " Nobody knows how long it took in {}.", unknown.join(", "));
+    }
+    out.push_str("\n\n");
+    out
+}
+
+/// Over all writes of these runs. The worst one links to its run.
+fn waited(runs: &[&Run]) -> Option<String> {
+    let all = spread(runs.iter().flat_map(|r| r.waited_ms.iter().copied().map(Some)))?;
+    let (median, worst) = (all.median?, all.worst?);
+    let run = runs.iter().find(|r| r.waited_ms.contains(&worst))?;
+    Some(format!("{} (median) and [{}](results/{}) (worst)", wait(median), wait(worst), run.run))
 }
 
 fn worst(runs: &[&Run], spread: &Spread, missing: &str, of: impl Fn(&Run) -> Option<u64>) -> String {

@@ -5,7 +5,7 @@ use std::{collections::BTreeMap, fs, io::ErrorKind, path::Path};
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 
-use crate::Problem;
+use crate::{Problem, replies};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -111,6 +111,9 @@ pub struct Run {
     pub result: Outcome,
     pub recovery: Option<String>,
     pub timeline: Option<Timeline>,
+    /// How long each write waited that was confirmed before the fault, in milliseconds. Empty when nobody knows.
+    #[serde(skip)]
+    pub(crate) waited_ms: Vec<u64>,
 }
 
 impl Run {
@@ -179,10 +182,18 @@ pub fn runs(folder: &Path, counted_from: Timestamp) -> Result<Saved, Vec<Problem
             saved.broken_off.push(BrokenOff { run: name, why });
             continue;
         }
-        match run(&entry.path(), &name, counted_from) {
-            Ok(run) => saved.runs.push(run),
-            Err(found) => problems.extend(found),
+        let mut run = match run(&entry.path(), &name, counted_from) {
+            Ok(run) => run,
+            Err(found) => {
+                problems.extend(found);
+                continue;
+            }
+        };
+        match replies::before(run.fault_at, &entry.path()) {
+            Ok(waited) => run.waited_ms = waited,
+            Err(what) => problems.push(Problem::new(format!("results/{name}/history.jsonl"), what)),
         }
+        saved.runs.push(run);
     }
     if !problems.is_empty() {
         problems.sort_by(|a, b| a.place.cmp(&b.place));
@@ -279,6 +290,7 @@ fn run(folder: &Path, name: &str, counted_from: Timestamp) -> Result<Run, Vec<Pr
         result: summary.result,
         recovery: summary.recovery,
         timeline,
+        waited_ms: Vec::new(),
     })
 }
 

@@ -24,6 +24,11 @@ pub fn seconds(ms: u64) -> String {
     format!("{}.{} s", tenths / 10, tenths % 10)
 }
 
+/// The same for a reply, which can take a few milliseconds: `4` becomes `4 ms`.
+pub fn wait(ms: u64) -> String {
+    if ms < 1000 { format!("{ms} ms") } else { seconds(ms) }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -51,5 +56,6 @@ mod tests {
         assert_eq!(seconds(11_101), "11.2 s");
         assert_eq!(seconds(9_950), "10.0 s");
         assert_eq!(seconds(30_001), "30.1 s");
+        assert_eq!([wait(4), wait(999), wait(1_000)], ["4 ms", "999 ms", "1.0 s"]);
     }
 }
