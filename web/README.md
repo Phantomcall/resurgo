@@ -38,7 +38,7 @@ npm run api -- stuck   # also: two, broken, back, restart, both, hand, stopped, 
 
 `npm run build` writes `dist/`. Any web server can host it. The Evidence page and the recorded power cut work with no cluster at all. For the live pages, that server must also pass `/v1` on to the status API.
 
-`npm run build:online` makes the version that GitHub hosts at https://phantomcall.github.io/resurgo/. It opens on the recorded power cut and never looks for a cluster. [`pages.yml`](../.github/workflows/pages.yml) publishes it after every merge to `main` that changes `web/`, once the repository is public.
+`npm run build:online` makes the version at https://resurgo-virtax.vercel.app. It opens on the recorded power cut and never looks for a cluster. We upload its `dist/` to Vercel by hand, so new results only show there once somebody does that again.
 
 `npm test` checks the connection, the words, the replay and the cube. One test cuts the power 300 times at random moments, and the cube always has to come back exactly as the copy in the water.
 

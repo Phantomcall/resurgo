@@ -162,7 +162,7 @@ target/release/resurgo status            # after half a minute, it runs on worke
 
 ### Open the control room
 
-**[See it in your browser](https://phantomcall.github.io/resurgo/)**, with nothing to install: the recorded power cut, and every saved run.
+**[See it in your browser](https://resurgo-virtax.vercel.app)**, with nothing to install: the recorded power cut, and every saved run.
 
 To run it yourself, you need Node 24. The recorded power cut needs no cluster:
 
