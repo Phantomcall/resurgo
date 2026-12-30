@@ -41,7 +41,7 @@ export const stepWords = (r: Pick<Recovery, "machine" | "from" | "to">, hand = f
   retiring: "Copy its disk, remove the old record",
   restoring: `Start ${r.machine} on ${r.to ?? "a healthy server"}`,
   rerouting: "Send its traffic there",
-  done: `${r.machine} answers`,
+  done: `${r.machine} is back`,
 });
 
 export function workerWords(w: Worker, live: Live): Said {
@@ -292,7 +292,7 @@ export function tell(live: Live, now: number, thisComputer = Date.now(), ages = 
       ...base, tone: "back", show: last, offer: "replay",
       head: many ? `${list(names)} are back, with their memory.` : `${names[0]} is back, with its memory.`,
       detail: (hand ? `It was restored by hand on ${last.to}, in ${seconds(total)}. `
-        : `${many ? "They" : "It"} answered on ${on}${on === last.from ? " again," : ""} ${seconds(total)} after ${on === last.from ? "that server" : last.from} was found dead. `)
+        : `${many ? "They were" : "It was"} back on ${on}${on === last.from ? "," : ""} ${seconds(total)} after ${on === last.from ? "that server" : last.from} was found dead. `)
         + (strict && !many ? again(last.heard) : `Anything ${many ? "they" : "it"} did after ${many ? "their" : "its"} last snapshot is gone.`),
     };
   }

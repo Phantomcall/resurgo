@@ -117,7 +117,7 @@ test("follows a recovery from doubt to return", () => {
   const done = recovery([["suspected", 3380], ["fencing", 1380], ["done", 1000]], { result: "done" });
   const s = say(live([machine("shop", { worker: "worker-1" })], down, [done]));
   assert.equal(s.head, "shop is back, with its memory.");
-  assert.match(s.detail, /^It answered on worker-1 2\.4 seconds after worker-0 was found dead\./);
+  assert.match(s.detail, /^It was back on worker-1 2\.4 seconds after worker-0 was found dead\./);
   assert.equal(s.offer, "replay");
 });
 
@@ -174,7 +174,7 @@ test("the server that was to get the machine dies too: nobody reads that it star
 
   const done = live([machine("shop")], [worker("worker-0"), worker("worker-1", off)], [recovery([...steps, ["rerouting", 2000], ["done", 1000]], { to: "worker-0", result: "done" })]);
   assert.equal(say(done).head, "shop is back, with its memory.");
-  assert.match(say(done).detail, /^It answered on worker-0 again, 8\.0 seconds after that server was found dead\./);
+  assert.match(say(done).detail, /^It was back on worker-0, 8\.0 seconds after that server was found dead\./);
 });
 
 test("a refused request changes nothing on the screen", () => {

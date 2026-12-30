@@ -75,7 +75,7 @@ test("the recorded power cut is told in the words of the live page, and ends wit
   assert.notEqual(said(6.1).head, "worker-0 has lost its power.");
   const end = said(film.length);
   assert.equal(end.head, "shop is back, with its memory.");
-  assert.match(end.detail, /^It answered on worker-1 1\.4 seconds after worker-0 was found dead\. .*191/);
+  assert.match(end.detail, /^It was back on worker-1 1\.4 seconds after worker-0 was found dead\. .*191/);
 });
 
 test("the recorded power cut shows the snapshots that were really there", () => {
