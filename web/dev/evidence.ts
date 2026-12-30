@@ -2,7 +2,7 @@
 import type { Evidence, Outcome, Run } from "../src/live/evidence.ts";
 
 export function madeUp(): Evidence {
-  const from = Date.parse("2026-12-30T19:00:00Z");
+  const from = Date.parse("2026-12-31T19:00:00Z");
   const runs = Array.from({ length: 43 }, (_, n): Run => {
     const early = n < 3, strict = n >= 33, i = n - 3;
     const fault = early || strict ? "power" : (["power", "network", "pause"] as const)[Math.floor(i / 10)]!;
