@@ -22,10 +22,20 @@ export function age(s: number) {
   return s < 172_800 ? `${Math.floor(s / 3600)} h` : `${Math.floor(s / 86_400)} days`;
 }
 
+/** Strict mode: what became of the writes that came after the restored snapshot. */
+export function again(heard: Recovery["heard"]) {
+  if (!heard) return "Strict mode was on, so nothing that a client was told is lost.";
+  const { writes, differed } = heard;
+  if (writes === 0) return "Nothing was written after its last snapshot, so nothing is lost.";
+  const told = `It was told again ${writes === 1 ? "the one write" : `all ${writes.toLocaleString("en-US")} writes`} after its last snapshot`;
+  return differed === 0 ? `${told}, and gave the same ${writes === 1 ? "answer" : "answers"}. Nothing is lost.`
+    : `${told}, but answered ${differed === writes ? "differently" : `${differed.toLocaleString("en-US")} of them differently`}. Some clients may know something that is not true.`;
+}
+
 const endOf = (r: Recovery) => Math.max(...r.steps.map((s) => s.at));
 
 export const stepWords = (r: Pick<Recovery, "machine" | "from" | "to">, hand = false): Record<Step, string> => ({
-  suspected: `virtax says ${r.from ?? "the server"} is dead`,
+  suspected: `${r.from ?? "The server"} does not answer any more`,
   fencing: hand ? "Stop the old copy and make sure" : "Cut its power and check it is off",
   choosing: "Pick the newest snapshot",
   retiring: "Copy its disk, remove the old record",
@@ -266,7 +276,7 @@ export function tell(live: Live, now: number, thisComputer = Date.now(), ages = 
     return {
       ...base, tone: "calm", head: `${list(silent.map((w) => w.name))} ${many ? "have" : "has"} stopped answering.`,
       detail: `virtax still calls ${many ? "them" : "it"} alive. `
-        + (there.length ? `If virtax gives up on ${many ? "them" : "it"} too, Resurgo moves ${list(there)}.` : "No protected machine runs there."),
+        + (there.length ? `If ${many ? "they are" : "it is"} found dead too, Resurgo moves ${list(there)}.` : "No protected machine runs there."),
     };
   }
 
@@ -282,8 +292,8 @@ export function tell(live: Live, now: number, thisComputer = Date.now(), ages = 
       ...base, tone: "back", show: last, offer: "replay",
       head: many ? `${list(names)} are back, with their memory.` : `${names[0]} is back, with its memory.`,
       detail: (hand ? `It was restored by hand on ${last.to}, in ${seconds(total)}. `
-        : `${many ? "They" : "It"} answered on ${on}${on === last.from ? " again," : ""} ${seconds(total)} after virtax gave up on ${on === last.from ? "that server" : last.from}. `)
-        + (strict && !many ? "Replies that no snapshot covered were dropped, so clients send those writes again." : `Anything ${many ? "they" : "it"} did after ${many ? "their" : "its"} last snapshot is gone.`),
+        : `${many ? "They" : "It"} answered on ${on}${on === last.from ? " again," : ""} ${seconds(total)} after ${on === last.from ? "that server" : last.from} was found dead. `)
+        + (strict && !many ? again(last.heard) : `Anything ${many ? "they" : "it"} did after ${many ? "their" : "its"} last snapshot is gone.`),
     };
   }
 

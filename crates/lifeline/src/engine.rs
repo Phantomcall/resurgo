@@ -369,10 +369,10 @@ impl<C: Cluster, P: Power> Engine<C, P> {
     async fn snapshot(&mut self, workers: &[Worker], protected: &[Machine], labelled: &[&Machine]) {
         // The proxy cannot tell whose snapshot covers a reply, so a second machine's would release too much. One that
         // has the label but cannot be protected counts too: the replies may be its own.
-        let strict = self.context.proxy.is_some() && labelled.len() == 1;
-        if self.context.proxy.is_some() && labelled.len() > 1 {
+        let names = names(labelled, |name| self.latest.get(name).is_some_and(Recovery::is_running));
+        let strict = self.context.proxy.is_some() && names.len() == 1;
+        if self.context.proxy.is_some() && names.len() > 1 {
             if self.warned.insert(STRICT.to_owned()) {
-                let names: Vec<_> = labelled.iter().map(|machine| machine.name.as_str()).collect();
                 let names = names.join(", ");
                 tracing::error!("ALERT: no reply is released. Strict mode covers one machine, not {names}");
             }
@@ -413,6 +413,15 @@ impl<C: Cluster, P: Power> Engine<C, P> {
             });
         }
     }
+}
+
+/// The names of these machines. During a recovery, the old record and the new copy are one machine. Otherwise two with one
+/// name are two.
+pub fn names<'a>(machines: &[&'a Machine], is_recovering: impl Fn(&str) -> bool) -> Vec<&'a str> {
+    let mut names: Vec<_> = machines.iter().map(|machine| machine.name.as_str()).collect();
+    names.sort_unstable();
+    names.dedup_by(|one, other| one == other && is_recovering(one));
+    names
 }
 
 pub fn new_recovery<C, P>(

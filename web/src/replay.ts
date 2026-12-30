@@ -114,7 +114,7 @@ export const together = (all: Recovery[], id: string): Recovery[] => {
  */
 const CUT = Date.parse("2026-12-26T08:59:06.422Z");
 const moved = (id: string, machine: string, point: string, times: [suspected: string, fencing: string, choosing: string, retiring: string, restoring: string, rerouting: string, done: string]): Recovery => ({
-  id, machine, from: "worker-0", to: "worker-1", point, result: "done", reason: null, may_retry: false, refused: false, called_off: false, restarted: false,
+  id, machine, from: "worker-0", to: "worker-1", point, result: "done", reason: null, may_retry: false, refused: false, called_off: false, restarted: false, heard: null,
   steps: times.map((at, n) => ({ step: STEPS[n]!, at: Date.parse(`2026-12-26T08:59:${at}Z`) })),
 });
 export const recorded: Recovery[] = [

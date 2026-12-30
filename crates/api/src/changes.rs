@@ -104,6 +104,7 @@ mod tests {
             refused: false,
             called_off: false,
             restarted: false,
+            heard: None,
             steps: steps.iter().map(|&step| StepAt { step, at: at(1) }).collect(),
         }
     }

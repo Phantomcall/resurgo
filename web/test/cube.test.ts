@@ -14,7 +14,7 @@ const T = Date.parse("2026-12-27T12:00:00Z");
 
 const machine = (change: Partial<Machine> = {}): Machine => ({ name: "shop", worker: "worker-0", state: "protected", last_ready_point: "pnt_1", last_ready_at: T - 2000, strict: false, warning: null, ...change });
 const worker = (name: string, change: Partial<Worker> = {}): Worker => ({ name, health: "alive", power: "on", last_heard_at: T, ...change });
-const recovery = (steps: Step[], change: Partial<Recovery> = {}): Recovery => ({ id: "rec_1", machine: "shop", from: "worker-0", to: "worker-1", point: "pnt_1", result: "running", reason: null, may_retry: false, refused: false, called_off: false, restarted: false, steps: steps.map((step, n) => ({ step, at: T - 9000 + n * 1000 })), ...change });
+const recovery = (steps: Step[], change: Partial<Recovery> = {}): Recovery => ({ id: "rec_1", machine: "shop", from: "worker-0", to: "worker-1", point: "pnt_1", result: "running", reason: null, may_retry: false, refused: false, called_off: false, restarted: false, heard: null, steps: steps.map((step, n) => ({ step, at: T - 9000 + n * 1000 })), ...change });
 const live = (machines: Machine[], workers: Worker[], recoveries: Recovery[] = [], change: Partial<Live> = {}): Live => ({ link: "live", status: { machines, workers }, recoveries, alerts: [], heardAt: T, clockAhead: 0, saidAt: T, problem: null, ...change });
 const read = (l: Live) => facts({ live: l, now: T, ages: true, down: false });
 const two = [worker("worker-0"), worker("worker-1")];

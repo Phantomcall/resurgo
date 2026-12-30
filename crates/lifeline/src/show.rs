@@ -95,7 +95,7 @@ fn title(failed: &Recovery) -> String {
 fn doing(step: Step, recovery: &Recovery) -> String {
     let (name, or) = (&recovery.machine, |worker: &Option<String>, other: &str| worker.clone().unwrap_or(other.into()));
     match step {
-        Step::Suspected => format!("virtax says that {} is dead", or(&recovery.from, "its worker")),
+        Step::Suspected => format!("{} does not answer any more", or(&recovery.from, "its worker")),
         Step::Fencing if recovery.request.is_some() => "stop the old copy, and make sure that it is off".to_owned(),
         Step::Fencing => format!("cut the power of {}, and make sure that it is off", or(&recovery.from, "its worker")),
         Step::Choosing => "pick the newest snapshot, and a healthy worker".to_owned(),
@@ -323,7 +323,7 @@ impl Screen {
                 let Some(last) = view.last else { return String::new() };
                 let so_far = last.steps.first().map_or(Duration::ZERO, |first| between(first.at, view.now));
                 let since = match (&last.request, &last.from) {
-                    (None, Some(from)) => format!("since virtax gave up on {from}"),
+                    (None, Some(from)) => format!("since {from} was found dead"),
                     _ => "since it was asked for".to_owned(),
                 };
                 head(Tone::Wait, &format!("{name} is being brought back"))
@@ -426,7 +426,7 @@ impl<'a> View<'a> {
         let took = between(first, end).as_secs_f64();
         let (name, to) = (&last.machine, last.to.as_deref()?);
         let how = match (&last.request, &last.from) {
-            (None, Some(from)) => format!("came back on {to}, {took:.1} s after virtax gave up on {from}"),
+            (None, Some(from)) => format!("came back on {to}, {took:.1} s after {from} was found dead"),
             _ => format!("was restored by hand on {to}, in {took:.1} s"),
         };
         Some(wrap(&format!("{} ago: {name} {how}.", age(ago)), WIDTH).join("\n") + "\n")
@@ -539,7 +539,7 @@ MACHINE  WORKER    STATE      LAST SNAPSHOT
 cart     worker-0  protected  2 s ago        pnt_9216323d979ab255d466
 shop     worker-0  protected  3 s ago        pnt_9216323d979ab255d466
 
-2 min ago: shop came back on worker-0, 18.5 s after virtax gave up on worker-1.
+2 min ago: shop came back on worker-0, 18.5 s after worker-1 was found dead.
 ";
         assert_eq!(shown(vec![on("cart", "worker-0", 2.0), on("shop", "worker-0", 3.0)], vec![done]), expected);
 
@@ -605,7 +605,7 @@ shop     -       recovering  19 s ago       pnt_9216323d979ab255d466
 
 shop is being brought back
   Now:  restoring: start shop on worker-0
-  Time: 14 s since virtax gave up on worker-1
+  Time: 14 s since worker-1 was found dead
   Next: nothing, as long as `resurgo run` is running. It does this by itself
 ";
         assert_eq!(shown(vec![machine("shop", None, State::Recovering, Some(19.0))], vec![going]), expected);

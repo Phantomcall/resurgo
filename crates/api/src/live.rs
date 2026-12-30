@@ -22,7 +22,9 @@ use resurgo_lifeline::status::{MachineStatus, State, Status as LifelineStatus};
 use tokio::task::JoinHandle;
 
 use crate::Source;
-use crate::model::{Health, Machine, MachineState, Outcome, Power, Recovery, Snapshot, Status, Step, StepAt, Worker};
+use crate::model::{
+    Health, Heard, Machine, MachineState, Outcome, Power, Recovery, Snapshot, Status, Step, StepAt, Worker,
+};
 
 /// How often the power and each worker are checked.
 pub const CHECK_EVERY: Duration = Duration::from_secs(1);
@@ -258,6 +260,7 @@ fn recovery(from: &VRecovery) -> Recovery {
         refused: from.refused,
         called_off: from.called_off,
         restarted: from.restarted,
+        heard: from.heard.map(|heard| Heard { writes: heard.writes, differed: heard.differed }),
         steps: from.steps.iter().map(|step| StepAt { step: self::step(step.step), at: step.at }).collect(),
     }
 }

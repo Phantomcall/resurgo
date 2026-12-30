@@ -18,8 +18,9 @@ use tokio::time::{sleep, timeout};
 
 /// The largest request or reply that passes. The demo service's whole log fits many times over.
 const LARGEST: usize = 64 << 20;
-/// For a connection to the service. On a cluster it needs about a millisecond.
-const CONNECT: Duration = Duration::from_secs(1);
+/// For a connection to the service. On a cluster it needs about a millisecond. A try that comes before the public port
+/// has moved is lost, so the next one has to come soon.
+const CONNECT: Duration = Duration::from_millis(200);
 
 type Connections = Client<HttpConnector, Full<Bytes>>;
 

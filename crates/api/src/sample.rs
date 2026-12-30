@@ -155,6 +155,7 @@ impl Sample {
             refused: false,
             called_off: false,
             restarted: false,
+            heard: None,
             steps,
         })
     }

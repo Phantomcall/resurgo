@@ -12,7 +12,7 @@ use tokio::time::{Instant, sleep};
 
 use crate::cluster::*;
 use crate::config::Config;
-use crate::engine::{Engine, Request, new_recovery, requested};
+use crate::engine::{Engine, Request, names, new_recovery, requested};
 use crate::fake::{self, Fake, Plan, Trouble};
 use crate::journal::{Journal, Outcome, Recovery, Step, StepAt};
 use crate::proxy::Proxy;
@@ -773,6 +773,18 @@ fn no_crash_hides_that_replies_went_out() {
     });
     // An older point is fine as long as no reply went out after it.
     assert!(restored.contains(&true) && restored.contains(&false), "{restored:?}");
+}
+
+/// On 30 December, the old record and the new copy of one machine raised the alarm about two machines in strict mode.
+#[test]
+fn the_old_record_of_a_machine_is_not_a_second_machine() {
+    let fake = Fake::new(fake::State::default());
+    let [shop, again, cart] = ["shop", "shop", "cart"].map(|name| fake.state().add_machine(name, "w0"));
+    let machines: Vec<_> = [shop, again, cart].iter().map(|id| fake.state().machines[id].clone()).collect();
+    let machines: Vec<_> = machines.iter().collect();
+    assert_eq!(names(&machines[..2], |name| name == "shop"), ["shop"]);
+    assert_eq!(names(&machines[..2], |_| false), ["shop", "shop"], "without a recovery, they are two");
+    assert_eq!(names(&machines, |name| name == "shop"), ["cart", "shop"]);
 }
 
 /// The proxy cannot tell whose snapshot covers a reply.

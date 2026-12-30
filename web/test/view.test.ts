@@ -8,7 +8,7 @@ import { asItIs, blocked, byHand, clusterNow, ending, lostMemory, lostPower, nee
 
 const step = (name: StepTime["step"], at: number): StepTime => ({ step: name, at });
 const recovery = (change: Partial<Recovery>): Recovery => ({
-  id: "rec_1", machine: "shop", from: "worker-0", to: "worker-1", point: "pnt_1", result: "done", reason: null, may_retry: false, refused: false, called_off: false, restarted: false, steps: [], ...change,
+  id: "rec_1", machine: "shop", from: "worker-0", to: "worker-1", point: "pnt_1", result: "done", reason: null, may_retry: false, refused: false, called_off: false, restarted: false, heard: null, steps: [], ...change,
 });
 
 /** Copied from results/manual-2026-12-26-lifeline, and the next two from manual-2026-12-26-restore-fixes: what Lifeline really saved, with the fields

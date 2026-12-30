@@ -51,6 +51,8 @@ export type Recovery = {
   called_off: boolean;
   /** Nothing was tried: Lifeline saw that the machine had started again without its memory. `point` is its last good snapshot. */
   restarted: boolean;
+  /** In strict mode: the writes after the restored snapshot, which the new copy was told again, and how many it answered differently. */
+  heard: { writes: number; differed: number } | null;
   steps: StepTime[];
 };
 export type Event = {
@@ -121,6 +123,7 @@ export const recoveries: Read<Recovery[]> = list(
     refused: (v, w) => maybe(flag)(v, w) ?? false,
     called_off: (v, w) => maybe(flag)(v, w) ?? false,
     restarted: (v, w) => maybe(flag)(v, w) ?? false,
+    heard: maybe(shape({ writes: number, differed: number })),
     steps: list(shape<StepTime>({ step: oneOf(STEPS), at: time })),
   }),
 );
