@@ -60,7 +60,7 @@ The shapes are in section 8 of the PRD and in [`web/src/live/contract.ts`](../..
 | Call | Answer |
 |---|---|
 | `GET /v1/status` | `{"machines": [...], "workers": [...]}`. A machine's `worker` is `null` while it is on no server, as between its old copy and its new one. Each worker has `last_heard_at`: when it last answered Resurgo's own check. |
-| `GET /v1/recoveries` | Every recovery, newest first, with `reason`, `may_retry`, `refused`, `called_off` and `restarted`. `result` is always `running`, `done` or `failed`. |
+| `GET /v1/recoveries` | Every recovery, newest first, with `reason`, `may_retry`, `refused`, `called_off`, `restarted` and `heard` (strict mode: how many writes the new copy was told again). `result` is always `running`, `done` or `failed`. |
 | `GET /v1/events` | Server-sent events, named by their kind: `snapshot_ready`, `worker_health`, `recovery_step` or `alert`. A comment every 15 s keeps quiet streams open. |
 
 - Times are RFC 3339 in UTC, such as `2026-12-27T10:00:05.12Z`. A missing value is `null`, never left out.

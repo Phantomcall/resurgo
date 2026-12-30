@@ -1,5 +1,5 @@
 <!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Resurgo PRD</title><style>
-@page{size:A4;margin:17mm 17mm 16mm;@bottom-left{content:"Resurgo PRD, version 3.6";font:8pt "Noto Sans",sans-serif;color:#666}@bottom-right{content:counter(page) " / " counter(pages);font:8pt "Noto Sans",sans-serif;color:#666}}
+@page{size:A4;margin:17mm 17mm 16mm;@bottom-left{content:"Resurgo PRD, version 3.7";font:8pt "Noto Sans",sans-serif;color:#666}@bottom-right{content:counter(page) " / " counter(pages);font:8pt "Noto Sans",sans-serif;color:#666}}
 *{box-sizing:border-box}body{font:9.7pt/1.48 "Noto Sans","Open Sans","DejaVu Sans",sans-serif;color:#1d2526;margin:0}
 h1{font-size:25pt;line-height:1.15;margin:0 0 2mm;letter-spacing:-.3pt}h2{font-size:14.5pt;margin:9mm 0 2.5mm;color:#0d4f4a;break-after:avoid}
 h3{font-size:10.6pt;margin:5mm 0 1.5mm;break-after:avoid}p{margin:0 0 2.5mm}ul,ol{margin:0 0 3mm;padding-left:5.5mm}li{margin-bottom:1mm}
@@ -10,18 +10,19 @@ code,pre{font-family:"Noto Sans Mono","DejaVu Sans Mono",monospace}code{font-siz
 a{color:#0d5f8a;text-decoration:none}ul.c{list-style:none;padding-left:0}.id{white-space:nowrap;font-weight:600}svg{width:100%;display:block;margin:1mm 0 4mm;break-inside:avoid}svg text{font-family:"Noto Sans",sans-serif;fill:#1d2526}
 </style></head><body>
 <h1>Resurgo: product requirements</h1>
-<p class="sub">For David, Jason, Isaac and Patrick. Version 3.6, 29 December 2026. Entry for the virtax holiday hackathon, which closes on Saturday 2 January 2027 at 23:59 CET (the same time in Lagos).</p>
+<p class="sub">For David, Jason, Isaac and Patrick. Version 3.7, 30 December 2026. Entry for the virtax holiday hackathon, which closes on Saturday 2 January 2027 at 23:59 CET (the same time in Lagos).</p>
 <div class="box"><p><b>In one sentence:</b> when a virtax server dies, Resurgo brings its machines back on another server with their memory intact, and proves it with real power cuts.</p>
 <ul><li><b>The core idea works.</b> On 26 December we cut the power to a real virtax server three times. Each time its machine came back on another server with its memory intact, in 10 to 16 seconds.</li>
 <li><b>Almost everything is built.</b> Lifeline brings machines back by itself after real power cuts. The demo service, strict mode, the status API, the control room and the report generator work too. Quorum makes and judges whole runs with all three faults, with and without strict mode, and <code>quorum demo</code> shows one live. Still to come: the 40 final runs and the video.</li>
 <li><b>Must ship:</b> automatic recovery, strict mode where no confirmed write is lost, and a checker that proves both.</li>
-<li><b>Next gate, Wednesday 30 December:</b> every Must is done, and 3 runs of each fault pass.</li></ul></div>
+<li><b>Next gate, Thursday 31 December:</b> the new strict mode and the faster detection are reviewed and merged, and 3 runs of each fault pass with them.</li></ul></div>
 <table><thead><tr><th style="width:13%">Person</th><th style="width:25%">Strength</th><th>Owns</th></tr></thead><tbody>
 <tr><td><b>David</b></td><td>Rust</td><td><b>Lifeline core:</b> snapshots, failure detection, recovery, saved state</td></tr>
 <tr><td><b>Jason</b></td><td>Backend, Rust</td><td><b>Backend:</b> demo service, load clients, status API, strict mode proxy</td></tr>
 <tr><td><b>Isaac</b></td><td>Rust</td><td><b>Quorum:</b> test cluster, power control, faults, checker, replay</td></tr>
 <tr><td><b>Patrick</b></td><td>UI/UX design, front end, Rust</td><td><b>Control room and evidence:</b> live interface, terminal output, report generator, README, video</td></tr></tbody></table>
 
+<p><b>What changed in 3.7:</b> strict mode no longer makes clients wait. The proxy remembers every write and tells a new copy what its snapshot doesn't have (sections 4 and 8). Lifeline notices a dead server itself (L13), so a machine is back in about a second after a power cut and in about four after a network cut. Both change the core, so the code freeze and the 40 final runs move to Thursday 31 December at 20:00.</p>
 <p><b>What changed in 3.6:</b> the cost of snapshots (Q7) is measured: 21 to 23% fewer writes at full speed, and more in a longer test. The final runs start right after the code freeze.</p>
 <p><b>What changed in 3.4:</b> we checked the rivals again. Aegis-VX now recovers from stopped servers by itself (section 2). Resurgo also passed four runs on virtax 0.1.26, but we stay on 0.1.23.</p>
 <h2>1. Background</h2>
@@ -35,12 +36,12 @@ a{color:#0d5f8a;text-decoration:none}ul.c{list-style:none;padding-left:0}.id{whi
 
 <h2>2. Competition and our position</h2>
 <table><thead><tr><th style="width:16%">Entry</th><th style="width:40%">What it does</th><th>What it means for us</th></tr></thead><tbody>
-<tr><td><b>Understudy</b><br>closest rival, found on 28 December</td><td>After a power cut, machines carry on by themselves on another worker, with their memory and open connections. Standard virtax, with an agent on every worker and nothing inside the machine.</td><td>Does what we do, and is ahead of us. Its saved records show 476 power cuts, no confirmed write lost and a pause of about 3 seconds. Our ten cuts in strict mode took 18.5 seconds (median). It holds every reply until a snapshot is safe, so one client waits 0.3 to 0.5 seconds for each answer. It relies on virtax's internals: on 0.1.22 to 0.1.24, connections that only listen go silent after a move.</td></tr>
+<tr><td><b>Understudy</b><br>closest rival, found on 28 December</td><td>After a power cut, machines carry on by themselves on another worker, with their memory and open connections. Standard virtax, with an agent on every worker and nothing inside the machine.</td><td>Does what we do, and is ahead of us. Its saved records show 476 power cuts, no confirmed write lost and a pause of about 3 seconds. Until 29 December, our strict mode took 18.5 seconds (median). It holds every reply until a snapshot is safe, so one client waits 0.3 to 0.5 seconds for each answer. It relies on virtax's internals: on 0.1.22 to 0.1.24, connections that only listen go silent after a move.</td></tr>
 <tr><td><b>Lazarus</b></td><td>Moves machines off a dead worker on standard virtax. Holds every reply until a snapshot is safe, and keeps users' connections open.</td><td>Aims higher than us too, but only on an emulated cluster so far. Its page says nothing has run on a cluster with KVM yet, so it has no measured times. It needs a program inside each machine, and admits short windows where confirmed writes can be lost.</td></tr>
 <tr><td><b>as-you-were</b></td><td>Machines carry on after a server's Linux crashes, with memory and connections. Changes virtax itself.</td><td>Strong evidence: on a rented server, the machine carried on in 100 of 100 crashes, after 2 to 4 seconds. The machine stays on the same server, so it covers a crash of Linux and not a loss of power. It works on one kernel build so far.</td></tr>
 <tr><td><b>Aegis-VX</b></td><td>Restores machines on another worker from snapshots.</td><td>Same idea as ours, tested on AWS. It now notices a stopped server by itself: machines came back in 2 of 3 tries, after 34 and 55 seconds. Those servers were shut down from AWS's console, and its page says that this proves nothing about a sudden power loss. It also measured 10 crashes and 10 hangs of the application. It protects one machine, and has no strict mode.</td></tr>
 <tr><td><b>Ramify</b></td><td>Copies whole clusters, injects faults and finds which one caused a failure.</td><td>Not a recovery tool, but a polished entry that found two virtax bugs, both fixed. Don't compete on finding virtax bugs.</td></tr>
-<tr><td><b>aftersync</b></td><td>Holds a machine's replies until its disk writes are in shared storage. Standard virtax, nothing inside the machine.</td><td>Overlaps with our strict mode, and is much faster: a reply waits 2 to 42 ms. It protects what is on disk. It doesn't keep the memory or move the machine.</td></tr>
+<tr><td><b>aftersync</b></td><td>Holds a machine's replies until its disk writes are in shared storage. Standard virtax, nothing inside the machine.</td><td>Overlaps with our strict mode: a reply waits 2 to 42 ms. It protects what is on disk. It doesn't keep the memory or move the machine.</td></tr>
 <tr><td><b>blackout</b></td><td>Freezes a database cluster, then cuts the power to every combination of its servers.</td><td>Overlaps with Quorum, and is far ahead as a testing tool: it reported seven virtax bugs, and virtax released a fix for each. It tests databases and recovers nothing.</td></tr></tbody></table>
 <p>Newer entries solve problems next to ours. Nine Lives survives a crash of virtax's own monitor, virtax-csi moves Kubernetes volumes when a node dies, and OpenVault restores backups in a second cluster.</p>
 <p>We read these projects' pages on 28 and 29 December, and searched the front pages of about 180 virtax projects on GitHub. For Understudy, we also counted the cuts in its saved records. We did not run anyone's code.</p>
@@ -66,7 +67,7 @@ a{color:#0d5f8a;text-decoration:none}ul.c{list-style:none;padding-left:0}.id{whi
 <tr><td>Network cut</td><td>5</td><td>12.6 s, 15.9 s</td><td>1.9 s, 3.3 s</td></tr>
 <tr><td>Paused worker program</td><td>5</td><td>17.2 s, 18.5 s</td><td>17.6 s, 19.0 s</td></tr>
 <tr><td>Strict mode, all three faults</td><td>15</td><td>16.2 s, 18.9 s</td><td>None</td></tr></tbody></table>
-<p>No promise was broken. One strict pause is saved as failed, because the rule of that time could not check promise 5 after a pause. In strict mode, a reply takes about 0.6 seconds (median) instead of 5 ms.</p>
+<p>No promise was broken. One strict pause is saved as failed, because the rule of that time could not check promise 5 after a pause. In strict mode, a reply took about 0.6 seconds (median) instead of 5 ms. These runs are from before version 3.7.</p>
 <h3>Not in this version</h3>
 <ul><li>Changing virtax's own code, or testing virtax's control servers</li><li>Surviving the loss of the control server or shared storage</li><li>Keeping users' open connections alive through a recovery</li><li>Undoing emails, payments or other messages already sent</li><li>One consistent snapshot across several machines</li><li>Backups outside the cluster</li><li>Hourly and daily snapshots, restoring to another cluster, and automatic shrinking of failed tests</li></ul>
 
@@ -82,7 +83,7 @@ a{color:#0d5f8a;text-decoration:none}ul.c{list-style:none;padding-left:0}.id{whi
 <h3>Recovery, step by step</h3>
 <p>Lifeline saves the current step to disk <b>before</b> doing it. If Lifeline crashes, it restarts and continues from that step. Repeating a step must be harmless.</p>
 <table><thead><tr><th style="width:17%">Step</th><th>What happens</th><th style="width:36%">If it goes wrong</th></tr></thead><tbody>
-<tr><td class="id">1. Suspected</td><td>Virtax reports the worker as <code>dead</code>. Lifeline checks again after 2 seconds.</td><td>Worker is back: call the recovery off and leave its machines there. If the worker restarted, they have lost their memory. <b>All workers look dead, or virtax can't be reached: don't cut any power.</b> Alert instead.</td></tr>
+<tr><td class="id">1. Suspected</td><td>The worker doesn't answer Lifeline, and its power switch says <code>off</code> or it stays silent for 3 seconds. That only counts while another worker answers. Or virtax reports the worker as <code>dead</code>, and Lifeline checks again after 2 seconds.</td><td>Worker is back: call the recovery off and leave its machines there. If the worker restarted, they have lost their memory. <b>All workers look dead, or virtax can't be reached: don't cut any power.</b> Alert instead.</td></tr>
 <tr><td class="id">2. Fencing</td><td>Power the worker off, then confirm it is off.</td><td><b>Can't confirm: stop here and alert.</b> Never restore.</td></tr>
 <tr><td class="id">3. Choosing</td><td>For each protected machine, pick the newest ready point. Check that a healthy worker has room.</td><td>No point or no room: mark that machine as failed, with the reason. Continue with the others.</td></tr>
 <tr><td class="id">4. Retiring</td><td>Copy the point's disks. Force-stop and remove the old machine's record, so it can't start again when the server returns.</td><td>Retry. Don't continue until the record is gone.</td></tr>
@@ -93,8 +94,8 @@ a{color:#0d5f8a;text-decoration:none}ul.c{list-style:none;padding-left:0}.id{whi
 
 <h3>Strict mode</h3>
 <p>In normal mode, writes since the last ready point are lost in a crash. Strict mode closes that gap with a small proxy between users and the service:</p>
-<ol><li>The proxy passes each request to the service, but <b>holds the reply</b>.</li><li>As soon as a reply is waiting, Lifeline starts a snapshot instead of waiting for the 5-second timer.</li><li>Before each snapshot, Lifeline tells the proxy it is about to start and waits for its answer. Every reply already held is covered by that snapshot.</li><li>When the snapshot is ready, Lifeline tells the proxy, which releases the replies it covers.</li><li>If the server dies first, the proxy drops the replies it still holds. Those users never got a confirmation, so they retry with the same request number, and the service ignores duplicates.</li></ol>
-<p>It holds replies to reads too, because a read could reveal a write that is about to be lost. The cost is slower replies: each one waits for a snapshot to become ready, and sometimes for the one before it to finish first. The proxy runs outside the protected workers.</p>
+<ol><li>The proxy <b>notes each write before it passes it on</b>, one at a time, and gives the answer to the client at once.</li><li>Before each snapshot, Lifeline tells the proxy, which lets no write out until the snapshot is ready. So each write is either wholly in it or wholly after it.</li><li>The proxy keeps every write since the last few snapshots.</li><li>When a new copy takes over, nobody may reach it at first. The proxy <b>tells it again every write that came after its snapshot</b>, in the same order, and compares each answer with the one the old copy gave.</li><li>Then it lets everybody in. A client that was waiting keeps its connection and gets the new copy's answer.</li></ol>
+<p>This needs an HTTP service that gives the same answers to the same writes. If any answer differs, Lifeline raises an alert. For other services, <code>--hold</code> keeps the first way: the proxy holds each reply until a snapshot covers it, which takes about half a second. The proxy runs outside the protected workers.</p>
 
 <h2>5. The promises</h2>
 <p>These go in the README word for word. Quorum checks each one on every run that applies.</p>
@@ -127,10 +128,10 @@ a{color:#0d5f8a;text-decoration:none}ul.c{list-style:none;padding-left:0}.id{whi
 <tr><td class="id">L7</td><td>Move the public port and internal name.</td><td>Clients using the same address reach the new copy.</td><td>Must</td></tr>
 <tr><td class="id">L8</td><td>The old copy never comes back.</td><td>Power the old worker on again: the old machine doesn't start.</td><td>Must</td></tr>
 <tr><td class="id">L9</td><td>Resume after Lifeline itself crashes.</td><td>Kill Lifeline at each recovery step. Recovery still finishes, with one copy.</td><td>Must</td></tr>
-<tr><td class="id">L10</td><td>Tell the strict proxy before and after each snapshot, and after a recovery (section 8).</td><td>If the proxy doesn't answer, snapshots continue but no reply is released.</td><td>Must</td></tr>
+<tr><td class="id">L10</td><td>Tell the strict proxy before and after each snapshot, and after a recovery (section 8).</td><td>If the proxy doesn't answer, snapshots continue, but none counts for strict mode.</td><td>Must</td></tr>
 <tr><td class="id">L11</td><td>Warn when the healthy worker lacks room.</td><td>The warning shows before any failure.</td><td>Should</td></tr>
 <tr><td class="id">L12</td><td>Restore a machine by hand from any kept point.</td><td><code>resurgo restore</code> works.</td><td>Must</td></tr>
-<tr><td class="id">L13</td><td>Faster detection: Lifeline checks each worker itself every second.</td><td>Median recovery is under 8 seconds, with no false alarm in 30 quiet minutes.</td><td>Should</td></tr></tbody></table>
+<tr><td class="id">L13</td><td>Faster detection: Lifeline checks each worker itself, five times a second. <b>Built on 30 December</b>; the 30 quiet minutes are still to come.</td><td>Median recovery is under 8 seconds, with no false alarm in 30 quiet minutes.</td><td>Should</td></tr></tbody></table>
 <h3>Jason: backend</h3>
 <table><thead><tr><th style="width:8%">ID</th><th style="width:43%">Requirement</th><th>Done when</th><th style="width:10%">Priority</th></tr></thead><tbody>
 <tr><td class="id">B1</td><td>Key-value service that saves each write to disk before replying and ignores duplicate requests.</td><td>Sending the same request twice stores it once.</td><td>Must</td></tr>
@@ -167,6 +168,7 @@ a{color:#0d5f8a;text-decoration:none}ul.c{list-style:none;padding-left:0}.id{whi
 <pre>snapshot_every  = "5s"
 keep_ready      = 3
 confirm_after   = "2s"
+silent_after    = "3s"
 strict          = false
 state_dir       = "/var/lib/resurgo"
 status_listen   = "127.0.0.1:7600"
@@ -204,13 +206,17 @@ GET /v1/events      server-sent events, one per change
 { "at": "…", "kind": "snapshot_ready | worker_health | recovery_step | alert",
   "machine": "shop", "worker": "worker-0", "recovery": "rec_0007", "detail": "…" }</pre>
 <p>Machine states: <code>protected</code>, <code>unprotected</code>, <code>recovering</code>, <code>failed</code>. Step names match section 4 in lower case, and <code>at</code> is when a step starts.</p>
-<ul><li><code>worker</code> of a machine: <code>null</code> while it is on none. That is so when it is stopped, for a moment during every recovery, and after a restore that failed.</li><li><code>last_heard_at</code>: when the worker last answered the API's own check, made every second. <code>null</code> until the first answer.</li><li><code>reason</code>: why the recovery failed, otherwise <code>null</code>.</li><li><code>may_retry</code>: it failed, but nobody has to act.</li><li><code>refused</code>: a restore by hand was turned down before anything was done.</li><li><code>called_off</code>: the worker was alive again before Lifeline asked for its power to be cut.</li><li><code>restarted</code>: nothing was tried. Lifeline saw that the machine had started again without its memory. <code>point</code> is its last good snapshot. <code>result</code> and the machine's state are <code>failed</code> until a person acts.</li><li><code>from</code>, <code>to</code> and <code>point</code> are <code>null</code> while they aren't known.</li></ul>
+<ul><li><code>worker</code> of a machine: <code>null</code> while it is on none. That is so when it is stopped, for a moment during every recovery, and after a restore that failed.</li><li><code>last_heard_at</code>: when the worker last answered the API's own check, made every second. <code>null</code> until the first answer.</li><li><code>reason</code>: why the recovery failed, otherwise <code>null</code>.</li><li><code>may_retry</code>: it failed, but nobody has to act.</li><li><code>refused</code>: a restore by hand was turned down before anything was done.</li><li><code>called_off</code>: the worker was alive again before Lifeline asked for its power to be cut.</li><li><code>restarted</code>: nothing was tried. Lifeline saw that the machine had started again without its memory. <code>point</code> is its last good snapshot. <code>result</code> and the machine's state are <code>failed</code> until a person acts.</li><li><code>heard</code>: in strict mode, how many writes the new copy was told again, and how many of them it answered differently. Otherwise <code>null</code>.</li><li><code>from</code>, <code>to</code> and <code>point</code> are <code>null</code> while they aren't known.</li></ul>
 <h3>Strict proxy (David to Jason)</h3>
-<pre>GET  /v1/waiting                 ->  200   answers once a reply is being held
-POST /v1/snapshot/412/starting   ->  204   Lifeline waits for this before the snapshot
-POST /v1/snapshot/412/ready      ->  204   release the replies covered by 412
-POST /v1/recovered               ->  204   drop every reply still held, use the new copy</pre>
-<p>Lifeline may only call <code>ready</code> once that point is in shared storage. After that, it must never restore an older one while strict mode is on.</p>
+<pre>GET  /v1/waiting                 ->  200   answers once the next snapshot shouldn't wait for its turn
+POST /v1/snapshot/412/starting   ->  204   Lifeline waits for this before the snapshot. Writes stop
+POST /v1/snapshot/412/ready      ->  204   it is in shared storage. Writes go on
+POST /v1/snapshot/412/failed     ->  204   it never will be. Writes go on
+GET  /v1/covered                 ->  [410, 411, 412]   what a new copy can catch up from. null with --hold
+POST /v1/recovering/mch_7        ->  204   before the public port moves. Nobody reaches the service
+POST /v1/recovered/mch_7/412     ->  { "writes": 194, "differed": 0 }   it has caught up. Everybody may in
+POST /v1/recovered               ->  204   Lifeline has started. With --hold: drop every reply still held</pre>
+<p>Lifeline may only call <code>ready</code> once that point is in shared storage, and only restores a point that is in <code>covered</code> while strict mode is on. The point's label <code>resurgo/snapshot</code> has its number. Every call can be repeated.</p>
 <h3>Demo service (Jason to Isaac)</h3>
 <pre>POST /write     { "client": "c1", "seq": 42, "value": "…" }  ->  { "index": 981 }
 GET  /log?from=0  ->  [ { "index", "client", "seq", "value" } ]
@@ -228,7 +234,7 @@ GET  /health                                           ->  200</pre>
   "promises": { "1": "pass", "2": "pass", "3": "pass", "4": "fail", "5": "not_run" },
   "reasons": { "1": "…", "2": "…", "3": "…", "4": "…", "5": "…" }, "strange": [],
   "recovery": "rec_0007", "result": "fail" }</pre>
-<p><code>first_good_answer_ms</code> is measured as promise 4 says. It is <code>null</code> if the service never answered again. <code>first_confirmed_write_ms</code> is the time from the fault to the first write that the new copy confirmed, or <code>null</code> if it never did. In strict mode it is the later one, because that reply waits for a snapshot. <code>data_lost_ms</code> is the time from the last confirmed write that survived to the fault. After a pause, the old copy can go on confirming writes, and then it is the time to the last of those. It is 0 if no confirmed write was lost, and <code>null</code> if it couldn't be measured. <code>reasons</code> says in one sentence why each promise got its result, such as which write is missing. <code>strange</code> lists damage in the service's log that no promise is about, such as a write that is stored twice. Any of it fails the run. <code>recovery</code> is <code>null</code> if Lifeline never started one. Save that recovery's entry from <code>GET /v1/recoveries</code> as <code>recovery.json</code> in the same folder: the run's timeline is made from it.</p>
+<p><code>first_good_answer_ms</code> is measured as promise 4 says. It is <code>null</code> if the service never answered again. <code>first_confirmed_write_ms</code> is the time from the fault to the first write that the new copy confirmed, or <code>null</code> if it never did. In strict mode it is the later one, because the new copy catches up first. <code>data_lost_ms</code> is the time from the last confirmed write that survived to the fault. After a pause, the old copy can go on confirming writes, and then it is the time to the last of those. It is 0 if no confirmed write was lost, and <code>null</code> if it couldn't be measured. <code>reasons</code> says in one sentence why each promise got its result, such as which write is missing. <code>strange</code> lists damage in the service's log that no promise is about, such as a write that is stored twice. Any of it fails the run. <code>recovery</code> is <code>null</code> if Lifeline never started one. Save that recovery's entry from <code>GET /v1/recoveries</code> as <code>recovery.json</code> in the same folder: the run's timeline is made from it.</p>
 
 <h2>9. Technical design</h2>
 <h3>Languages</h3>
@@ -257,7 +263,7 @@ GET  /health                                           ->  200</pre>
 <tr><td>Start the new copy</td><td><code>client.machines().create_from_point(point, boot).on(worker)</code></td></tr>
 <tr><td>Move traffic</td><td><code>client.port(id).point(target)</code> and <code>client.machine(id).names(…)</code></td></tr></tbody></table>
 <h3>Facts that shape the design</h3>
-<ul><li>A point that isn't ready when its worker dies is useless. Only ready points count.</li><li>A machine's memory can have at most 64 layers, and kept points stop layers from merging. That is why we keep 3.</li><li>A restored machine gets a new id and a new address. Resurgo's own name for the machine never changes.</li><li>Force-stopping only updates virtax's records when the worker is unreachable. It does not replace power-off.</li><li>Workers report every 10 seconds, so virtax alone needs up to 15 seconds to notice a failure. L13 is how we would beat that.</li><li>Before virtax 0.1.21, a ready point could fail to start if a disk was plugged in right after two snapshots (virtax issue #2058). We use 0.1.23, which has the fix.</li></ul>
+<ul><li>A point that isn't ready when its worker dies is useless. Only ready points count.</li><li>A machine's memory can have at most 64 layers, and kept points stop layers from merging. That is why we keep 3.</li><li>A restored machine gets a new id and a new address. Resurgo's own name for the machine never changes.</li><li>Force-stopping only updates virtax's records when the worker is unreachable. It does not replace power-off.</li><li>Workers report every 10 seconds, so virtax alone needs up to 15 seconds to notice a failure. L13 beats that.</li><li>Before virtax 0.1.21, a ready point could fail to start if a disk was plugged in right after two snapshots (virtax issue #2058). We use 0.1.23, which has the fix.</li></ul>
 <h3>Test cluster</h3>
 <table><thead><tr><th style="width:20%">Virtual server</th><th style="width:20%">Size</th><th>Runs</th></tr></thead><tbody>
 <tr><td><code>ctl-0</code></td><td>2 CPUs, 4 GB</td><td>Virtax control and ingress nodes, shared storage target</td></tr>
@@ -285,10 +291,10 @@ GET  /health                                           ->  200</pre>
 <tr><td><b>Sun 27 Dec</b></td><td>Clean-up, detection, fencing, reroute (L3 to L5, L7, L8)</td><td>Load clients (B4)</td><td>Three faults (Q3), checker (Q4)</td><td>Overview and recovery view on sample data (U2, U3)</td></tr>
 <tr><td><b>Mon 28 Dec</b></td><td>First automatic recovery with Isaac. Proxy calls (L10).</td><td>Live API and events (B6). Start the strict proxy (B7).</td><td>First full recovery with David. Saved runs (Q5).</td><td>Connect live data. Report generator (U5).</td></tr>
 <tr><td><b>Tue 29 Dec</b></td><td>Review Quorum's last parts</td><td>Review. Fix bugs.</td><td>Strict mode and demo command (Q6). Network cut and paused worker (Q3), with 3 runs of each fault.</td><td>Fix what the live data showed. Try the control room and the README (U6) on the real cluster.</td></tr>
-<tr><td><b>Wed 30 Dec</b></td><td>Fix bugs. Help test.</td><td>Fix bugs. Help test.</td><td>Make room on the test server's disk. <b>After 20:00:</b> the 40 final runs. Nobody else uses <code>quorum-lab</code> then.</td><td>Try the recording. Merge everything before 20:00.</td></tr>
-<tr><td><b>Thu 31 Dec</b></td><td>Fix only what breaks a promise. Check the README's claims.</td><td>Rebuild everything from the README alone</td><td>Hand in the final runs as a pull request. Fix only what breaks a promise.</td><td>Final numbers in the README. Film the video (U7) on <code>resurgo-test</code>, and read its text.</td></tr><tr><td><b>Fri 1 Jan</b></td><td colspan="4">Final read-through together. Make the repo public. <b>Patrick submits by 18:00.</b></td></tr>
+<tr><td><b>Wed 30 Dec</b></td><td>Fix bugs. Help test.</td><td>Fix bugs. Help test.</td><td>Measure strict mode again (Q7). Try to fit the cluster into 13 GB.</td><td>Build version 3.7 and try it with real faults.</td></tr>
+<tr><td><b>Thu 31 Dec</b></td><td>Review by 10:00. Look for false alarms.</td><td>Review by 10:00. Rebuild everything from the README alone.</td><td>Review by 10:00. <b>After 20:00:</b> the 40 final runs. Nobody else uses <code>quorum-lab</code> then.</td><td>Merge everything before 20:00. Film the video (U7) on <code>resurgo-test</code>.</td></tr><tr><td><b>Fri 1 Jan</b></td><td colspan="4">Final numbers in the README. Read the video's text. Final read-through together. Make the repo public. <b>Patrick submits by 18:00.</b></td></tr>
 <tr><td><b>Sat 2 Jan</b></td><td colspan="4">Spare. We can hand in again until 23:59, and only the last one counts.</td></tr></tbody></table>
-<p><b>Code freeze: Wednesday 30 December at 20:00.</b> After it, a run that has a verdict is never repeated or removed, whatever the reason. Only one that broke off without a verdict is made again.</p>
+<p><b>Code freeze: Thursday 31 December at 20:00.</b> It was planned for Wednesday, and moved before any counted run was made. After it, a run that has a verdict is never repeated or removed, whatever the reason. Only one that broke off without a verdict is made again.</p>
 <p>Saturday to Monday show the plan as it was. Some parts were done earlier or later.</p>
 <h3>Gates</h3>
 <table><thead><tr><th style="width:18%">Gate</th><th>Pass</th><th style="width:38%">If it fails, or how it passed</th></tr></thead><tbody>
@@ -296,7 +302,7 @@ GET  /health                                           ->  200</pre>
 <tr><td><b>2. Sun 27</b><br>Passed</td><td>Lifeline takes 200 snapshots without error and restores a machine with <code>resurgo restore</code>.</td><td>Passed on 26 December, on the second try. On the first, the server's disk stalled.</td></tr>
 <tr><td><b>3. Mon 28</b><br>Passed</td><td>One automatic recovery passes promises 1 to 4.</td><td>Passed on 28 December, in both of Quorum's first two full runs</td></tr>
 <tr><td><b>4. Tue 29</b><br>Passed</td><td>10 strict-mode power cuts with no confirmed write lost.</td><td>Passed on 27 December: 0 of 2,803 confirmed writes lost. Quorum's own ten on 28 December: 0 of 11,690.</td></tr>
-<tr><td><b>5. Wed 30</b></td><td>Every Must is done, and 3 runs of each fault pass.</td><td>The runs passed on 29 December. If a Must isn't done, cut Should items. Don't cut testing.</td></tr></tbody></table>
+<tr><td><b>5. Thu 31</b></td><td>Every Must is done, and 3 runs of each fault pass.</td><td>The runs passed on 29 December. They have to pass again with version 3.7. If they don't, the final runs are made with the version of 29 December.</td></tr></tbody></table>
 <p>Hold a 15-minute call each evening: what works, what is stuck, and whether the gate passed.</p>
 
 <h2>11. Risks</h2>
@@ -306,12 +312,12 @@ GET  /health                                           ->  200</pre>
 <tr><td>The boxd credits run out before the final runs</td><td>Stop each machine between sessions. Check the balance before Thursday.</td><td>Patrick</td></tr>
 <tr><td>A rival publishes real results first</td><td>It happened: Understudy did, see section 2. Never claim to be first or fastest. Show our own numbers with their failures. We checked again on 29 December, and nothing new is closer to us than Understudy.</td><td>Patrick</td></tr>
 <tr><td>Snapshots slow the service too much</td><td>It does for a service at full speed: 21 to 23% fewer writes in 30 seconds, 44% in a test of 4 minutes. A longer interval hardly helps. The README says so (Q7).</td><td>David</td></tr>
-<tr><td>A worker restarts before virtax reports it dead. Its machines lose their memory, and virtax reports nothing.</td><td>Tested on the real cluster: it happened with virtax's default <code>dead_after</code> of 30 seconds, and not in four tries with our 15. Lifeline now compares the machine's boot id after every snapshot. If it changed, Lifeline raises an alert and keeps the last good points, and a person runs <code>resurgo restore</code>. The README lists this as a limit.</td><td>David</td></tr>
+<tr><td>A worker restarts before virtax reports it dead. Its machines lose their memory, and virtax reports nothing.</td><td>Tested on the real cluster: it happened with virtax's default <code>dead_after</code> of 30 seconds, and not in four tries with our 15. Since version 3.7, Lifeline sees that silence itself and restores the machines elsewhere. It also compares the machine's boot id after every snapshot. If it changed, Lifeline raises an alert and keeps the last good points, and a person runs <code>resurgo restore</code>. The README lists this as a limit.</td><td>David</td></tr>
 <tr><td>A healthy worker is powered off by mistake</td><td>Keep <code>dead_after</code> at 15, check twice, and never cut power when all workers look dead</td><td>David</td></tr>
 <tr><td>Powering off a worker stops its unprotected machines too</td><td>State it clearly in the README</td><td>Patrick</td></tr>
 <tr><td>The checker has a bug and passes bad runs</td><td>Feed it deliberately broken histories (Q4)</td><td>Isaac</td></tr>
 <tr><td>Small test servers give slow or uneven results</td><td>Publish the hardware, and report the worst run as well as the median</td><td>Isaac</td></tr>
-<tr><td>Strict mode releases a reply too early</td><td>Follow the order in section 8 exactly. Ten power cuts on 27 December lost no confirmed write, and neither did Quorum's first 15 strict runs. It checks this again in the final runs.</td><td>Jason</td></tr>
+<tr><td>Strict mode loses or repeats a write</td><td>Follow the order in section 8 exactly. The proxy's tests play 60 random stories with dying servers. Before version 3.7: Ten power cuts on 27 December lost no confirmed write, and neither did Quorum's first 15 strict runs. It checks this again in the final runs.</td><td>Jason</td></tr>
 <tr><td>One person is unavailable over the holidays</td><td>Push work daily. The reviewer takes over.</td><td>All</td></tr></tbody></table>
 
 <h2>12. Done and submitted</h2>
