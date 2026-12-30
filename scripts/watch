@@ -5,7 +5,8 @@
 
 The number behind "memory" is a counter that the service keeps only in memory. It goes up ten times a second, and a
 restart sets it back to 0. After a recovery it carries on a few seconds back, from the snapshot, and "up since" stays
-the same. With the history file of the load clients (crates/load), it also counts the confirmed writes. Ctrl-C stops it.
+the same. With the history file of the load clients (crates/load), it also counts the confirmed writes, and checks two
+seconds after a recovery that the service still has every one of them. Ctrl-C stops it.
 """
 import http.client
 import json
@@ -20,32 +21,51 @@ target, history_path = sys.argv[1], sys.argv[2] if len(sys.argv) == 3 else None
 RED, GREEN, OFF, CLEAR = ("\033[91m", "\033[92m", "\033[0m", "\r\033[K") if sys.stdout.isatty() else ("", "", "", "")
 
 
-def memory():
-    """The service's answer, or None. A dead server doesn't refuse a connection, it says nothing, so don't wait long."""
-    connection = http.client.HTTPConnection(target, timeout=0.5)
+def ask(path, take, timeout):
+    """What `take` makes of the service's answer, or None."""
+    connection = http.client.HTTPConnection(target, timeout=timeout)
     try:
-        connection.request("GET", "/memory")
+        connection.request("GET", path)
         answer = connection.getresponse()
         body = json.loads(answer.read())
-        return (body["counter"], body["started_at"]) if answer.status == 200 else None
+        return take(body) if answer.status == 200 else None
     except (OSError, ValueError, KeyError, TypeError, http.client.HTTPException):
         return None
     finally:
         connection.close()
 
 
+def memory(silent):
+    # A dead server doesn't refuse a connection, it says nothing. So don't wait long, and even less once it is silent:
+    # a question from before the return is never answered.
+    return ask("/memory", lambda body: (body["counter"], body["started_at"]), 0.15 if silent else 0.5)
+
+
+def stored():
+    return ask("/log?from=0", lambda log: {(write["client"], write["seq"]) for write in log}, 5)
+
+
 class Writes:
-    """Counts the confirmed writes in a history file that is still growing."""
+    """The confirmed writes in a history file that is still growing."""
 
     def __init__(self, path):
-        self.file, self.count, self.rest = open(path, encoding="utf-8"), 0, ""
+        self.file, self.confirmed, self.rest = open(path, encoding="utf-8"), set(), ""
 
     def read(self):
         lines = (self.rest + self.file.read()).split("\n")
         self.rest = lines.pop()  # the last line may be half written
         calls = [json.loads(line) for line in lines if line]
-        self.count += sum(call["op"] == "write" and call["result"] == "ok" for call in calls)
-        return self.count
+        self.confirmed |= {(call["client"], call["seq"]) for call in calls if call["op"] == "write" and call["result"] == "ok"}
+        return len(self.confirmed)
+
+    def check(self):
+        """Read before the service is asked, so a write that is confirmed in between doesn't look lost."""
+        count, there = self.read(), stored()
+        if there is None:
+            return f"{RED}          the service doesn't say which writes it has{OFF}"
+        if lost := len(self.confirmed - there):
+            return f"{RED}          {lost:,} of {count:,} confirmed writes are lost{OFF}"
+        return f"{GREEN}          all {count:,} confirmed writes are there{OFF}"
 
 
 def main():
@@ -53,9 +73,9 @@ def main():
         writes = Writes(history_path) if history_path else None
     except OSError as error:
         sys.exit(f"Can't read {history_path}: {error.strerror}. Start the load clients first.")
-    since, last_answer, silent, due = None, time.monotonic(), False, 0.0
+    since, last_answer, silent, due, check = None, time.monotonic(), False, 0.0, None
     while True:
-        asked, answer = time.monotonic(), memory()
+        asked, answer = time.monotonic(), memory(silent)
         now = time.monotonic()
         if answer is None:
             silent = True
@@ -77,6 +97,11 @@ def main():
                 print(f"{RED}          restarted at {up}: its memory is lost{OFF}")
             elif silent:
                 print(f"{GREEN}          same memory, up since {up}{OFF}")
+                # In strict mode, the new copy is still being told the last writes again.
+                check = now + 2
+            if check and writes and now >= check:
+                print(writes.check())
+                check = None
             since, last_answer, silent = started, now, False
         sys.stdout.flush()
         time.sleep(max(0.0, 0.1 - (time.monotonic() - asked)))
