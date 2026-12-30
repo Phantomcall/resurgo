@@ -33,6 +33,8 @@ const RECENT: Duration = Duration::from_millis(600);
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Sight {
     Answers,
+    /// For a moment, which may be nothing. Its power is on.
+    Quiet,
     /// The power switch says so.
     Off,
     Silent,
@@ -63,12 +65,23 @@ impl Watch {
         match before.map(|before| before.sight) {
             None => tracing::debug!(worker, "watching the server"),
             Some(Sight::Answers) => {}
+            Some(Sight::Quiet) => tracing::warn!(worker, "false alarm: the server answers again"),
             Some(Sight::Off | Sight::Silent) => tracing::info!(worker, "the server answers again"),
         }
     }
 
     fn another_answers(&self, worker: &str) -> bool {
         self.seen().iter().any(|(name, seen)| name != worker && seen.answered.elapsed() <= RECENT)
+    }
+
+    /// It is not dead yet. If it was called that before, this changes nothing.
+    fn is_quiet(&self, worker: &str) {
+        if let Some(seen) = self.seen().get_mut(worker)
+            && seen.sight == Sight::Answers
+        {
+            seen.sight = Sight::Quiet;
+            tracing::warn!(worker, "suspected: the server has stopped answering");
+        }
     }
 
     /// Stays until the server answers again.
@@ -78,7 +91,7 @@ impl Watch {
             return;
         }
         match sight {
-            Sight::Answers => return,
+            Sight::Answers | Sight::Quiet => return,
             Sight::Off => tracing::warn!(worker, "the server does not answer, and its power is off"),
             Sight::Silent => tracing::warn!(worker, "the server has not answered for too long"),
         }
@@ -89,7 +102,7 @@ impl Watch {
     pub fn correct(&self, mut workers: Vec<Worker>) -> Vec<Worker> {
         let seen = self.seen();
         for worker in &mut workers {
-            let dead = seen.get(&worker.name).is_some_and(|seen| seen.sight != Sight::Answers);
+            let dead = seen.get(&worker.name).is_some_and(|seen| matches!(seen.sight, Sight::Off | Sight::Silent));
             if dead {
                 worker.alive = false;
                 worker.certain = true;
@@ -127,6 +140,8 @@ pub async fn follow<C: Cluster, P: Power>(context: Arc<Context<C, P>>, worker: S
                 watch.is_dead(&worker, Sight::Off);
             } else if silent {
                 watch.is_dead(&worker, Sight::Silent);
+            } else {
+                watch.is_quiet(&worker);
             }
         }
         next = (asked + EVERY).max(Instant::now());

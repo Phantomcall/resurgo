@@ -26,8 +26,10 @@ fn a_good_recovery_keeps_all_five() {
     assert!(judged.numbers.writes_confirmed > 50, "{judged:#?}");
     cluster.assert_clean();
 
-    // The probe goes past the proxy. So it knows that the service is back before any write is confirmed.
-    assert!(judged.numbers.first_good_answer_ms < judged.numbers.first_confirmed_write_ms, "{judged:#?}");
+    // The probe goes past the proxy. So it knows that the service is back at most one question after the first write is
+    // confirmed. It asks every 200 milliseconds, and waits up to a second for an answer.
+    let (answer, write) = (judged.numbers.first_good_answer_ms, judged.numbers.first_confirmed_write_ms);
+    assert!(answer.unwrap() < write.unwrap() + 1_200, "{judged:#?}");
     let evidence = load(&cluster.saved()).unwrap().evidence;
     let slowest = evidence.probes.iter().filter(|probe| probe.started_at.is_some());
     let slowest = slowest.map(|probe| probe.end_ns - probe.start_ns).max().unwrap() / 1_000_000;
