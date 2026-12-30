@@ -14,6 +14,9 @@ use crate::watch::ANSWERS;
 /// A new random id for every boot of a Linux kernel.
 const BOOT_ID: &str = "/proc/sys/kernel/random/boot_id";
 
+/// Virtax is installed over it, so firewalls let it through.
+const SSH: u16 = 22;
+
 /// The client, and the port that Lifeline asks the servers on.
 pub struct Virtax(Client, u16);
 
@@ -107,6 +110,16 @@ fn worker(from: virtax::Worker) -> Worker {
     }
 }
 
+async fn answers(address: &str, port: u16) -> bool {
+    // A server that is there refuses at once if nothing listens on this port. That is an answer too.
+    let asked = tokio::net::TcpStream::connect((address, port));
+    match tokio::time::timeout(ANSWERS, asked).await {
+        Ok(Ok(_)) => true,
+        Ok(Err(error)) => error.kind() == std::io::ErrorKind::ConnectionRefused,
+        Err(_) => false,
+    }
+}
+
 impl Cluster for Virtax {
     async fn workers(&self) -> Answer<Vec<Worker>> {
         let nodes = self.0.nodes().await.map_err(failure)?;
@@ -118,13 +131,11 @@ impl Cluster for Virtax {
     }
 
     async fn answers(&self, address: &str) -> bool {
-        // A server that is there refuses at once if nothing listens on this port. That is an answer too.
-        let asked = tokio::net::TcpStream::connect((address, self.1));
-        match tokio::time::timeout(ANSWERS, asked).await {
-            Ok(Ok(_)) => true,
-            Ok(Err(error)) => error.kind() == std::io::ErrorKind::ConnectionRefused,
-            Err(_) => false,
-        }
+        answers(address, self.1).await
+    }
+
+    async fn answers_elsewhere(&self, address: &str) -> bool {
+        answers(address, SSH).await
     }
 
     async fn machines(&self) -> Answer<Vec<Machine>> {

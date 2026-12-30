@@ -2205,3 +2205,140 @@ async fn survive_blindness((first, apart_ms, silent_ms): (&'static str, u64, u64
     assert!(recoveries(dir.path()).is_empty(), "{context}");
     assert_eq!(whole(&fake, &context), "w0");
 }
+
+/// Somebody turns on a firewall that drops everything it was not told about. The server and its machines are well.
+#[tokio::test(start_paused = true)]
+async fn a_firewall_costs_no_healthy_server_its_power() {
+    for (walled, back_within) in [("w0", 25), ("w1", 2)] {
+        let (fake, dir) = (watched_cluster(), state_dir());
+        let story = async {
+            sleep(Duration::from_secs(8)).await;
+            fake.state().walled.insert(walled.into());
+            sleep(Duration::from_secs(60)).await;
+            assert!(fake.state().powered_off.is_empty(), "{walled}");
+            assert!(recoveries(dir.path()).is_empty(), "{walled}");
+            assert_eq!(fake.state().asked_elsewhere, 1, "{walled}: an SSH server listens there");
+            // A real failure is still found: at once if the power switch tells, and otherwise by virtax.
+            fake.state().pull_the_plug("w0");
+            sleep(Duration::from_secs(back_within)).await;
+            assert_eq!(running(&fake), "w1", "{walled}");
+            sleep(Duration::from_secs(40)).await;
+            // The firewall lets it through again, and the server is watched as before.
+            fake.state().walled.clear();
+            fake.state().power_on("w0");
+            sleep(Duration::from_secs(8)).await;
+            fake.state().pull_the_plug("w1");
+            sleep(Duration::from_secs(2)).await;
+            assert_eq!(running(&fake), "w0", "{walled}");
+            sleep(Duration::from_secs(40)).await;
+        };
+        tokio::select! {
+            () = story => {}
+            _ = strictly(&fake, dir.path(), 0, Duration::from_secs(1000)) => unreachable!(),
+        }
+        assert_eq!(whole(&fake, walled), "w0");
+        no_confirmed_write_is_lost(&fake, walled);
+    }
+}
+
+/// The same on every server at once: then nobody answers, and that says nothing about any of them.
+#[tokio::test(start_paused = true)]
+async fn a_firewall_on_every_server_costs_none_its_power() {
+    let (fake, dir) = (watched_cluster(), state_dir());
+    let story = async {
+        sleep(Duration::from_secs(8)).await;
+        fake.state().walled = ["w0", "w1"].map(Into::into).into();
+        sleep(Duration::from_secs(60)).await;
+        assert!(fake.state().powered_off.is_empty());
+        fake.state().pull_the_plug("w0");
+        sleep(Duration::from_secs(40)).await;
+    };
+    tokio::select! {
+        () = story => {}
+        _ = strictly(&fake, dir.path(), 0, Duration::from_secs(1000)) => unreachable!(),
+    }
+    assert_eq!(whole(&fake, ""), "w1");
+    no_confirmed_write_is_lost(&fake, "");
+}
+
+/// A server can stay off for days, and its power controller is a small computer.
+#[tokio::test(start_paused = true)]
+async fn the_power_switch_of_a_server_that_stays_off_is_seldom_asked() {
+    let (fake, dir) = (watched_cluster(), state_dir());
+    let story = async {
+        sleep(Duration::from_secs(8)).await;
+        fake.state().pull_the_plug("w0");
+        sleep(Duration::from_secs(20)).await;
+        let before = fake.state().asked_the_switch;
+        sleep(Duration::from_secs(60)).await;
+        let asked = fake.state().asked_the_switch - before;
+        assert!((10..=13).contains(&asked), "{asked} times in a minute");
+        // It is still seen at once when it is back, and when it is lost again right after that.
+        fake.state().power_on("w0");
+        sleep(Duration::from_secs(1)).await;
+        fake.state().pull_the_plug("w1");
+        sleep(Duration::from_secs(2)).await;
+        assert_eq!(running(&fake), "w0");
+        fake.state().power_on("w1");
+        sleep(Duration::from_secs(20)).await;
+    };
+    tokio::select! {
+        () = story => {}
+        _ = strictly(&fake, dir.path(), 0, Duration::from_secs(1000)) => unreachable!(),
+    }
+    assert_eq!(whole(&fake, ""), "w0");
+    no_confirmed_write_is_lost(&fake, "");
+}
+
+/// The second worker dies while the first one is still off, so virtax still lists the first old copy. The machine is
+/// protected again at once, not only when that record is gone.
+#[tokio::test(start_paused = true)]
+async fn a_second_failure_leaves_the_machine_protected() {
+    // All of this is over before virtax notices the first failure.
+    for apart in [2, 4, 5] {
+        let (fake, dir) = (watched_cluster(), state_dir());
+        fake.state().add_worker("w2", 4096);
+        fake.state().workers.get_mut("w2").unwrap().address = Some("w2".into());
+        let story = async {
+            sleep(Duration::from_secs(8)).await;
+            fake.state().pull_the_plug("w0");
+            sleep(Duration::from_secs(apart)).await;
+            let first = running(&fake);
+            fake.state().pull_the_plug(&first);
+            sleep(Duration::from_secs(4)).await;
+            assert_eq!(fake.state().named("shop").len(), 3, "both old records are still there");
+            let second = running(&fake);
+            let before = newest(&fake);
+            sleep(Duration::from_secs(5)).await;
+            assert_ne!(newest(&fake), before, "no new snapshot, {apart} s apart");
+            let setting = setting_with(&fake, dir.path(), Duration::from_secs(2), true);
+            let status = Status::read(&fake, &setting.config).await.unwrap();
+            let [shop] = &status.machines[..] else { panic!("{:?}", status.machines) };
+            assert_eq!(shop.state, State::Protected);
+            assert!(status.no_replies.is_none());
+            for worker in ["w0", first.as_str()] {
+                fake.state().power_on(worker);
+            }
+            sleep(Duration::from_secs(20)).await;
+            assert_eq!(running(&fake), second);
+        };
+        tokio::select! {
+            () = story => {}
+            _ = strictly(&fake, dir.path(), 0, Duration::from_secs(1000)) => unreachable!(),
+        }
+        whole(&fake, "both are back");
+        assert!(recoveries(dir.path()).iter().all(|one| one.result == Outcome::Done && !one.left_behind));
+        no_confirmed_write_is_lost(&fake, "");
+    }
+}
+
+/// The worker with the only copy that runs.
+fn running(fake: &Fake) -> String {
+    let state = fake.state();
+    let [worker] = state.executing.values().collect::<Vec<_>>()[..] else { panic!("{:?}", state.executing) };
+    worker.clone()
+}
+
+fn newest(fake: &Fake) -> Option<String> {
+    usable(fake.state().points.values().cloned().collect()).first().map(|point| point.id.clone())
+}

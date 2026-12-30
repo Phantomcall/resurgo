@@ -52,6 +52,8 @@ pub struct Engine<C, P> {
     latest: BTreeMap<String, Recovery>,
     /// What was the newest before that one, in case it is refused.
     before: BTreeMap<String, Recovery>,
+    /// Older ones whose old copy virtax still lists, because its worker has not come back since.
+    behind: Vec<Recovery>,
     running: JoinSet<Recovery>,
     /// The snapshot loop of each machine, by name, with the machine's id and whether it is in strict mode.
     snapshots: BTreeMap<String, (String, bool, JoinHandle<Restarted>)>,
@@ -81,6 +83,7 @@ impl<C: Cluster, P: Power> Engine<C, P> {
             detector: Detector::new(context.started, context.config.confirm_after),
             latest: BTreeMap::new(),
             before: BTreeMap::new(),
+            behind: Vec::new(),
             running: JoinSet::new(),
             snapshots: BTreeMap::new(),
             warned: BTreeSet::new(),
@@ -104,7 +107,10 @@ impl<C: Cluster, P: Power> Engine<C, P> {
     fn make_latest(&mut self, recovery: Recovery) {
         let name = recovery.machine.clone();
         match self.latest.insert(name.clone(), recovery) {
-            Some(last) => self.before.insert(name, last),
+            Some(last) => {
+                self.behind.extend(Some(last.clone()).filter(|last| last.left_behind));
+                self.before.insert(name, last)
+            }
             None => self.before.remove(&name),
         };
     }
@@ -141,7 +147,10 @@ impl<C: Cluster, P: Power> Engine<C, P> {
         while let Some(ended) = self.running.try_join_next() {
             match ended {
                 Ok(recovery) if recovery.refused => match self.before.remove(&recovery.machine) {
-                    Some(last) => drop(self.latest.insert(recovery.machine, last)),
+                    Some(last) => {
+                        self.behind.retain(|one| one.id != last.id);
+                        self.latest.insert(recovery.machine, last);
+                    }
                     None => drop(self.latest.remove(&recovery.machine)),
                 },
                 Ok(recovery) => drop(self.latest.insert(recovery.machine.clone(), recovery)),
@@ -160,7 +169,7 @@ impl<C: Cluster, P: Power> Engine<C, P> {
 
         self.watch(&workers);
         self.tidy_up(&machines);
-        recover::without_left_behind(&mut machines, self.latest.values());
+        recover::without_left_behind(&mut machines, self.latest.values().chain(&self.behind));
 
         let dead = self.detector.look(Instant::now(), &workers);
         self.forgive(&workers, &machines);
@@ -201,7 +210,8 @@ impl<C: Cluster, P: Power> Engine<C, P> {
 
     /// Removes the records of old copies, once virtax lets them go.
     fn tidy_up(&mut self, machines: &[Machine]) {
-        for last in self.latest.values_mut().filter(|last| last.left_behind && !last.is_running()) {
+        let ended = self.latest.values_mut().filter(|last| !last.is_running());
+        for last in ended.chain(&mut self.behind).filter(|last| last.left_behind) {
             let id = &last.old.id;
             if machines.iter().any(|machine| machine.id == *id) {
                 self.tidying.entry(id.clone()).or_insert_with(|| {
@@ -216,6 +226,7 @@ impl<C: Cluster, P: Power> Engine<C, P> {
                 tracing::error!("ALERT: {error:#}");
             }
         }
+        self.behind.retain(|one| one.left_behind);
     }
 
     /// Notes the machines that started again without their memory. Until a person decides, they get no new snapshots,

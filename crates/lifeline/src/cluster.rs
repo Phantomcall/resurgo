@@ -140,6 +140,9 @@ pub trait Cluster: Send + Sync + 'static {
     fn workers(&self) -> impl Future<Output = Answer<Vec<Worker>>> + Send;
     /// Whether the server at this address answers at all, without asking virtax.
     fn answers(&self, address: &str) -> impl Future<Output = bool> + Send;
+    /// The same on another port, before a server is called dead: a firewall may only have closed the first one. Not to be
+    /// asked often, because an SSH server listens there.
+    fn answers_elsewhere(&self, address: &str) -> impl Future<Output = bool> + Send;
     fn machines(&self) -> impl Future<Output = Answer<Vec<Machine>>> + Send;
     fn machine(&self, id: &str) -> impl Future<Output = Answer<Machine>> + Send;
     /// The points Resurgo took of the machine with this name.

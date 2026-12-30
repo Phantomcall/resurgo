@@ -79,7 +79,7 @@ impl Status {
         // At once: the status API reads this five times a second, and gives each read less than a second.
         let (machines, workers) = tokio::join!(cluster.machines(), cluster.workers());
         let mut machines = machines.map_err(ask("cannot list the machines"))?;
-        without_left_behind(&mut machines, latest.values().copied());
+        without_left_behind(&mut machines, &recoveries);
         let workers = workers.map_err(ask("cannot list the workers"))?;
         let protected: Vec<_> = machines.iter().filter(|machine| machine.is_protected()).collect();
         // As in `Engine::snapshot`: one that cannot be protected counts too.

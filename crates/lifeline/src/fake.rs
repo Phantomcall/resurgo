@@ -75,6 +75,11 @@ pub struct State {
     to_stop: BTreeSet<String>,
     /// Servers that do not answer, by their worker's name, although virtax has not noticed.
     pub silent_servers: BTreeSet<String>,
+    /// Healthy servers whose firewall drops what Lifeline asks on its usual port.
+    pub walled: BTreeSet<String>,
+    /// How often a server that is there was asked on its other port, and how often the power switch was asked.
+    pub asked_elsewhere: usize,
+    pub asked_the_switch: usize,
     pub proxy_is_silent: bool,
     /// The proxy hears of a snapshot only after Lifeline has given up waiting for its answer.
     pub proxy_is_late: bool,
@@ -337,6 +342,16 @@ pub struct Shared {
 pub struct Fake(pub Arc<Shared>);
 
 impl Fake {
+    async fn is_there(&self, address: &str) -> bool {
+        let is_there = {
+            let state = self.state();
+            !state.silent_servers.contains(address) && !state.powered_off.contains(address)
+        };
+        // An answer takes a moment, and none takes as long as Lifeline waits.
+        tokio::time::sleep(if is_there { Duration::from_millis(1) } else { ANSWERS }).await;
+        is_there
+    }
+
     pub fn new(state: State) -> Self {
         let shared = Shared {
             state: Mutex::new(state),
@@ -437,6 +452,7 @@ impl Power for Fake {
     }
 
     async fn status(&self, worker: &str) -> PowerState {
+        self.state().asked_the_switch += 1;
         let status =
             self.call(false, |state| match (state.no_power_control(worker), state.powered_off.contains(worker)) {
                 (true, _) => PowerState::Unknown,
@@ -563,12 +579,12 @@ impl Cluster for Fake {
     }
 
     async fn answers(&self, address: &str) -> bool {
-        let is_there = {
-            let state = self.state();
-            !state.silent_servers.contains(address) && !state.powered_off.contains(address)
-        };
-        // An answer takes a moment, and none takes as long as Lifeline waits.
-        tokio::time::sleep(if is_there { Duration::from_millis(1) } else { ANSWERS }).await;
+        !self.state().walled.contains(address) && self.is_there(address).await
+    }
+
+    async fn answers_elsewhere(&self, address: &str) -> bool {
+        let is_there = self.is_there(address).await;
+        self.state().asked_elsewhere += usize::from(is_there);
         is_there
     }
 

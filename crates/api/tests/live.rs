@@ -58,6 +58,10 @@ impl Cluster for Fake {
     async fn answers(&self, _: &str) -> bool {
         false
     }
+
+    async fn answers_elsewhere(&self, _: &str) -> bool {
+        false
+    }
     async fn machines(&self) -> Answer<Vec<Machine>> {
         let world = self.world().await;
         match world.broken {
