@@ -52,7 +52,7 @@ pub struct Measurement {
 impl Measurement {
     pub fn new(run: String, One { round, clients, case }: One, commit: String) -> Self {
         // The same in all cases, or the clients would be measured too. They don't pause, because a pause would decide how
-        // much they write. The time limit is for strict mode, where a reply waits for a snapshot.
+        // much they write. The time limit is that of a strict run, where a reply can wait for a whole recovery.
         let load = Load { clients, timeout_ms: 60_000, pause_ms: 0, value_bytes: 64 };
         Self { run, case, round, commit, warm_up_ms: WARM_UP_MS, measured_ms: MEASURED_MS, load }
     }

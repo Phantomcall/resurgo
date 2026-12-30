@@ -72,6 +72,21 @@ fn a_run_that_could_not_fail_is_no_pass() {
     assert_eq!(said(&run), "not_run: No write was confirmed before the fault, so none could be lost.");
 }
 
+/// A proxy that catches up keeps its clients connected during a recovery. A write that was under way then is confirmed by
+/// the new copy, so it can't show what happens to one that only the old copy had.
+#[test]
+fn a_write_that_waited_for_the_new_copy_was_not_at_risk() {
+    let mut run = strict();
+    run.calls.retain(|call| call.start_ns < at(305));
+    for (call, index) in run.calls.iter_mut().filter(|call| call.end_ns == at(304)).zip([5, 6]) {
+        call.answer = Answer::Confirmed { index };
+    }
+    assert_eq!(said(&run), NOBODY);
+    // Told before the fault, so only the old copy can have said it.
+    run.calls.iter_mut().find(|call| call.end_ns == at(304)).unwrap().end_ns = at(130);
+    assert_eq!(said(&run), PASS.replace("2 calls", "1 call"));
+}
+
 /// After a pause, the old copy goes on taking writes, and the probe shows until when. On 29 December, the restored
 /// snapshot was even newer than the fault, because freezing the program takes a moment.
 #[test]

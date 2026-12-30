@@ -5,7 +5,8 @@
 
 use super::measurement::Case;
 
-/// In strict mode a client mostly waits for a snapshot, so more clients get more done. One number alone would mislead.
+/// In strict mode the proxy sends one write after the other, so more clients only wait longer. One number alone would not
+/// show that.
 pub const CLIENTS: [usize; 2] = [8, 64];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
