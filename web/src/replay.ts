@@ -81,7 +81,7 @@ export function script(group: Recovery[], options: { workers?: string[]; others?
         return {
           name: r.machine, worker: moved ? r.to : r.from, last_ready_point: r.point,
           state: r.steps.length === 0 || r.result === "done" || ending(r) === "called off" ? "protected" : r.result === "failed" ? "failed" : "recovering",
-          last_ready_at: options.snapshot?.(r, clock) ?? options.readyAt?.get(r.point ?? "") ?? start - 2000, strict: false, warning: null,
+          last_ready_at: options.snapshot?.(r, clock) ?? options.readyAt?.get(r.point ?? "") ?? start - 2000, strict: r.heard !== null, warning: null,
         };
       });
       return {
@@ -105,28 +105,23 @@ export const together = (all: Recovery[], id: string): Recovery[] => {
 };
 
 /**
- * A real power cut that Lifeline handled by itself: run cut-085751 of 26 December 2026.
- * The steps are copied from results/manual-2026-12-26-lifeline/cut-085751/recoveries/. The four machines are all
- * that ran: two protected ones, and an unprotected one on each server that the test used to look around.
- *
- * The snapshots come from the same folder's probe files. A machine stops for a moment during a snapshot, and those
- * stops are 5 seconds apart, the last one 1.3 seconds before the cut. The first after the recovery is 14 seconds after it.
+ * A real power cut that Resurgo handled by itself: results/r-20261230-152009, in strict mode. The steps are copied from
+ * its recovery.json, and the times of the snapshots from its lifeline.log. Quorum had named the machine after the run,
+ * and here it is called shop. The service answered again 1.1 seconds after the cut, which is before the last step:
+ * Lifeline only calls it done once the new copy has heard the later writes again.
  */
-const CUT = Date.parse("2026-12-26T08:59:06.422Z");
-const moved = (id: string, machine: string, point: string, times: [suspected: string, fencing: string, choosing: string, retiring: string, restoring: string, rerouting: string, done: string]): Recovery => ({
-  id, machine, from: "worker-0", to: "worker-1", point, result: "done", reason: null, may_retry: false, refused: false, called_off: false, restarted: false, heard: null,
-  steps: times.map((at, n) => ({ step: STEPS[n]!, at: Date.parse(`2026-12-26T08:59:${at}Z`) })),
-});
-export const recorded: Recovery[] = [
-  moved("rec_0001", "shop-0", "pnt_85a55eac801f4b7ad443", ["14.122", "16.624", "16.682", "16.721", "16.746", "17.694", "19.749"]),
-  moved("rec_0002", "shop-1", "pnt_5313ed62cf563daea135", ["14.122", "16.624", "16.772", "16.777", "16.809", "17.891", "19.799"]),
-];
-const every5 = (from: number, now: number) => from + Math.floor((now - from) / 5000) * 5000;
+const at = (time: string) => Date.parse(`2026-12-30T15:20:${time}Z`);
+const CUT = at("36.078");
+const TIMES = ["36.494", "36.496", "36.538", "36.542", "36.565", "36.791", "37.892"];
+const READY = ["21.606", "26.980", "32.286", "38.486", "43.695", "48.920"].map(at);
+export const recorded: Recovery[] = [{
+  id: "rec_1798644036494", machine: "shop", from: "worker-0", to: "worker-1", point: "pnt_8a73b469223bb4f2a222", result: "done", reason: null,
+  may_retry: false, refused: false, called_off: false, restarted: false, heard: { writes: 191, differed: 0 },
+  steps: TIMES.map((time, n) => ({ step: STEPS[n]!, at: at(time) })),
+}];
 export const recording = (): Script =>
   script(recorded, {
     cut: CUT,
-    lead: [[0, -7700 - 3000], [3, -7700], [9, 0]],
-    snapshot: (_, now) => now >= CUT + 14_000 ? every5(CUT + 14_000, now) : Math.min(CUT - 1300, every5(CUT - 1300, now)),
-    others: () => ["0", "1"].map((n): Machine =>
-      ({ name: `eye-${n}`, worker: `worker-${n}`, state: "unprotected", last_ready_point: null, last_ready_at: null, strict: false, warning: null })),
+    lead: [[0, CUT - at(TIMES[0]!) - 3000], [3, CUT - at(TIMES[0]!)], [6, 0]],
+    snapshot: (_, now) => READY.findLast((ready) => ready <= now) ?? READY[0]!,
   });

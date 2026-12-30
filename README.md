@@ -18,9 +18,9 @@ It works with standard virtax 0.1.23, and nothing has to be installed inside the
 - **How we know that it works.** Quorum cuts real power, then compares what the machine still knows with what each client was told. [Every run is saved](results/), also the failed ones, and one command repeats any of them.
 - **How it differs from its neighbours.** Understudy and Outlive also bring a machine back with its memory, and both keep a live copy of it on another server all the time. Resurgo needs only snapshots, runs nothing on the workers and changes nothing in virtax. In return, it needs a power switch for each worker, and its strict mode only covers HTTP services.
 
-![A large puzzle cube, glowing red, lies half turned in dark water in front of an unlit city. Under the surface floats its copy, whole and in its own colours. The words beside it say: Bringing shop-0 and shop-1 back.](docs/control-room.webp)
+![A large puzzle cube, glowing red, lies half turned in dark water in front of an unlit city. Under the surface floats its copy, whole and in its own colours. The words beside it say: Bringing shop back.](docs/control-room.webp)
 
-*The control room replaying a real power cut from 26 December. The cube is the memory of two machines, and its copy in the water is their newest snapshot. Their server has just died, so the cube is dark red and stuck. Resurgo is starting both machines from the copy, on the other server.*
+*The control room replaying a real power cut from 30 December, slowed down. The cube is the memory of a machine, and its copy in the water is its newest snapshot. Its server has just died, so the cube is dark red and stuck. Resurgo is starting the machine from the copy, on the other server. In truth, it answered again 1.1 seconds after the cut.*
 
 ## What is new
 

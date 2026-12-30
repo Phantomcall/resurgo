@@ -173,7 +173,7 @@ test("the page opens on a dead server without acting out its death", () => {
   assert.equal(d.saved.index, formation(T));
 });
 
-test("the real power cut of 26 December: it dies with the server and comes back as it was", () => {
+test("the recorded power cut: it dies with the server and comes back as it was", () => {
   const film = recording(), d = new Director(), seen: [string, number, number][] = [];
   let shown = "";
   run(d, film.length, (t) => facts({ live: film.live(t), now: film.now(t), ages: film.ages, down: false }), (t) => { if (d.phase !== shown) seen.push([(shown = d.phase), t, d.saved.index]); });

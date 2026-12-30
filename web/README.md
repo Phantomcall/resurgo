@@ -27,7 +27,7 @@ ssh -L 7600:127.0.0.1:7600 SERVER  # in another terminal, unless you are on that
 npm run dev                        # http://localhost:7610
 ```
 
-The recorded power cut needs nothing else: open http://localhost:7610/#/recording. It is a real one, from [Lifeline's tests](../results/manual-2026-12-26-lifeline/README.md).
+The recorded power cut needs nothing else: open http://localhost:7610/#/recording. It is a real one, from [one of Quorum's runs](../results/r-20261230-152009/summary.json).
 
 For the live pages without a cluster, use the sample status API instead of the tunnel:
 

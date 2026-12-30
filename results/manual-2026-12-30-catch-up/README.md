@@ -44,7 +44,7 @@ With [the test of 26 December](../manual-2026-12-26-lifeline/tests/tests.py), Li
 
 That is longer than above, although Lifeline was done after 2.2 and 2.5 s. This test's service is a Python program that changes 5 MB of its memory every second. Virtax loads the memory of a restored machine when it is used, so such a machine needs a moment before it answers.
 
-12 of the 14 checks passed. The other two looked at virtax's list just after the recovery, and it still named both old copies as running on `worker-0`. That server was off, so they were not. Virtax only drops them when the server is back.
+12 of the 14 checks passed. The other two looked at virtax's list just after the recovery, and it still named both old copies as running on `worker-0`. That server was off, so they were not. They went away once it was back.
 
 ## False alarms
 
