@@ -1,0 +1,134 @@
+//! Lifeline's own eyes on the workers. Virtax calls a worker dead only after it has said nothing for 15 seconds or more.
+//! Lifeline asks each server itself, five times a second, and does not wait for that.
+//!
+//! - **The power switch says it is off.** Then there is no doubt, and nothing to wait for. It is asked as soon as a
+//!   server has missed a few answers.
+//! - **The server says nothing for `silent_after`.** It may be cut off, frozen or without power. Lifeline then acts as if
+//!   virtax had called it dead: it cuts the power, makes sure of that, and only then starts another copy.
+//!
+//! A wrong guess can cost a healthy server its power, but never makes two copies. So silence only counts for a server
+//! that has answered before, and only for as long as another one does answer: if all are silent, the fault is ours.
+
+use std::collections::BTreeMap;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::Duration;
+
+use tokio::sync::Notify;
+use tokio::time::{Instant, sleep_until};
+
+use crate::cluster::{Cluster, Worker};
+use crate::power::{Power, PowerState};
+use crate::recover::Context;
+
+const EVERY: Duration = Duration::from_millis(200);
+/// For one answer. Within a cluster it takes about a millisecond.
+pub const ANSWERS: Duration = Duration::from_millis(300);
+/// After this much silence the power switch is asked.
+const QUIET: Duration = Duration::from_millis(500);
+/// If this task itself stood still for longer, the silence says nothing about the server.
+const STALL: Duration = Duration::from_millis(500);
+/// A server that answers has done so within this time: one question comes every 200 ms, and may take 300.
+const RECENT: Duration = Duration::from_millis(600);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Sight {
+    Answers,
+    /// The power switch says so.
+    Off,
+    Silent,
+}
+
+#[derive(Clone, Copy)]
+struct Seen {
+    sight: Sight,
+    answered: Instant,
+}
+
+/// What Lifeline sees of each worker that has ever answered it.
+#[derive(Default)]
+pub struct Watch {
+    seen: Mutex<BTreeMap<String, Seen>>,
+    /// Woken when a worker is found dead.
+    pub found: Notify,
+}
+
+impl Watch {
+    fn seen(&self) -> MutexGuard<'_, BTreeMap<String, Seen>> {
+        self.seen.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn answers(&self, worker: &str) {
+        let seen = Seen { sight: Sight::Answers, answered: Instant::now() };
+        let before = self.seen().insert(worker.to_owned(), seen);
+        match before.map(|before| before.sight) {
+            None => tracing::debug!(worker, "watching the server"),
+            Some(Sight::Answers) => {}
+            Some(Sight::Off | Sight::Silent) => tracing::info!(worker, "the server answers again"),
+        }
+    }
+
+    fn another_answers(&self, worker: &str) -> bool {
+        self.seen().iter().any(|(name, seen)| name != worker && seen.answered.elapsed() <= RECENT)
+    }
+
+    /// Stays until the server answers again.
+    fn is_dead(&self, worker: &str, sight: Sight) {
+        let before = self.seen().get_mut(worker).map(|seen| std::mem::replace(&mut seen.sight, sight));
+        if before == Some(sight) {
+            return;
+        }
+        match sight {
+            Sight::Answers => return,
+            Sight::Off => tracing::warn!(worker, "the server does not answer, and its power is off"),
+            Sight::Silent => tracing::warn!(worker, "the server has not answered for too long"),
+        }
+        self.found.notify_one();
+    }
+
+    /// What virtax says of the workers, corrected by what Lifeline sees itself.
+    pub fn correct(&self, mut workers: Vec<Worker>) -> Vec<Worker> {
+        let seen = self.seen();
+        for worker in &mut workers {
+            let dead = seen.get(&worker.name).is_some_and(|seen| seen.sight != Sight::Answers);
+            if dead {
+                worker.alive = false;
+                worker.certain = true;
+            }
+        }
+        workers
+    }
+}
+
+/// Asks one server again and again, until this is aborted.
+pub async fn follow<C: Cluster, P: Power>(context: Arc<Context<C, P>>, worker: String, address: String) {
+    let watch = &context.watch;
+    let silent_after = context.config.silent_after;
+    // The last answer, and since when its silence counts.
+    let mut last: Option<(Instant, Instant)> = None;
+    let mut next = Instant::now();
+    loop {
+        sleep_until(next).await;
+        let asked = Instant::now();
+        let answers = context.cluster.answers(&address).await;
+        let now = Instant::now();
+        if answers {
+            last = Some((now, now));
+            watch.answers(&worker);
+        } else if asked - next > STALL || now - asked > ANSWERS + STALL {
+            last = last.map(|_| (now, now));
+        } else if let Some((answered, counts_from)) = &mut last
+            && now - *answered >= QUIET
+        {
+            if !watch.another_answers(&worker) {
+                *counts_from = now;
+            }
+            let silent = now - *counts_from >= silent_after;
+            if context.power.status(&worker).await == PowerState::Off {
+                watch.is_dead(&worker, Sight::Off);
+            } else if silent {
+                watch.is_dead(&worker, Sight::Silent);
+            }
+        }
+        next = (asked + EVERY).max(Instant::now());
+    }
+}

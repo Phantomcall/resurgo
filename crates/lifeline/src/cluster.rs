@@ -11,6 +11,8 @@ use tokio::time::Instant;
 pub const PROTECT: &str = "resurgo/protect";
 /// On every point Resurgo takes: the name of the machine it is of. Ids change in a recovery, the name does not.
 pub const MACHINE: &str = "resurgo/machine";
+/// On a point of a machine in strict mode: the snapshot's number, by which the proxy knows what came after it.
+pub const SNAPSHOT: &str = "resurgo/snapshot";
 /// On what a recovery makes, so that it is found again instead of made twice after a crash.
 pub const RECOVERY: &str = "resurgo/recovery";
 /// On a disk copied for a recovery: the frozen disk it came from.
@@ -65,6 +67,8 @@ pub struct Point {
     pub machine: String,
     /// The id of the machine it was taken of.
     pub of: String,
+    /// The value of its [`SNAPSHOT`] label.
+    pub snapshot: Option<u64>,
     pub made: SystemTime,
     pub state: PointState,
     /// The name of each block, with its frozen disk.
@@ -75,7 +79,11 @@ pub struct Point {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Worker {
     pub name: String,
+    /// Where the server itself answers, if that is known.
+    pub address: Option<String>,
     pub alive: bool,
+    /// When it is not alive: Lifeline has seen that itself, so there is nothing to wait for.
+    pub certain: bool,
     /// Whether new machines may be put on it.
     pub open: bool,
     /// How much more memory its machines may be given. None when it has not said.
@@ -128,13 +136,16 @@ pub type Answer<T> = Result<T, Failure>;
 /// Every call may be repeated without harm, except [`Cluster::capture`], [`Cluster::copy_disk`] and
 /// [`Cluster::restore`]: what those make carries a label to find it by.
 pub trait Cluster: Send + Sync + 'static {
+    /// As virtax sees them. What Lifeline sees itself comes on top, see `Context::workers`.
     fn workers(&self) -> impl Future<Output = Answer<Vec<Worker>>> + Send;
+    /// Whether the server at this address answers at all, without asking virtax.
+    fn answers(&self, address: &str) -> impl Future<Output = bool> + Send;
     fn machines(&self) -> impl Future<Output = Answer<Vec<Machine>>> + Send;
     fn machine(&self, id: &str) -> impl Future<Output = Answer<Machine>> + Send;
     /// The points Resurgo took of the machine with this name.
     fn points(&self, machine: &str) -> impl Future<Output = Answer<Vec<Point>>> + Send;
-    /// Takes a point and answers its id. It is not ready yet.
-    fn capture(&self, machine: &Machine) -> impl Future<Output = Answer<String>> + Send;
+    /// Takes a point and answers its id. It is not ready yet. In strict mode it gets that snapshot's number.
+    fn capture(&self, machine: &Machine, snapshot: Option<u64>) -> impl Future<Output = Answer<String>> + Send;
     /// Answers when the point was made, once it is ready. Refuses once it has failed.
     fn point_ready(&self, point: &str) -> impl Future<Output = Answer<SystemTime>> + Send;
     fn remove_point(&self, point: &str) -> impl Future<Output = Answer<()>> + Send;
@@ -147,6 +158,7 @@ pub trait Cluster: Send + Sync + 'static {
     fn disk_ready(&self, disk: &str) -> impl Future<Output = Answer<()>> + Send;
     fn remove_disk(&self, disk: &str) -> impl Future<Output = Answer<()>> + Send;
     fn restore(&self, restore: Restore) -> impl Future<Output = Answer<String>> + Send;
+    /// Works once virtax wants the machine stopped, whether or not its worker has heard of that.
     fn force_stop(&self, machine: &str) -> impl Future<Output = Answer<()>> + Send;
     fn remove_machine(&self, machine: &str) -> impl Future<Output = Answer<()>> + Send;
     fn set_names(&self, machine: &str, net: &Net) -> impl Future<Output = Answer<()>> + Send;

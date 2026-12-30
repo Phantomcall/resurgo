@@ -24,8 +24,8 @@ const PAUSE: Duration = Duration::from_secs(1);
 const LINGER: u32 = 2;
 /// How many more points than are kept to remember the boot of, for those that could not be removed yet.
 pub const SPARE: usize = 5;
-/// The strict proxy only has to look at what it holds.
-const PROXY_ANSWERS: Duration = Duration::from_secs(1);
+/// The strict proxy only has to wait for the write that is under way.
+const PROXY_ANSWERS: Duration = Duration::from_secs(5);
 
 /// The machine started again without its memory. Its last good point is kept.
 pub struct Restarted {
@@ -34,7 +34,7 @@ pub struct Restarted {
 }
 
 /// Runs until it is aborted, or until the machine has restarted. One at a time: the next capture starts only once the last point is ready or given up.
-/// With `strict`, a proxy holds this machine's replies until a snapshot covers them.
+/// With `strict`, a proxy sees to it that none of this machine's confirmed writes is lost.
 pub async fn protect<C: Cluster, P: Power>(context: Arc<Context<C, P>>, machine: Machine, strict: bool) -> Restarted {
     let every = context.config.snapshot_every;
     let mut strict = context.proxy.as_deref().filter(|_| strict).map(|proxy| Strict::new(proxy, &machine.name));
@@ -53,7 +53,7 @@ pub async fn protect<C: Cluster, P: Power>(context: Arc<Context<C, P>>, machine:
             None => None,
         };
         let started = Instant::now();
-        let captured = capture(&context.cluster, &machine).await;
+        let captured = capture(&context.cluster, &machine, covered).await;
         let took = started.elapsed();
         // Before any reply goes out and any older point is removed: if the machine has restarted, those matter now.
         let captured = match captured {
@@ -77,6 +77,9 @@ pub async fn protect<C: Cluster, P: Power>(context: Arc<Context<C, P>>, machine:
                 true
             }
             Err(failure) => {
+                if let (Some(strict), Some(number)) = (&mut strict, covered) {
+                    strict.send(Call::Failed(number)).await;
+                }
                 tracing::warn!(machine = machine.name, "no snapshot: {failure}");
                 if !alerted && last_good.elapsed() > STALE {
                     let seconds = last_good.elapsed().as_secs();
@@ -169,9 +172,9 @@ async fn wait_for_the_last<C: Cluster>(cluster: &C, machine: &Machine) {
     }
 }
 
-async fn capture<C: Cluster>(cluster: &C, machine: &Machine) -> Answer<(String, SystemTime)> {
+async fn capture<C: Cluster>(cluster: &C, machine: &Machine, snapshot: Option<u64>) -> Answer<(String, SystemTime)> {
     let started = Instant::now();
-    let point = timeout(READY, cluster.capture(machine))
+    let point = timeout(READY, cluster.capture(machine, snapshot))
         .await
         .unwrap_or_else(|_| Err(Failure::Later("the capture got no answer".into())))?;
     let made = match insist("wait for the point", READY, || cluster.point_ready(&point)).await {
@@ -186,7 +189,7 @@ async fn capture<C: Cluster>(cluster: &C, machine: &Machine) -> Answer<(String, 
     Ok((point, made))
 }
 
-/// Telling the strict proxy which replies are safe. When in doubt, a reply stays held: the next snapshot covers it.
+/// Telling the strict proxy about each snapshot. When in doubt it is told nothing, and only counts on the next one.
 struct Strict<'a> {
     proxy: &'a dyn Proxy,
     machine: &'a str,
@@ -203,8 +206,8 @@ impl<'a> Strict<'a> {
         Self { proxy, machine, number: clock.as_millis() as u64, dropped: false, silent: false }
     }
 
-    /// Answers the next snapshot's number once the proxy knows which replies it covers. None when the proxy does not
-    /// answer: that snapshot then releases nothing.
+    /// Answers the next snapshot's number once the proxy knows what will be in it. None when the proxy does not answer:
+    /// it then does not count on that snapshot.
     async fn starting(&mut self) -> Option<u64> {
         if !self.dropped {
             self.send(Call::Recovered).await?;
@@ -233,7 +236,7 @@ impl<'a> Strict<'a> {
     async fn send(&mut self, call: Call) -> Option<()> {
         let answer = timeout(PROXY_ANSWERS, self.proxy.send(call)).await;
         match answer.unwrap_or_else(|_| Err("no answer in time".to_owned())) {
-            Ok(()) => {
+            Ok(_) => {
                 if self.silent {
                     tracing::info!(machine = self.machine, "the strict proxy answers again");
                 }
@@ -244,7 +247,7 @@ impl<'a> Strict<'a> {
                 if !self.silent {
                     tracing::error!(
                         machine = self.machine,
-                        "ALERT: the strict proxy does not answer, so no reply is released: {why}"
+                        "ALERT: the strict proxy does not answer, so clients may have to wait: {why}"
                     );
                 }
                 self.silent = true;

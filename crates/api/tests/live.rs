@@ -47,11 +47,16 @@ impl Cluster for Fake {
         let world = self.world().await;
         let worker = |member: &Member| Worker {
             name: member.name.clone(),
+            address: None,
             alive: member.alive,
+            certain: false,
             open: true,
             room: Some(1 << 40),
         };
         Ok(world.members.iter().map(worker).collect())
+    }
+    async fn answers(&self, _: &str) -> bool {
+        false
     }
     async fn machines(&self) -> Answer<Vec<Machine>> {
         let world = self.world().await;
@@ -66,7 +71,7 @@ impl Cluster for Fake {
     async fn points(&self, machine: &str) -> Answer<Vec<Point>> {
         Ok(self.world().await.points.into_iter().filter(|point| point.machine == machine).collect())
     }
-    async fn capture(&self, _: &Machine) -> Answer<String> {
+    async fn capture(&self, _: &Machine, _: Option<u64>) -> Answer<String> {
         no()
     }
     async fn point_ready(&self, _: &str) -> Answer<SystemTime> {
@@ -156,6 +161,7 @@ fn point(id: &str, of: &Machine, made: SystemTime) -> Point {
         id: id.into(),
         machine: of.name.clone(),
         of: of.id.clone(),
+        snapshot: None,
         made,
         state: PointState::Ready,
         disks: vec![],
@@ -175,6 +181,7 @@ fn config(state_dir: &Path, strict: bool, workers: &[&str]) -> Config {
         keep_ready: 3,
         confirm_after: Duration::from_secs(5),
         dead_after: Duration::from_secs(30),
+        silent_after: Duration::from_secs(3),
         strict,
         proxy: "http://127.0.0.1:7700".into(),
         state_dir: state_dir.to_owned(),
@@ -315,6 +322,9 @@ fn saved(id: &str, machine: &Machine, started: i64, steps: &[journal::Step], res
         new_machine: None,
         may_retry: false,
         retired: done,
+        left_behind: false,
+        snapshot: None,
+        heard: None,
         refused: false,
         called_off: false,
         cuts: BTreeMap::new(),

@@ -20,3 +20,4 @@ pub mod status;
 #[cfg(test)]
 mod tests;
 pub mod virtax_cluster;
+pub mod watch;

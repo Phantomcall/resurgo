@@ -10,7 +10,8 @@ use tokio::time::Instant;
 
 use crate::cluster::*;
 use crate::power::{Power, PowerState};
-use crate::proxy::{Answered, Call, Proxy};
+use crate::proxy::{Answered, Call, Heard, Proxy};
+use crate::watch::ANSWERS;
 
 pub const MIB: u64 = 1 << 20;
 
@@ -66,12 +67,37 @@ pub struct State {
     pub held: BTreeMap<u32, Option<u64>>,
     /// The writes whose replies went out.
     pub confirmed: BTreeSet<u32>,
+    /// The newest write that a client tried.
+    pub tried: u32,
+    /// The strict proxy catches up instead of holding replies.
+    pub log: Option<Log>,
+    /// Machines that virtax wants stopped, on workers that are off without virtax having noticed.
+    to_stop: BTreeSet<String>,
+    /// Servers that do not answer, by their worker's name, although virtax has not noticed.
+    pub silent_servers: BTreeSet<String>,
     pub proxy_is_silent: bool,
     /// The proxy hears of a snapshot only after Lifeline has given up waiting for its answer.
     pub proxy_is_late: bool,
     /// Every breach of "one copy" seen.
     pub breaches: Vec<String>,
     next: u32,
+}
+
+/// What the strict proxy remembers when it catches up.
+#[derive(Default)]
+pub struct Log {
+    /// The writes, in order.
+    writes: Vec<u32>,
+    /// How many of them each snapshot has.
+    marks: BTreeMap<u64, usize>,
+    /// While a snapshot is taken: since when.
+    pause: Option<(u64, Instant)>,
+    /// Nobody may reach the service: before the first snapshot, and until a new copy has caught up.
+    is_open: bool,
+    /// A write is under way to a server that does not answer.
+    is_stuck: bool,
+    /// The last copy that took over, and what it heard.
+    copy: Option<(String, Option<Heard>)>,
 }
 
 impl State {
@@ -81,7 +107,14 @@ impl State {
     }
 
     pub fn add_worker(&mut self, name: &str, room_mib: u64) {
-        let worker = Worker { name: name.into(), alive: true, open: true, room: Some(room_mib * MIB) };
+        let worker = Worker {
+            name: name.into(),
+            address: None,
+            alive: true,
+            certain: false,
+            open: true,
+            room: Some(room_mib * MIB),
+        };
         self.workers.insert(name.into(), worker);
     }
 
@@ -110,7 +143,8 @@ impl State {
         let of = self.machines[machine].clone();
         let made = SystemTime::UNIX_EPOCH + Duration::from_secs(self.next.into());
         let disks = ["boot", "data"].map(|block| (block.to_owned(), format!("{id}-{block}"))).to_vec();
-        let point = Point { id: id.clone(), machine: of.name, of: of.id, made, state, disks, memory: of.memory };
+        let (memory, snapshot) = (of.memory, None);
+        let point = Point { id: id.clone(), machine: of.name, of: of.id, snapshot, made, state, disks, memory };
         self.points.insert(id.clone(), point);
         self.writes.insert(id.clone(), self.writes.get(machine).cloned().unwrap_or_default());
         self.boots.insert(id.clone(), self.boots.get(machine).copied().unwrap_or_default());
@@ -127,9 +161,37 @@ impl State {
     /// A client's write, through the strict proxy and the public port.
     pub fn write(&mut self, write: u32) {
         let shop = self.routes["port-shop"].clone();
+        let reached = self.reaches(&shop);
+        self.tried = write;
+        if let Some(log) = &mut self.log {
+            if log.pause.is_some_and(|(_, since)| since.elapsed() > Duration::from_secs(15)) {
+                let (number, _) = log.pause.take().unwrap();
+                log.marks.remove(&number);
+            }
+            if !log.is_open || log.is_stuck || log.pause.is_some() {
+                return;
+            }
+            log.writes.push(write);
+            if log.copy.as_ref().is_some_and(|(copy, _)| *copy != shop) {
+                self.breaches.push(format!("write {write} went to {shop}, which has not caught up"));
+            }
+            if reached {
+                self.confirmed.insert(write);
+                self.carry_out(&shop, write);
+            } else {
+                self.log.as_mut().unwrap().is_stuck = true;
+            }
+            return;
+        }
         if self.reaches(&shop) {
             self.writes.entry(shop).or_default().insert(write);
             self.held.insert(write, None);
+        }
+    }
+
+    fn carry_out(&mut self, machine: &str, write: u32) {
+        if !self.writes.entry(machine.into()).or_default().insert(write) {
+            self.breaches.push(format!("write {write} was carried out twice"));
         }
     }
 
@@ -143,6 +205,19 @@ impl State {
     /// Only the network is gone: its machines run on.
     pub fn seem_dead(&mut self, worker: &str) {
         self.workers.get_mut(worker).unwrap().alive = false;
+        for id in std::mem::take(&mut self.to_stop) {
+            if let Some(machine) = self.machines.get_mut(&id) {
+                (machine.phase, machine.worker) = (Phase::Stopped, None);
+            }
+        }
+    }
+
+    /// The worker loses its power. Virtax notices 15 seconds later, and Lifeline's own watch at once.
+    pub fn pull_the_plug(&mut self, worker: &str) {
+        self.powered_off.insert(worker.into());
+        self.silent_servers.insert(worker.into());
+        self.executing.retain(|_, on| on != worker);
+        self.dies_at.insert(worker.into(), Instant::now() + Duration::from_secs(15));
     }
 
     /// The network is back, and virtax sees again what runs there.
@@ -157,9 +232,16 @@ impl State {
     /// The worker boots, and starts the machines it still has from the beginning.
     pub fn power_on(&mut self, worker: &str) {
         self.powered_off.remove(worker);
+        self.silent_servers.remove(worker);
         self.dies_at.remove(worker);
         self.back_since.insert(worker.into(), Instant::now());
         self.workers.get_mut(worker).unwrap().alive = true;
+        // It hears first which of its machines shall not run any more.
+        for id in std::mem::take(&mut self.to_stop) {
+            if let Some(machine) = self.machines.get_mut(&id) {
+                (machine.phase, machine.worker) = (Phase::Stopped, None);
+            }
+        }
         let has = |machine: &&Machine| machine.worker.as_deref() == Some(worker) && machine.phase == Phase::Running;
         for machine in self.machines.values().filter(has) {
             if self.executing.insert(machine.id.clone(), worker.into()).is_none() {
@@ -186,7 +268,8 @@ impl State {
     pub fn power_off(&mut self, worker: &str) {
         // One that came back this very moment cannot be known. One that boots after its power was cut may be cut again.
         let just_back = self.back_since.get(worker).is_some_and(|since| since.elapsed() < Duration::from_millis(100));
-        if self.workers[worker].alive && !just_back && !self.was_cut.contains(worker) {
+        let seems_well = self.workers[worker].alive && !self.silent_servers.contains(worker);
+        if seems_well && !just_back && !self.was_cut.contains(worker) {
             self.breaches.push(format!("the power of {worker} was cut, and it was healthy"));
         }
         self.was_cut.insert(worker.into());
@@ -202,7 +285,8 @@ impl State {
     }
 
     fn reaches(&self, machine: &str) -> bool {
-        self.executing.get(machine).is_some_and(|worker| self.workers[worker].alive)
+        let on = self.executing.get(machine);
+        on.is_some_and(|worker| self.workers[worker].alive && !self.silent_servers.contains(worker))
     }
 
     pub fn named(&self, name: &str) -> Vec<&Machine> {
@@ -365,9 +449,13 @@ impl Power for Fake {
 
 impl State {
     /// What the proxy does, as section 8 of the PRD describes it.
-    fn proxy(&mut self, call: Call) {
+    fn proxy(&mut self, call: Call) -> Result<String, String> {
+        if self.log.is_some() {
+            return self.log_takes(call);
+        }
         match call {
-            Call::Waiting => {}
+            Call::Waiting | Call::Failed(_) | Call::Recovering(_) => {}
+            Call::Covered => return Ok("null".into()),
             Call::Starting(number) => {
                 self.held.values_mut().for_each(|covered| _ = covered.get_or_insert(number));
             }
@@ -377,7 +465,70 @@ impl State {
                 self.confirmed.extend(out.into_iter().map(|(write, _)| write));
             }
             Call::Recovered => self.held.clear(),
+            Call::CaughtUp(..) => {
+                self.held.clear();
+                return Ok("null".into());
+            }
         }
+        Ok(String::new())
+    }
+
+    fn log_takes(&mut self, call: Call) -> Result<String, String> {
+        let shop = self.routes["port-shop"].clone();
+        let is_there = self.reaches(&shop);
+        let log = self.log.as_mut().unwrap();
+        match call {
+            Call::Waiting | Call::Recovered => {}
+            Call::Starting(_) if log.is_stuck => return Err("a write is under way".into()),
+            Call::Starting(number) => {
+                if let Some((given_up, _)) = log.pause.replace((number, Instant::now())) {
+                    log.marks.remove(&given_up);
+                }
+                log.marks.insert(number, log.writes.len());
+            }
+            Call::Ready(number) => {
+                log.is_open |= log.marks.contains_key(&number);
+                log.pause = None;
+            }
+            Call::Failed(number) => {
+                log.marks.remove(&number);
+                log.pause = None;
+            }
+            Call::Covered => return Ok(format!("{:?}", log.marks.keys().collect::<Vec<_>>())),
+            Call::Recovering(copy) => {
+                if log.copy.as_ref().is_none_or(|(known, _)| *known != copy) {
+                    log.copy = Some((copy, None));
+                    (log.is_open, log.is_stuck, log.pause) = (false, false, None);
+                }
+            }
+            Call::CaughtUp(copy, snapshot) => {
+                let Some((known, heard)) = &log.copy else { return Err("nobody takes over".into()) };
+                if *known != copy || shop != copy {
+                    self.breaches.push(format!("{copy} shall catch up, and clients are led to {shop}"));
+                    return Err("another copy takes over".into());
+                }
+                if !is_there {
+                    return Err("the new copy does not answer".into());
+                }
+                let mut heard = *heard;
+                if heard.is_none() {
+                    let from = match snapshot {
+                        Some(number) => *log.marks.get(&number).ok_or("that snapshot is not known")?,
+                        None => log.writes.len(),
+                    };
+                    let again = log.writes[from..].to_vec();
+                    heard = Some(Heard { writes: again.len() as u64, differed: 0 });
+                    log.copy = Some((copy.clone(), heard));
+                    log.is_open = snapshot.is_some();
+                    for write in again {
+                        self.carry_out(&copy, write);
+                        self.confirmed.insert(write);
+                    }
+                }
+                return Ok(serde_json::to_string(&heard).unwrap());
+            }
+        }
+        Ok(String::new())
     }
 }
 
@@ -388,10 +539,10 @@ impl Proxy for Fake {
                 tokio::time::sleep(Duration::from_millis(5)).await;
             }
             if self.state().proxy_is_late && matches!(call, Call::Starting(_)) {
-                let fake = self.clone();
+                let (fake, call) = (self.clone(), call.clone());
                 tokio::spawn(async move {
-                    tokio::time::sleep(Duration::from_millis(1080)).await;
-                    fake.state().proxy(call);
+                    tokio::time::sleep(Duration::from_millis(5080)).await;
+                    fake.state().proxy(call)
                 });
                 std::future::pending::<()>().await;
             }
@@ -399,8 +550,7 @@ impl Proxy for Fake {
                 if state.proxy_is_silent {
                     return Err("nobody is there".to_owned());
                 }
-                state.proxy(call);
-                Ok(())
+                state.proxy(call)
             });
             answer.await.unwrap()
         })
@@ -410,6 +560,16 @@ impl Proxy for Fake {
 impl Cluster for Fake {
     async fn workers(&self) -> Answer<Vec<Worker>> {
         self.ask(|state| Ok(state.workers.values().cloned().collect())).await
+    }
+
+    async fn answers(&self, address: &str) -> bool {
+        let is_there = {
+            let state = self.state();
+            !state.silent_servers.contains(address) && !state.powered_off.contains(address)
+        };
+        // An answer takes a moment, and none takes as long as Lifeline waits.
+        tokio::time::sleep(if is_there { Duration::from_millis(1) } else { ANSWERS }).await;
+        is_there
     }
 
     async fn machines(&self) -> Answer<Vec<Machine>> {
@@ -424,13 +584,15 @@ impl Cluster for Fake {
         self.ask(|state| Ok(state.points.values().filter(|point| point.machine == machine).cloned().collect())).await
     }
 
-    async fn capture(&self, machine: &Machine) -> Answer<String> {
+    async fn capture(&self, machine: &Machine, snapshot: Option<u64>) -> Answer<String> {
         self.ask(|state| {
             state.captures += 1;
             if !state.reaches(&machine.id) {
                 return Err(Failure::Later("the worker does not answer".into()));
             }
-            Ok(state.add_point(&machine.id, PointState::Keeping))
+            let point = state.add_point(&machine.id, PointState::Keeping);
+            state.points.get_mut(&point).unwrap().snapshot = snapshot;
+            Ok(point)
         })
         .await
     }
@@ -543,6 +705,12 @@ impl Cluster for Fake {
             let known = state.machines.get_mut(machine).ok_or(Failure::Gone)?;
             if known.phase == Phase::Stopped {
                 return Err(Failure::Later("wrong phase: stopped".into()));
+            }
+            let on = known.worker.clone().unwrap_or_default();
+            if state.workers[&on].alive && state.powered_off.contains(&on) {
+                // Virtax waits for the worker's word.
+                state.to_stop.insert(machine.into());
+                return Ok(());
             }
             known.phase = Phase::Stopped;
             // The order only reaches a worker that is there.

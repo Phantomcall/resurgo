@@ -26,6 +26,8 @@ const REAL: &str =
     include_str!("../../../../results/manual-2026-12-28-storage/power-cuts-005257/recoveries/rec_1798419222093.json");
 const FAILED: &str = "rec_1798469999000";
 const ID: &str = "rec_1798470000000";
+/// The new copy.
+const NEW: &str = "mch_new";
 
 /// Works until the process with this number ends, as the real one would.
 pub fn start(now: Arc<Mutex<Now>>, process: &str, settings: &Path) {
@@ -50,15 +52,14 @@ pub fn start(now: Arc<Mutex<Now>>, process: &str, settings: &Path) {
         // One that was killed goes on where it was.
         if let Ok(record) = fs::read_to_string(recoveries.join(format!("{ID}.json"))) {
             let mut recovery = Recovery { recoveries: &recoveries, record: serde_json::from_str(&record).unwrap() };
-            if recovery.go_on(&now, strict.is_some(), &process, || {}) {
-                strict.iter().for_each(|strict| strict.tell(Call::Recovered));
-            }
+            recovery.go_on(&now, strict.as_ref(), &process, || {});
         }
         while process.exists() {
-            strict.iter_mut().for_each(Strict::starting);
+            let may_take = strict.as_mut().is_none_or(Strict::starting);
             let (taken, dead, confirm) = {
                 let mut now = now.lock().unwrap();
-                let taken = (now.answers() && !now.frozen).then(|| snapshot(&mut now, strict.is_none()));
+                let taken = (may_take && now.answers() && !now.frozen)
+                    .then(|| snapshot(&mut now, strict.as_ref().map(|strict| strict.number)));
                 let dead = !now.is_alive("worker-0") && now.flaw != Flaw::LifelineSleeps && !recoveries.exists();
                 (taken, dead, now.confirm)
             };
@@ -68,15 +69,20 @@ pub fn start(now: Arc<Mutex<Now>>, process: &str, settings: &Path) {
             if strict.is_none() && flaw != Flaw::SnapshotsAreNeverReady {
                 taken.iter().for_each(|id| say_ready(id));
             }
-            // Before it acts, it has to be sure that the worker is dead. In strict mode, this is also how long a snapshot
-            // takes. If one could begin and end while the power is being cut, no write would be at risk.
-            sleep(Duration::from_millis(if strict.is_some() { 1_000 } else { 400 }));
-            if let (Some(strict), Some(id)) = (&strict, taken)
-                && finish(&mut now.lock().unwrap(), &id)
-            {
-                strict.tell(Call::Ready(strict.number));
-                say_ready(&id);
+            // Before it acts, it has to be sure that the worker is dead. In strict mode, a snapshot takes a part of this
+            // time, and the clients only write in the rest of it.
+            if let Some(strict) = &strict {
+                sleep(Duration::from_millis(200));
+                match taken {
+                    Some(id) if finish(&mut now.lock().unwrap(), &id) => {
+                        strict.tell(Call::Ready(strict.number));
+                        say_ready(&id);
+                    }
+                    _ => strict.tell(Call::Failed(strict.number)),
+                }
+                sleep(Duration::from_millis(600));
             }
+            sleep(Duration::from_millis(400));
             if dead && flaw == Flaw::LifelineCrashes {
                 Command::new("kill").args(["-9", process.file_name().unwrap().to_str().unwrap()]).status().unwrap();
                 return;
@@ -98,15 +104,12 @@ pub fn start(now: Arc<Mutex<Now>>, process: &str, settings: &Path) {
                 if !matches!(flaw, Flaw::LifelineLeavesThePowerOn | Flaw::LifelineCutsThePowerLate) {
                     cut();
                 }
-                let is_done = recover(&now, &recoveries, strict.is_some(), &process, || {
+                recover(&now, &recoveries, strict.as_ref(), &process, || {
                     if flaw == Flaw::LifelineCutsThePowerLate {
                         sleep(Duration::from_millis(500));
                         cut();
                     }
                 });
-                if is_done {
-                    strict.iter().for_each(|strict| strict.tell(Call::Recovered));
-                }
             }
         }
     });
@@ -120,29 +123,38 @@ struct Strict {
 }
 
 impl Strict {
+    /// Its numbers go up from the time, like the real one's. So one that starts again does not give a number twice.
     fn new(address: &str) -> Self {
-        Self { proxy: Http::new(address).unwrap(), runtime: Runtime::new().unwrap(), number: 0 }
+        let number = now_ns() / 1_000_000;
+        Self { proxy: Http::new(address).unwrap(), runtime: Runtime::new().unwrap(), number }
     }
 
-    /// Without an answer, no reply is released. Then the test fails.
+    /// If the proxy does not do it, clients get no answers. Then the test fails.
     fn tell(&self, call: Call) {
         let _ = self.runtime.block_on(self.proxy.send(call));
     }
 
-    fn starting(&mut self) {
+    /// Whether the proxy is ready for the next snapshot. It can't be while a write is under way to a server that is dead,
+    /// and the real one does not wait for that either.
+    fn starting(&mut self) -> bool {
         self.number += 1;
-        self.tell(Call::Starting(self.number));
+        let answer = self.proxy.send(Call::Starting(self.number));
+        let answer = self.runtime.block_on(async { tokio::time::timeout(Duration::from_millis(300), answer).await });
+        matches!(answer, Ok(Ok(_)))
     }
 }
 
 /// Takes one, and removes all but the newest three. The real one needs a moment until it is `ready`. That only matters in
-/// strict mode, where nearly every write is made during a snapshot.
-fn snapshot(now: &mut Now, ready: bool) -> String {
+/// strict mode, where it has a number.
+fn snapshot(now: &mut Now, number: Option<u64>) -> String {
     now.count += 1;
     let (id, made) = (format!("pnt_{}", now.count), Timestamp::now().to_string());
     copy_files(&now.service.as_ref().unwrap().2, &now.files.join(&id));
-    let labels = json!({ "resurgo/machine": RUN });
-    let ready = ready && now.flaw != Flaw::SnapshotsAreNeverReady;
+    let mut labels = json!({ "resurgo/machine": RUN });
+    if let Some(number) = number {
+        labels["resurgo/snapshot"] = number.to_string().into();
+    }
+    let ready = number.is_none() && now.flaw != Flaw::SnapshotsAreNeverReady;
     virtax::add(now, "point", json!({ "id": id, "name": "resurgo", "labels": labels, "made": made, "ready": ready }));
     remove_old(now);
     id
@@ -173,18 +185,30 @@ fn points(now: &Now) -> Vec<String> {
     ours.map(|thing| thing.json["id"].as_str().unwrap().to_owned()).collect()
 }
 
+/// The number that the strict proxy knows this snapshot by.
+fn number_of(now: &Now, point: &str) -> Option<u64> {
+    let point = now.things.iter().find(|thing| thing.json["id"] == *point)?;
+    point.json["labels"]["resurgo/snapshot"].as_str()?.parse().ok()
+}
+
 /// `taken_over` is what it does when the new copy runs. `false` if it was killed before it was done.
-fn recover(now: &Mutex<Now>, recoveries: &Path, strict: bool, process: &Path, taken_over: impl FnOnce()) -> bool {
+fn recover(
+    now: &Mutex<Now>,
+    recoveries: &Path,
+    strict: Option<&Strict>,
+    process: &Path,
+    taken_over: impl FnOnce(),
+) -> bool {
     let points = {
         let mut now = now.lock().unwrap();
         // The newest one is needed now, and it can be too new to be noted already. The real one takes much longer.
-        now.silent &= !strict;
+        now.silent &= strict.is_none();
         points(&now)
     };
     // The first try is with the newest one, and the second with the oldest one. So something is always lost. In strict
     // mode, that may not happen, so it is the newest one again.
     let [oldest, _, newest] = &points[..] else { panic!("too few snapshots: {points:?}") };
-    let point = if strict { newest } else { oldest };
+    let point = if strict.is_some() { newest } else { oldest };
     fs::create_dir_all(recoveries).unwrap();
     let mut recovery = Recovery { recoveries, record: serde_json::from_str(REAL).unwrap() };
     for (key, value) in [("id", ID), ("machine", RUN), ("point", point), ("result", "running")] {
@@ -231,7 +255,7 @@ impl Recovery<'_> {
     }
 
     /// Goes on from the step that was saved last. `false` if it was killed before it was done.
-    fn go_on(&mut self, now: &Mutex<Now>, strict: bool, process: &Path, taken_over: impl FnOnce()) -> bool {
+    fn go_on(&mut self, now: &Mutex<Now>, strict: Option<&Strict>, process: &Path, taken_over: impl FnOnce()) -> bool {
         let point = self.record["point"].as_str().unwrap().to_owned();
         if self.is_in("restoring") {
             sleep(Duration::from_millis(400));
@@ -246,6 +270,7 @@ impl Recovery<'_> {
                     None => sleep(Duration::from_millis(20)),
                 }
             };
+            strict.iter().for_each(|strict| strict.tell(Call::Recovering(NEW.into())));
             start_copy(&mut now.lock().unwrap(), &point, worker);
             taken_over();
             self.enter("rerouting");
@@ -253,6 +278,10 @@ impl Recovery<'_> {
             self.save();
         }
         if self.is_in("rerouting") {
+            if let Some(strict) = strict {
+                let number = number_of(&now.lock().unwrap(), &point);
+                strict.tell(Call::CaughtUp(NEW.into(), number));
+            }
             sleep(Duration::from_millis(400));
             if !process.exists() {
                 return false;
@@ -263,7 +292,7 @@ impl Recovery<'_> {
             sleep(Duration::from_millis(300));
             let mut now = now.lock().unwrap();
             now.silent = false;
-            if !strict && now.flaw != Flaw::VirtaxIsSilentEarly {
+            if strict.is_none() && now.flaw != Flaw::VirtaxIsSilentEarly {
                 // It is old, so Lifeline removes it as soon as nobody needs it. Then nobody can ask about it any more. In
                 // strict mode it is the newest one, and goes when there are three newer ones.
                 virtax::remove(&mut now, &point).unwrap();
@@ -289,5 +318,5 @@ fn start_copy(now: &mut Now, point: &str, worker: &str) {
         let labels = json!({ "resurgo/recovery": recovery, "resurgo/copy-of": "dsk_frozen" });
         virtax::add(now, "disk", json!({ "id": disk, "name": recovery, "labels": labels }));
     }
-    virtax::add(now, "machine", virtax::machine("mch_new", RUN, worker, "dsk_copy"));
+    virtax::add(now, "machine", virtax::machine(NEW, RUN, worker, "dsk_copy"));
 }

@@ -31,6 +31,7 @@ fn setting_with(fake: &Fake, dir: &Path, confirm_after: Duration, strict: bool) 
         keep_ready: 3,
         confirm_after,
         dead_after: Duration::from_secs(30),
+        silent_after: Duration::from_secs(3),
         strict,
         proxy: String::new(),
         state_dir: dir.into(),
@@ -46,6 +47,7 @@ fn setting_with(fake: &Fake, dir: &Path, confirm_after: Duration, strict: bool) 
         config,
         started: Instant::now(),
         fencing: Default::default(),
+        watch: Default::default(),
     })
 }
 
@@ -230,12 +232,13 @@ fn trouble_at_any_moment_leaves_one_copy() {
 async fn survive(scene: Scene, plan: Plan) -> Option<Step> {
     let (fake, old, points, dir) = scene.set();
     fake.plan(Some(plan));
-    see_it_through(&fake, dir.path(), Duration::from_secs(1), 6).await;
+    // If the worker came back and was cut again, virtax lets the old record go only once it has noticed that.
+    see_it_through(&fake, dir.path(), Duration::from_secs(1), 20).await;
     let mut killed_in = None;
     if plan.trouble == Trouble::Kill {
         killed_in = Some(recoveries(dir.path())[0].step());
         fake.plan(None);
-        see_it_through(&fake, dir.path(), Duration::from_secs(1), 6).await;
+        see_it_through(&fake, dir.path(), Duration::from_secs(1), 20).await;
     }
 
     let context = format!("{scene:?}, {plan:?}");
@@ -716,7 +719,7 @@ fn a_proxy_that_hears_too_late_releases_nothing() {
         simulated(async {
             let (fake, dir) = (strict_cluster(), state_dir());
             fake.state().proxy_is_late = true;
-            let next = strictly(&fake, dir.path(), 0, Duration::from_millis(3000 + cut_ms)).await;
+            let next = strictly(&fake, dir.path(), 0, Duration::from_millis(11_000 + cut_ms)).await;
             fake.state().cut_power("w0");
             strictly(&fake, dir.path(), next, Duration::from_secs(5)).await;
             whole(&fake, "");
@@ -1989,4 +1992,203 @@ async fn machines_that_share_a_name_take_no_room() {
     }
     let machines = Status::read(&fake, &config).await.unwrap().machines;
     assert!(machines.iter().all(|one| one.no_room.is_none()), "{machines:?}");
+}
+
+/// Two workers with servers that Lifeline watches itself, and `shop` behind a proxy that catches up.
+fn watched_cluster() -> Fake {
+    let fake = strict_cluster();
+    let mut state = fake.state();
+    state.log = Some(fake::Log::default());
+    for (name, worker) in &mut state.workers {
+        worker.address = Some(name.clone());
+    }
+    drop(state);
+    fake
+}
+
+/// Virtax notices a power cut 15 seconds later. Lifeline is long done by then.
+#[tokio::test(start_paused = true)]
+async fn a_server_without_power_is_noticed_before_virtax_does() {
+    let (fake, dir) = (watched_cluster(), state_dir());
+    let next = strictly(&fake, dir.path(), 0, Duration::from_secs(12)).await;
+    let told = fake.state().confirmed.len();
+    assert!(told > 200, "only {told} writes were confirmed: nobody waits for a snapshot");
+    let old = fake.state().named("shop")[0].id.clone();
+    // The first look needs a moment, because every run of this starts a new Lifeline.
+    strictly(&fake, dir.path(), next, Duration::from_secs(1)).await;
+    fake.state().pull_the_plug("w0");
+    strictly_watching(&fake, dir.path(), 5000, Duration::from_secs(1), Duration::from_secs(2)).await;
+    {
+        let state = fake.state();
+        assert!(state.workers["w0"].alive, "virtax has not noticed yet");
+        assert_eq!(state.routes["port-shop"], state.executing.keys().next().unwrap().clone());
+        assert_eq!(state.executing.values().next().unwrap(), "w1");
+        assert!(state.machines.contains_key(&old), "virtax cannot let go of the old record yet");
+    }
+    let all = recoveries(dir.path());
+    assert_eq!((all.len(), all[0].result, all[0].left_behind), (1, Outcome::Done, true));
+    assert!(all[0].heard.unwrap().writes > 0, "{:?}", all[0].heard);
+    // Later the old record goes too.
+    strictly(&fake, dir.path(), 9000, Duration::from_secs(20)).await;
+    assert_eq!(whole(&fake, ""), "w1");
+    assert!(!recoveries(dir.path())[0].left_behind);
+    no_confirmed_write_is_lost(&fake, "");
+}
+
+/// Runs Lifeline, which first sees every server answer for `before`.
+async fn strictly_watching(fake: &Fake, dir: &Path, first: u32, before: Duration, time: Duration) {
+    let off: BTreeSet<_> = std::mem::take(&mut fake.state().silent_servers);
+    let powered: BTreeSet<_> = std::mem::take(&mut fake.state().powered_off);
+    let again = async {
+        sleep(before).await;
+        fake.state().silent_servers = off;
+        fake.state().powered_off = powered;
+        std::future::pending::<()>().await
+    };
+    tokio::select! {
+        _ = strictly(fake, dir, first, before + time) => {}
+        () = again => {}
+    }
+}
+
+/// As `strict_mode_loses_no_confirmed_write`, but with a proxy that catches up, and with servers that lose their power
+/// under the eyes of Lifeline itself.
+#[test]
+fn catching_up_loses_nothing_and_repeats_nothing() {
+    let kill = |at, after_effect| Some(Plan { trouble: Trouble::Kill, at, after_effect });
+    let outage = |at, after_effect| Some(Plan { trouble: Trouble::Outage, at, after_effect });
+    let mut cases: Vec<_> = (0..6000).step_by(67).map(|cut_ms| (cut_ms, None)).collect();
+    let calls = each(&cases, |&(cut_ms, _)| simulated(survive_catching_up(cut_ms, None)));
+    let calls = calls.into_iter().max().unwrap();
+    assert!(calls > 50, "only {calls} calls");
+    for after_effect in [false, true] {
+        for trouble in [kill, outage] {
+            cases.extend((0..calls).map(|at| (at as u64 * 97 % 6000, trouble(at, after_effect))));
+        }
+    }
+    each(&cases, |&(cut_ms, plan)| simulated(survive_catching_up(cut_ms, plan)));
+    println!("{} cases, {calls} calls", cases.len());
+}
+
+/// One Lifeline runs all the time, unless it is killed: then another one starts a second later.
+async fn survive_catching_up(cut_ms: u64, plan: Option<Plan>) -> usize {
+    let context = format!("cut after {cut_ms} ms, {plan:?}");
+    let (fake, dir) = (watched_cluster(), state_dir());
+    let mut calls = 0;
+    let script = async {
+        sleep(Duration::from_millis(3000 + cut_ms)).await;
+        assert!(!fake.state().confirmed.is_empty(), "{context}");
+        fake.state().pull_the_plug("w0");
+        fake.plan(plan);
+        sleep(Duration::from_secs(4)).await;
+        calls = fake.calls();
+        // An outage of the control server lasts 70 s.
+        sleep(Duration::from_secs(if plan.is_some() { 120 } else { 30 })).await;
+        fake.plan(None);
+        fake.state().power_on("w0");
+        sleep(Duration::from_secs(25)).await;
+    };
+    let mut next = 0;
+    let lifelines = async {
+        loop {
+            next = strictly(&fake, dir.path(), next, Duration::from_secs(1000)).await;
+            fake.plan(None);
+            sleep(Duration::from_secs(1)).await;
+        }
+    };
+    tokio::select! {
+        () = script => {}
+        () = lifelines => {}
+    }
+    assert_eq!(whole(&fake, &context), "w1");
+    no_confirmed_write_is_lost(&fake, &context);
+    let state = fake.state();
+    let (newest, tried) = (state.confirmed.last().copied().unwrap_or_default(), state.tried);
+    assert!(tried > 1000 && newest + 20 > tried, "{context}: no reply went out after write {newest} of {tried}");
+    calls
+}
+
+/// The proxy was started again, so it does not know what clients were told after the last snapshot.
+#[tokio::test(start_paused = true)]
+async fn nothing_is_restored_from_a_snapshot_that_cannot_catch_up() {
+    let (fake, dir) = (watched_cluster(), state_dir());
+    strictly(&fake, dir.path(), 0, Duration::from_secs(12)).await;
+    fake.state().log = Some(fake::Log::default());
+    fake.state().cut_power("w0");
+    strictly(&fake, dir.path(), 9000, Duration::from_secs(30)).await;
+    let all = recoveries(dir.path());
+    let why = all[0].reason.clone().unwrap();
+    assert!(why.contains("the strict proxy does not know what shop was told after"), "{why}");
+    assert!(why.contains("--point pnt_"), "{why}");
+    let point = usable(fake.state().points.values().cloned().collect())[0].id.clone();
+    ask(dir.path(), "r1", "shop", Some(&point));
+    strictly(&fake, dir.path(), 9000, Duration::from_secs(40)).await;
+    assert_eq!(whole(&fake, "a person accepted the loss"), "w1");
+}
+
+/// A frozen or cut-off server has power, and nobody says that it is off. After three seconds it loses that power.
+#[tokio::test(start_paused = true)]
+async fn a_silent_server_loses_its_power_first() {
+    let (fake, dir) = (watched_cluster(), state_dir());
+    let silent = async {
+        sleep(Duration::from_secs(8)).await;
+        fake.state().silent_servers.insert("w0".into());
+        sleep(Duration::from_millis(2500)).await;
+        assert!(fake.state().powered_off.is_empty(), "it may still answer");
+        sleep(Duration::from_millis(2500)).await;
+        assert!(fake.state().powered_off.contains("w0"));
+        assert_eq!(fake.state().executing.values().collect::<Vec<_>>(), ["w1"]);
+        // Virtax says so 15 seconds after the power is off, and only then is the old record gone.
+        sleep(Duration::from_secs(20)).await;
+    };
+    tokio::select! {
+        () = silent => {}
+        _ = strictly(&fake, dir.path(), 0, Duration::from_secs(100)) => unreachable!(),
+    }
+    assert_eq!(whole(&fake, ""), "w1");
+    no_confirmed_write_is_lost(&fake, "");
+}
+
+/// A short silence costs nobody anything. Neither does one of all servers: then the fault is ours, also if they fall
+/// silent one after the other, and come back like that.
+#[test]
+fn a_blip_and_our_own_blindness_cut_no_power() {
+    let mut cases = Vec::new();
+    for first in ["w0", "w1"] {
+        for apart_ms in (0..=600).step_by(50).chain([1000, 2500]) {
+            cases.extend([3000, 3150, 20_000].map(|silent_ms| (first, apart_ms, silent_ms)));
+        }
+    }
+    each(&cases, |&case| simulated(survive_blindness(case)));
+}
+
+async fn survive_blindness((first, apart_ms, silent_ms): (&'static str, u64, u64)) {
+    let context = format!("{first} first, by {apart_ms} ms, for {silent_ms} ms");
+    let second = if first == "w0" { "w1" } else { "w0" };
+    let (fake, dir) = (watched_cluster(), state_dir());
+    let apart = || sleep(Duration::from_millis(apart_ms));
+    let script = async {
+        for server in [first, second] {
+            sleep(Duration::from_secs(5)).await;
+            fake.state().silent_servers.insert(server.into());
+            sleep(Duration::from_millis(2500)).await;
+            fake.state().silent_servers.clear();
+        }
+        sleep(Duration::from_secs(5)).await;
+        fake.state().silent_servers.insert(first.into());
+        apart().await;
+        fake.state().silent_servers.insert(second.into());
+        sleep(Duration::from_millis(silent_ms)).await;
+        fake.state().silent_servers.remove(second);
+        apart().await;
+        fake.state().silent_servers.clear();
+        sleep(Duration::from_secs(8)).await;
+    };
+    tokio::select! {
+        () = script => {}
+        _ = strictly(&fake, dir.path(), 0, Duration::from_secs(100)) => unreachable!(),
+    }
+    assert!(fake.state().powered_off.is_empty(), "{context}");
+    assert!(recoveries(dir.path()).is_empty(), "{context}");
+    assert_eq!(whole(&fake, &context), "w0");
 }

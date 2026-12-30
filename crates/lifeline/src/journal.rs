@@ -14,6 +14,7 @@ use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 
 use crate::cluster::{Machine, PROTECT, Port};
+use crate::proxy::Heard;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -86,9 +87,19 @@ pub struct Recovery {
     pub new_machine: Option<String>,
     /// It failed in a way that a new recovery, or protection, may follow without a person.
     pub may_retry: bool,
-    /// The old copy was made sure not to run, and its record was removed.
+    /// The old copy was made sure not to run, and its record was removed or is `left_behind`.
     #[serde(default)]
     pub retired: bool,
+    /// The old copy's record is still there: virtax wants it stopped, but removes it only once it has noticed that the
+    /// worker is dead. Until then virtax lists two machines with this name, and only the newer one counts.
+    #[serde(default)]
+    pub left_behind: bool,
+    /// In strict mode: the number of the snapshot in `point`, by which the proxy knows what came after it.
+    #[serde(default)]
+    pub snapshot: Option<u64>,
+    /// In strict mode: what the new copy heard again.
+    #[serde(default)]
+    pub heard: Option<Heard>,
     /// The request was turned down before anything was done, so it says nothing about the machine.
     #[serde(default)]
     pub refused: bool,

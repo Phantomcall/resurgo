@@ -22,7 +22,11 @@ pub struct Config {
     /// has to be the same as in `cluster.toml`, or longer.
     #[serde(default = "dead_after", deserialize_with = "duration")]
     pub dead_after: Duration,
-    /// Hold every reply until a snapshot covers it. Needs the strict proxy.
+    /// How long a server may give no answer at all before Lifeline cuts its power, whatever virtax says. When the power
+    /// is off already, Lifeline does not wait for this.
+    #[serde(default = "silent_after", deserialize_with = "duration")]
+    pub silent_after: Duration,
+    /// Lose no write that was confirmed. Needs the strict proxy.
     pub strict: bool,
     /// Where the strict proxy takes Lifeline's calls.
     #[serde(default = "proxy")]
@@ -48,6 +52,10 @@ fn dead_after() -> Duration {
     Duration::from_secs(30)
 }
 
+fn silent_after() -> Duration {
+    Duration::from_secs(3)
+}
+
 fn proxy() -> String {
     "http://127.0.0.1:7700".to_owned()
 }
@@ -70,6 +78,8 @@ impl Config {
         ensure!((1..=16).contains(&config.keep_ready), "keep_ready has to be between 1 and 16");
         // Workers report every 10 seconds, so virtax cannot sensibly run with less.
         ensure!(config.dead_after >= Duration::from_secs(15), "dead_after has to be at least 15s, as in cluster.toml");
+        // A busy network can lose a second.
+        ensure!(config.silent_after >= Duration::from_secs(1), "silent_after has to be at least 1s");
         Ok(config)
     }
 }
@@ -95,5 +105,7 @@ mod tests {
         let with = |dead_after| Config::parse(&format!("dead_after = \"{dead_after}\"\n{good}"));
         assert_eq!(with("15s").unwrap().dead_after, Duration::from_secs(15));
         assert!(with("5s").is_err());
+        assert_eq!(Config::parse(good).unwrap().silent_after, Duration::from_secs(3));
+        assert!(Config::parse(&good.replace("silent_after    = \"3s\"", "silent_after = \"500ms\"")).is_err());
     }
 }

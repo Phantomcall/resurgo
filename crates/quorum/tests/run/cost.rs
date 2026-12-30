@@ -44,13 +44,14 @@ fn with_resurgo_there_are_snapshots() {
     assert!(!log.contains(KEY), "{log}");
 }
 
-/// If the clients went past the proxy, they would write hundreds of times a second.
+/// The clients write through the proxy, which lets one write through after the other and none during a snapshot.
 #[test]
-fn in_strict_mode_each_reply_waits_for_a_snapshot() {
+fn in_strict_mode_writes_stop_only_during_a_snapshot() {
     let cluster = Cluster::new(Flaw::None);
     let figures = measured(&cluster, Case::Strict);
     assert!(figures.snapshots >= 1, "{figures:?}");
-    assert!(figures.writes_per_second <= 8.0 && figures.reply_ms.median > 400.0, "{figures:?}");
+    // A snapshot takes 0.2 s here.
+    assert!(figures.reply_ms.median < 100.0 && figures.reply_ms.longest > 200.0, "{figures:?}");
 }
 
 #[test]

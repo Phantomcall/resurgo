@@ -467,6 +467,7 @@ mod tests {
             id: "pnt_9216323d979ab255d466".to_owned(),
             machine: name.to_owned(),
             of: "mch_1".to_owned(),
+            snapshot: None,
             made: std::time::SystemTime::UNIX_EPOCH + between(Timestamp::UNIX_EPOCH, ago(seconds)),
             state: PointState::Ready,
             disks: Vec::new(),

@@ -120,6 +120,7 @@ async fn context(config: Config) -> Result<Arc<Context<Virtax, power::Commands>>
         config,
         started: tokio::time::Instant::now(),
         fencing: Default::default(),
+        watch: Default::default(),
     }))
 }
 

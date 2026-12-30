@@ -7,7 +7,7 @@ use axum::Router;
 use axum::extract::Request;
 use axum::http::StatusCode;
 use axum::routing::any;
-use resurgo_proxy::{Proxy, Settings};
+use resurgo_proxy::{Limits, Proxy, Settings};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::task::JoinHandle;
@@ -41,7 +41,9 @@ struct Running {
 }
 
 async fn proxy_to(target: SocketAddr, hold_limit: Duration) -> Running {
-    let settings = Settings { target: format!("http://{target}"), service_timeout: Duration::from_secs(5), hold_limit };
+    let limits = Limits { patience: hold_limit, ..Limits::default() };
+    let settings =
+        Settings { target: format!("http://{target}"), service_timeout: Duration::from_secs(5), hold: true, limits };
     let proxy = Proxy::new(settings).unwrap();
     let clients = serve(proxy.clone().clients()).await;
     let control = serve(proxy.clone().control()).await;
@@ -80,12 +82,12 @@ async fn lifeline(running: &Running, call: &str) -> u16 {
 /// Waits until the proxy holds `count` replies that no snapshot covers yet.
 async fn until_held(running: &Running, count: usize) {
     for _ in 0..200 {
-        if running.proxy.holds().count().without_number == count {
+        if running.proxy.holds().unwrap().count().without_number == count {
             return;
         }
         tokio::time::sleep(Duration::from_millis(5)).await;
     }
-    panic!("never held {count}: {:?}", running.proxy.holds().count());
+    panic!("never held {count}: {:?}", running.proxy.holds().unwrap().count());
 }
 
 async fn still_waiting(reply: &JoinHandle<(u16, String, String)>) -> bool {
@@ -143,7 +145,7 @@ async fn a_recovery_drops_held_replies_and_replies_still_on_their_way() {
     let (code, _, body) = tokio::time::timeout(Duration::from_secs(2), coming).await.expect("dropped at once").unwrap();
     assert_eq!(code, 503);
     assert!(body.contains("another copy of the service took over"), "{body}");
-    assert_eq!(running.proxy.holds().count().held, 0);
+    assert_eq!(running.proxy.holds().unwrap().count().held, 0);
     assert_eq!(lifeline(&running, "/v1/snapshot/5/ready").await, 204, "a late ready changes nothing");
 }
 
@@ -167,7 +169,7 @@ async fn a_service_that_is_down_is_a_502_at_once_and_nothing_is_held() {
         .await
         .expect("it doesn't wait for a snapshot");
     assert_eq!(code, 502, "{body}");
-    assert_eq!(running.proxy.holds().count().held, 0);
+    assert_eq!(running.proxy.holds().unwrap().count().held, 0);
 }
 
 #[tokio::test]
@@ -176,7 +178,7 @@ async fn a_reply_that_no_snapshot_covers_in_time_is_not_sent() {
     let (code, _, body) = send(running.clients, "GET", "/memory", "").await;
     assert_eq!(code, 503);
     assert!(body.contains("Is Lifeline running?"), "{body}");
-    assert_eq!(running.proxy.holds().count().held, 0);
+    assert_eq!(running.proxy.holds().unwrap().count().held, 0);
 }
 
 #[tokio::test]
@@ -207,7 +209,8 @@ fn the_service_address_is_only_a_host_and_port() {
     let settings = |target: &str| Settings {
         target: target.into(),
         service_timeout: Duration::from_secs(1),
-        hold_limit: Duration::from_secs(1),
+        hold: true,
+        limits: Limits::default(),
     };
     assert!(Proxy::new(settings("http://10.77.0.100:30001")).is_ok());
     assert!(Proxy::new(settings("http://10.77.0.100:30001/")).is_ok());

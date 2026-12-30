@@ -129,7 +129,8 @@ fn the_cost_of_strict_mode_is_the_wait_for_a_reply_before_the_fault() {
     history(&repo, "r-0002", &[("write", "ok", -4_000_000, -2_150_000)]);
     report(&repo, false).unwrap();
     let readme = read(&repo, README);
-    let slower = "Strict mode makes replies slower, because each one waits for a snapshot. Before the fault, \
+    let slower = "Strict mode makes replies a little slower, because writes go through a proxy, one at a time. Before \
+                  the fault, \
                   a write was confirmed after 741 ms (median) and \
                   [1.9 s](results/r-0002) (worst).";
     assert!(readme.contains(&format!("{slower}\n")), "no run without strict mode to compare with: {readme}");
@@ -203,10 +204,7 @@ fn failures_are_shown_not_hidden() {
     });
     report(&repo, false).unwrap();
     let readme = read(&repo, README);
-    assert!(
-        readme.contains("snapshot of the new copy covers it. None was in [`r-0003`](results/r-0003).\n"),
-        "{readme}"
-    );
+    assert!(readme.contains("Only then does it answer clients. None was in [`r-0003`](results/r-0003).\n"), "{readme}");
 }
 
 /// The longest name there is still has a space after it.

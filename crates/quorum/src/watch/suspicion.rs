@@ -5,6 +5,8 @@ use jiff::{SignedDuration, Timestamp};
 
 /// What Lifeline writes when virtax first calls a worker dead. It acts 2 seconds later.
 pub const RAISED: &str = "suspected: virtax reports the worker as dead";
+/// What it writes when it has noticed that itself, which is mostly long before virtax does. It acts at once.
+pub const NOTICED: &str = "suspected: the worker does not answer Lifeline";
 /// What it writes when the worker is alive again before that.
 pub const DROPPED: &str = "false alarm: the worker is alive";
 /// What it writes when it sees that later. That can still be the very look at which it would have acted.
@@ -28,7 +30,7 @@ pub fn last(log: &str, worker: &str) -> Option<Suspicion> {
     let about = format!("worker=\"{worker}\"");
     let (mut last, mut since) = (None, None);
     for line in log.lines().filter(|line| line.contains(&about)) {
-        if line.contains(RAISED) {
+        if line.contains(RAISED) || line.contains(NOTICED) {
             (last, since) = (Some(Suspicion::Raised), time(line));
         } else if line.contains(DROPPED) {
             last = Some(Suspicion::Dropped);

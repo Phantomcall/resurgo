@@ -30,7 +30,7 @@ pub struct Limits {
     pub host_bytes: u64,
     /// What has to be free in the shared storage. When that is full, machines freeze.
     pub pool_bytes: u64,
-    /// The same for strict mode, which fills about 16 GiB of it a minute.
+    /// The same for strict mode, which can fill about 16 GiB of it a minute when the clients never pause.
     pub strict_pool_bytes: u64,
 }
 

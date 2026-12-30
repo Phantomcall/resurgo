@@ -7,7 +7,7 @@ use anyhow::{Context, Result, anyhow};
 use crate::cluster::{Cluster, Failure, PROTECT, Phase, Point};
 use crate::config::Config;
 use crate::journal::{Journal, Recovery};
-use crate::recover::usable;
+use crate::recover::{usable, without_left_behind};
 use crate::room;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -78,7 +78,8 @@ impl Status {
         let ask = |what: &'static str| move |why: Failure| anyhow!("{why}").context(what);
         // At once: the status API reads this five times a second, and gives each read less than a second.
         let (machines, workers) = tokio::join!(cluster.machines(), cluster.workers());
-        let machines = machines.map_err(ask("cannot list the machines"))?;
+        let mut machines = machines.map_err(ask("cannot list the machines"))?;
+        without_left_behind(&mut machines, latest.values().copied());
         let workers = workers.map_err(ask("cannot list the workers"))?;
         let protected: Vec<_> = machines.iter().filter(|machine| machine.is_protected()).collect();
         // As in `Engine::snapshot`: one that cannot be protected counts too.

@@ -1,5 +1,5 @@
-//! Runs the strict proxy, which is tested too, as its own program. In strict mode the clients write through it, and it
-//! holds each reply until Lifeline says that a snapshot covers it.
+//! Runs the strict proxy, which is tested too, as its own program. In strict mode the clients write through it. It
+//! remembers what came after the last snapshots, and tells a new copy all of that again.
 
 use std::net::SocketAddr;
 use std::path::PathBuf;

@@ -18,6 +18,7 @@ use crate::power::Power;
 use crate::recover::{self, Context};
 use crate::room;
 use crate::snapshots::{self, Restarted};
+use crate::watch;
 
 const LOOK_EVERY: Duration = Duration::from_millis(500);
 const LOOK_LIMIT: Duration = Duration::from_secs(3);
@@ -56,11 +57,18 @@ pub struct Engine<C, P> {
     snapshots: BTreeMap<String, (String, bool, JoinHandle<Restarted>)>,
     warned: BTreeSet<String>,
     no_room: room::Watch,
+    /// Asks each worker's server whether it is there, by the worker's name, with its address.
+    eyes: BTreeMap<String, (String, JoinHandle<()>)>,
+    /// Removes what recoveries left behind, by the machine's id.
+    tidying: BTreeMap<String, JoinHandle<()>>,
 }
 
 impl<C, P> Drop for Engine<C, P> {
     fn drop(&mut self) {
         for (.., task) in self.snapshots.values() {
+            task.abort();
+        }
+        for task in self.eyes.values().map(|(_, task)| task).chain(self.tidying.values()) {
             task.abort();
         }
     }
@@ -77,6 +85,8 @@ impl<C: Cluster, P: Power> Engine<C, P> {
             snapshots: BTreeMap::new(),
             warned: BTreeSet::new(),
             no_room: room::Watch::default(),
+            eyes: BTreeMap::new(),
+            tidying: BTreeMap::new(),
             context,
         };
         for recovery in engine.context.journal.load()? {
@@ -103,8 +113,12 @@ impl<C: Cluster, P: Power> Engine<C, P> {
         let mut ticks = tokio::time::interval(LOOK_EVERY);
         ticks.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
         let mut unseen = 0;
+        let context = self.context.clone();
         loop {
-            ticks.tick().await;
+            tokio::select! {
+                _ = ticks.tick() => {}
+                () = context.watch.found.notified() => {}
+            }
             match self.look().await {
                 Ok(()) => {
                     if unseen > 1 {
@@ -138,11 +152,15 @@ impl<C: Cluster, P: Power> Engine<C, P> {
         self.restarted().await;
 
         let cluster = &self.context.cluster;
-        let both = async { tokio::try_join!(cluster.workers(), cluster.machines()) };
-        let (workers, machines) = tokio::time::timeout(LOOK_LIMIT, both)
+        let both = async { tokio::try_join!(self.context.workers(), cluster.machines()) };
+        let (workers, mut machines) = tokio::time::timeout(LOOK_LIMIT, both)
             .await
             .map_err(|_| "no answer in time".to_owned())?
             .map_err(|failure| failure.to_string())?;
+
+        self.watch(&workers);
+        self.tidy_up(&machines);
+        recover::without_left_behind(&mut machines, self.latest.values());
 
         let dead = self.detector.look(Instant::now(), &workers);
         self.forgive(&workers, &machines);
@@ -161,6 +179,43 @@ impl<C: Cluster, P: Power> Engine<C, P> {
         let labelled: Vec<_> = machines.iter().filter(|machine| machine.is_protected()).collect();
         self.snapshot(&workers, &protected, &labelled).await;
         Ok(())
+    }
+
+    /// Keeps an eye on every worker's server.
+    fn watch(&mut self, workers: &[Worker]) {
+        self.eyes.retain(|name, (address, task)| {
+            let same = workers.iter().any(|one| one.name == *name && one.address.as_ref() == Some(address));
+            if !same {
+                task.abort();
+            }
+            same
+        });
+        for worker in workers {
+            let Some(address) = worker.address.clone().filter(|_| !self.eyes.contains_key(&worker.name)) else {
+                continue;
+            };
+            let task = tokio::spawn(watch::follow(self.context.clone(), worker.name.clone(), address.clone()));
+            self.eyes.insert(worker.name.clone(), (address, task));
+        }
+    }
+
+    /// Removes the records of old copies, once virtax lets them go.
+    fn tidy_up(&mut self, machines: &[Machine]) {
+        for last in self.latest.values_mut().filter(|last| last.left_behind && !last.is_running()) {
+            let id = &last.old.id;
+            if machines.iter().any(|machine| machine.id == *id) {
+                self.tidying.entry(id.clone()).or_insert_with(|| {
+                    let (context, id) = (self.context.clone(), id.clone());
+                    tokio::spawn(async move { drop(recover::remove(&context.cluster, &id).await) })
+                });
+                continue;
+            }
+            self.tidying.remove(id);
+            last.left_behind = false;
+            if let Err(error) = self.context.journal.save(last) {
+                tracing::error!("ALERT: {error:#}");
+            }
+        }
     }
 
     /// Notes the machines that started again without their memory. Until a person decides, they get no new snapshots,
@@ -403,6 +458,9 @@ pub fn new_recovery<C, P>(
         new_machine: None,
         may_retry: false,
         retired: false,
+        left_behind: false,
+        snapshot: None,
+        heard: None,
         refused: false,
         called_off: false,
         cuts: BTreeMap::new(),

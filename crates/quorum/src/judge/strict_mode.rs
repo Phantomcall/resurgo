@@ -4,7 +4,7 @@ use super::answers;
 use super::verdict::{Verdict, count};
 use super::writes::{NO_LOG, Write};
 use crate::evidence::Evidence;
-use crate::history::Answer;
+use crate::history::{Answer, Call};
 
 pub(super) fn check(evidence: &Evidence, writes: Option<&[Write]>) -> Verdict {
     if !evidence.strict {
@@ -30,11 +30,18 @@ pub(super) fn check(evidence: &Evidence, writes: Option<&[Write]>) -> Verdict {
             "It is not known when the restored snapshot began, so nothing shows that a write was at risk.",
         );
     };
-    // A proxy that answers too early is only found out by a write that the snapshot may not hold. A good proxy never
-    // confirms such a write while the old copy runs, so an unknown one counts too. A failed one never reached it.
-    let reached = evidence.calls.iter().filter(|call| call.answer != Answer::Failed);
-    let risky = snapshot..answers::old_until_ns(evidence);
-    let at_risk = reached.filter(|call| risky.contains(&call.start_ns)).count() as u64;
+    // A bad proxy is only found out by a write that the snapshot may not hold. One that catches up has confirmed such
+    // writes while the old copy ran. One that holds replies never does, so there an unknown one counts. A failed one never
+    // reached the old copy, and neither did one that had to wait for the new copy.
+    let old_until = answers::old_until_ns(evidence);
+    let reached = |call: &&Call| match call.answer {
+        Answer::Confirmed { .. } => call.end_ns < old_until,
+        Answer::Unknown => true,
+        Answer::Failed => false,
+    };
+    let risky = snapshot..old_until;
+    let sent = evidence.calls.iter().filter(|call| risky.contains(&call.start_ns));
+    let at_risk = sent.filter(reached).count() as u64;
     if at_risk == 0 {
         return Verdict::not_run(
             "No write reached the old copy after the restored snapshot began, so none was at risk.",

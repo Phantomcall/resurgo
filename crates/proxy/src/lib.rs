@@ -1,39 +1,32 @@
-//! The strict mode proxy (B7 in the PRD). It sits between the clients and the protected service, and holds each reply
-//! until a snapshot that covers it is ready in shared storage. Then no client is told "saved" about a write that a
-//! power cut could still take away.
+//! The strict mode proxy (B7 in the PRD). It sits between the clients and the protected service, on another server than
+//! the one that may die, and keeps strict mode's promise: no write that a client was told is saved is ever lost.
 //!
-//! It listens twice:
+//! It can do that in two ways:
 //!
-//! - **For clients**, on any path. Each request goes to the service, and the reply is held. Reads are held too,
-//!   because a read could show a write that is about to be lost.
-//! - **For Lifeline**, the calls of section 8: `GET /v1/waiting`, `POST /v1/snapshot/{n}/starting`,
-//!   `POST /v1/snapshot/{n}/ready` and `POST /v1/recovered`. The rules are in [`holds`].
+//! - **By catching up** ([`catch_up`]), which is what it does unless told otherwise. It remembers every write since the
+//!   last snapshots and tells a new copy all of it again. Answers go out at once, and clients stay connected.
+//! - **By holding** ([`holds`]), for a service that does not give the same answers to the same writes. It holds each
+//!   reply until a snapshot that covers it is ready, and drops those that a recovery overtook.
 //!
-//! A client whose reply is dropped gets a 503, and one whose request never reached the service a 502. Neither is a
-//! confirmation, so the client retries with the same seq, and the service ignores the repeat.
+//! It listens twice: for clients, on any path, and for Lifeline, with the calls of section 8.
 
+pub mod catch_up;
 pub mod holds;
+pub mod service;
 
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::Arc;
 use std::time::Duration;
 
-use anyhow::{Context, Result};
+use anyhow::Result;
 use axum::Router;
-use axum::body::{Body, to_bytes};
 use axum::extract::{Path, Request, State};
-use axum::http::{HeaderMap, HeaderName, StatusCode, Uri, header};
+use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
-use http_body_util::{BodyExt, Full};
-use hyper::body::Bytes;
-use hyper_util::client::legacy::Client;
-use hyper_util::client::legacy::connect::HttpConnector;
-use hyper_util::rt::TokioExecutor;
 
+pub use catch_up::{CatchUp, Limits};
 pub use holds::{Holds, Verdict};
-
-/// The largest request or reply that passes. The demo service's whole log fits many times over.
-const LARGEST: usize = 64 << 20;
+use service::{Kept, Service, Silence, refuse, uncertain};
 
 #[derive(Clone, Debug)]
 pub struct Settings {
@@ -41,40 +34,43 @@ pub struct Settings {
     pub target: String,
     /// How long the service may take to answer.
     pub service_timeout: Duration,
-    /// How long a reply may wait for a snapshot before it is dropped. Lifeline normally takes one within a second.
-    pub hold_limit: Duration,
+    /// Hold every reply until a snapshot covers it, instead of catching up.
+    pub hold: bool,
+    pub limits: Limits,
+}
+
+/// How it keeps the promise.
+enum Way {
+    CatchUp(CatchUp),
+    Hold(Arc<Holds>),
 }
 
 pub struct Proxy {
-    settings: Settings,
-    /// `http://host:port`, with no path: each request's own path is added to it.
-    origin: String,
-    holds: Arc<Holds>,
-    /// Replaced at each `recovered`: connections to the old server may never answer.
-    http: Mutex<Client<HttpConnector, Full<Bytes>>>,
-}
-
-fn connections() -> Client<HttpConnector, Full<Bytes>> {
-    Client::builder(TokioExecutor::new()).build_http()
+    service: Arc<Service>,
+    /// How long a client may wait. A recovery normally takes a few seconds.
+    patience: Duration,
+    way: Way,
 }
 
 impl Proxy {
+    /// Needs a Tokio runtime.
     pub fn new(settings: Settings) -> Result<Arc<Self>> {
-        let address = settings.target.trim_end_matches('/');
-        let target: Uri = address.parse().with_context(|| format!("{address} is not an address"))?;
-        anyhow::ensure!(target.scheme_str() == Some("http"), "the service's address has to start with http://");
-        anyhow::ensure!(target.authority().is_some(), "the service's address needs a host and port");
-        anyhow::ensure!(
-            matches!(target.path(), "" | "/") && target.query().is_none(),
-            "the service's address can't have a path: give only http://host:port"
-        );
-        let authority = target.authority().expect("checked above");
-        let origin = format!("http://{authority}");
-        Ok(Arc::new(Self { settings, origin, holds: Holds::new(), http: Mutex::new(connections()) }))
+        let service = Arc::new(Service::new(&settings.target, settings.service_timeout)?);
+        let patience = settings.limits.patience;
+        let way = if settings.hold {
+            Way::Hold(Holds::new())
+        } else {
+            Way::CatchUp(CatchUp::start(service.clone(), settings.limits))
+        };
+        Ok(Arc::new(Self { service, patience, way }))
     }
 
-    pub fn holds(&self) -> &Arc<Holds> {
-        &self.holds
+    /// What is held, when it holds.
+    pub fn holds(&self) -> Option<&Arc<Holds>> {
+        match &self.way {
+            Way::Hold(holds) => Some(holds),
+            Way::CatchUp(_) => None,
+        }
     }
 
     /// Where clients connect.
@@ -86,100 +82,47 @@ impl Proxy {
     pub fn control(self: Arc<Self>) -> Router {
         Router::new()
             .route("/v1/waiting", get(waiting))
+            .route("/v1/covered", get(covered))
             .route("/v1/snapshot/{number}/{what}", post(snapshot))
+            .route("/v1/recovering/{copy}", post(recovering))
+            .route("/v1/recovered/{copy}/{snapshot}", post(caught_up))
             .route("/v1/recovered", post(recovered))
             .with_state(self)
     }
 }
 
-/// Headers that belong to one connection, not to the request or reply.
-fn hop_by_hop(name: &HeaderName) -> bool {
-    [
-        header::CONNECTION,
-        header::HOST,
-        header::CONTENT_LENGTH,
-        header::TRANSFER_ENCODING,
-        header::TE,
-        header::TRAILER,
-        header::UPGRADE,
-        header::PROXY_AUTHORIZATION,
-        header::PROXY_AUTHENTICATE,
-    ]
-    .contains(name)
-        || name.as_str() == "keep-alive"
-}
+const REPLACED: &str = "another copy of the service took over. Retry with the same seq";
 
-fn copy(from: &HeaderMap, to: &mut HeaderMap) {
-    for (name, value) in from.iter().filter(|(name, _)| !hop_by_hop(name)) {
-        to.append(name, value.clone());
+async fn forward(State(proxy): State<Arc<Proxy>>, request: Request) -> Response {
+    let request = match Kept::read(request).await {
+        Ok(request) => request,
+        Err(refused) => return refused,
+    };
+    match &proxy.way {
+        Way::CatchUp(log) => log.answer(request).await,
+        Way::Hold(holds) => held(&proxy, holds, request).await,
     }
 }
 
-fn refuse(code: StatusCode, why: &str) -> Response {
-    (code, format!("{why}\n")).into_response()
-}
-
-async fn forward(State(proxy): State<Arc<Proxy>>, request: Request) -> Response {
-    let (parts, body) = request.into_parts();
-    let Ok(body) = to_bytes(body, LARGEST).await else {
-        return refuse(StatusCode::PAYLOAD_TOO_LARGE, "the request is too large or was cut off");
-    };
-    let path = parts.uri.path_and_query().map_or("/", |path| path.as_str());
-    let mut upstream = hyper::Request::builder().method(parts.method.clone()).uri(format!("{}{path}", proxy.origin));
-    copy(&parts.headers, upstream.headers_mut().expect("the request builder has no error yet"));
-    let Ok(upstream) = upstream.body(Full::new(body)) else {
-        return refuse(StatusCode::BAD_REQUEST, "this request can't be passed on");
-    };
-
+/// Asks the service, and holds its reply until a snapshot covers it.
+async fn held(proxy: &Proxy, holds: &Arc<Holds>, request: Kept) -> Response {
     // A recovery after this moment makes the reply suspect: it may come from the old copy.
-    let generation = proxy.holds.generation();
-    let http = proxy.http.lock().unwrap_or_else(PoisonError::into_inner).clone();
-    let asked = async {
-        let answer = http.request(upstream).await?;
-        let (parts, body) = answer.into_parts();
-        let body = body.collect().await?.to_bytes();
-        Ok::<_, Box<dyn std::error::Error + Send + Sync>>((parts, body))
+    let generation = holds.generation();
+    let answer = tokio::select! {
+        answer = proxy.service.ask(&request) => answer,
+        // The old server may never answer, and its reply would be dropped anyway.
+        () = holds.replaced(generation) => return refuse(StatusCode::SERVICE_UNAVAILABLE, REPLACED),
     };
-    let asked = async {
-        tokio::select! {
-            answer = tokio::time::timeout(proxy.settings.service_timeout, asked) => Some(answer),
-            // The old server may never answer, and its reply would be dropped anyway.
-            () = proxy.holds.replaced(generation) => None,
-        }
+    let reply = match answer {
+        Ok(reply) => reply,
+        Err(silence @ (Silence::NotSent | Silence::Broken | Silence::TooLate)) => return uncertain(silence),
     };
-    let Some(answer) = asked.await else {
-        return refuse(
-            StatusCode::SERVICE_UNAVAILABLE,
-            "another copy of the service took over. Retry with the same seq",
-        );
+    let Some(mut ticket) = holds.hold(generation) else {
+        return refuse(StatusCode::SERVICE_UNAVAILABLE, REPLACED);
     };
-    let (parts, body) = match answer {
-        Ok(Ok(answer)) => answer,
-        Ok(Err(error)) => {
-            tracing::debug!(%error, "the service could not be asked");
-            return refuse(StatusCode::BAD_GATEWAY, "the service could not be reached. Retry with the same seq");
-        }
-        Err(_) => {
-            return refuse(StatusCode::GATEWAY_TIMEOUT, "the service did not answer in time. Retry with the same seq");
-        }
-    };
-
-    let Some(mut ticket) = proxy.holds.hold(generation) else {
-        return refuse(
-            StatusCode::SERVICE_UNAVAILABLE,
-            "another copy of the service took over. Retry with the same seq",
-        );
-    };
-    match tokio::time::timeout(proxy.settings.hold_limit, ticket.verdict()).await {
-        Ok(Verdict::Release) => {
-            let mut reply = Response::new(Body::from(body));
-            *reply.status_mut() = parts.status;
-            copy(&parts.headers, reply.headers_mut());
-            reply
-        }
-        Ok(Verdict::Drop) => {
-            refuse(StatusCode::SERVICE_UNAVAILABLE, "another copy of the service took over. Retry with the same seq")
-        }
+    match tokio::time::timeout(proxy.patience, ticket.verdict()).await {
+        Ok(Verdict::Release) => reply.into(),
+        Ok(Verdict::Drop) => refuse(StatusCode::SERVICE_UNAVAILABLE, REPLACED),
         Err(_) => refuse(
             StatusCode::SERVICE_UNAVAILABLE,
             "no snapshot covered this reply in time, so it was not sent. Is Lifeline running? Retry with the same seq",
@@ -187,33 +130,92 @@ async fn forward(State(proxy): State<Arc<Proxy>>, request: Request) -> Response 
     }
 }
 
+/// Answers once the next snapshot should not wait for its turn.
 async fn waiting(State(proxy): State<Arc<Proxy>>) -> StatusCode {
-    proxy.holds.waiting().await;
+    match &proxy.way {
+        Way::CatchUp(log) => log.waiting().await,
+        Way::Hold(holds) => holds.waiting().await,
+    }
     StatusCode::OK
+}
+
+/// The snapshots that a new copy can catch up from, or `null` when this proxy holds replies instead.
+async fn covered(State(proxy): State<Arc<Proxy>>) -> Response {
+    let body = match &proxy.way {
+        Way::CatchUp(log) => format!("{:?}\n", log.covered().await),
+        Way::Hold(_) => "null\n".to_owned(),
+    };
+    ([("content-type", "application/json")], body).into_response()
 }
 
 async fn snapshot(State(proxy): State<Arc<Proxy>>, Path((number, what)): Path<(String, String)>) -> Response {
     let Ok(number) = number.parse::<u64>() else {
         return refuse(StatusCode::BAD_REQUEST, "the snapshot's number has to be a whole number");
     };
-    match what.as_str() {
-        "starting" => {
-            proxy.holds.starting(number);
-            tracing::debug!(number, "snapshot starting");
+    match (&proxy.way, what.as_str()) {
+        (Way::CatchUp(log), "starting") => {
+            if !log.starting(number).await {
+                return refuse(StatusCode::CONFLICT, "a newer snapshot has begun, or another copy is taking over");
+            }
         }
-        "ready" => {
-            let released = proxy.holds.ready(number);
-            tracing::debug!(number, released, "snapshot ready");
+        (Way::CatchUp(log), "ready") => log.ready(number),
+        (Way::CatchUp(log), "failed") => log.failed(number),
+        (Way::Hold(holds), "starting") => holds.starting(number),
+        (Way::Hold(holds), "ready") => {
+            let released = holds.ready(number);
+            tracing::debug!(number, released, "replies released");
         }
-        _ => return refuse(StatusCode::NOT_FOUND, "use /starting or /ready"),
+        // The next snapshot covers what this one should have.
+        (Way::Hold(_), "failed") => {}
+        _ => return refuse(StatusCode::NOT_FOUND, "use /starting, /ready or /failed"),
     }
+    tracing::debug!(number, "snapshot {what}");
     StatusCode::NO_CONTENT.into_response()
 }
 
-async fn recovered(State(proxy): State<Arc<Proxy>>) -> StatusCode {
-    // Before the held replies are dropped, so that a request sent after that uses a new connection.
-    *proxy.http.lock().unwrap_or_else(PoisonError::into_inner) = connections();
-    let dropped = proxy.holds.recovered();
-    tracing::info!(dropped, "another copy may have taken over: dropped every held reply");
+/// Lifeline is about to lead the public port to another copy.
+async fn recovering(State(proxy): State<Arc<Proxy>>, Path(copy): Path<String>) -> StatusCode {
+    if let Way::CatchUp(log) = &proxy.way {
+        log.recovering(&copy).await;
+    }
     StatusCode::NO_CONTENT
+}
+
+/// The public port leads to that copy. Answers once it has caught up, with what it heard again.
+async fn caught_up(State(proxy): State<Arc<Proxy>>, Path((copy, snapshot)): Path<(String, String)>) -> Response {
+    let log = match &proxy.way {
+        Way::CatchUp(log) => log,
+        Way::Hold(holds) => {
+            drop_held(&proxy, holds);
+            return ([("content-type", "application/json")], "null\n").into_response();
+        }
+    };
+    let snapshot = match snapshot.parse() {
+        Ok(number) => Some(number),
+        Err(_) if snapshot == "none" => None,
+        Err(_) => return refuse(StatusCode::BAD_REQUEST, "the snapshot has to be a whole number, or none"),
+    };
+    match log.recovered(&copy, snapshot).await {
+        Ok(heard) => {
+            let body = format!("{{\"writes\":{},\"differed\":{}}}\n", heard.writes, heard.differed);
+            ([("content-type", "application/json")], body).into_response()
+        }
+        Err(why) => refuse(StatusCode::CONFLICT, &why),
+    }
+}
+
+/// A Lifeline that has just started does not know whether another copy took over before. Held replies may then be of
+/// the old one. The log knows by itself.
+async fn recovered(State(proxy): State<Arc<Proxy>>) -> StatusCode {
+    if let Way::Hold(holds) = &proxy.way {
+        drop_held(&proxy, holds);
+    }
+    StatusCode::NO_CONTENT
+}
+
+fn drop_held(proxy: &Proxy, holds: &Holds) {
+    // Before the held replies are dropped, so that a request sent after that uses a new connection.
+    proxy.service.renew();
+    let dropped = holds.recovered();
+    tracing::info!(dropped, "another copy may have taken over: dropped every held reply");
 }
