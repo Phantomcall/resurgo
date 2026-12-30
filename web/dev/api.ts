@@ -1,7 +1,7 @@
 /**
  * A stand-in for Jason's status API, for building the control room before the real one exists.
  *
- *   npm run api            a power cut at its real speed, with Lifeline's times of 30 December (run r-20261230-152009), every 40 seconds
+ *   npm run api            a power cut at its real speed, with Lifeline's times of 30 December (run r-20261230-152009, in strict mode), every 40 seconds
  *   npm run api -- two     a slower one with two machines, from 26 December (run cut-085751), when only virtax said that a server is dead
  *   npm run api -- stuck   the power-off can't be confirmed, so nothing is restored
  *   npm run api -- broken  the machine doesn't start from its snapshot, so it is on no server until someone acts
@@ -79,7 +79,7 @@ const BOOTED = 10, NOTICED = 13;
 const CALM = 6;
 const SCENES = ["cut", "two", "stuck", "broken", "back", "restart", "both", "hand", "stopped", "twins", "blind", "calm", "empty", "many"] as const;
 type Scene = (typeof SCENES)[number];
-type Recovery = { id: string; machine: string; from: string; to: string | null; point: string | null; result: string; reason: string | null; may_retry: boolean; refused: boolean; called_off: boolean; restarted: boolean; steps: { step: string; at: string }[] };
+type Recovery = { id: string; machine: string; from: string; to: string | null; point: string | null; result: string; reason: string | null; may_retry: boolean; refused: boolean; called_off: boolean; restarted: boolean; heard?: { writes: number; differed: number }; steps: { step: string; at: string }[] };
 
 async function replay(scene: Scene) {
   const AGAIN = scene === "both" ? 80 : 40;
@@ -121,6 +121,7 @@ async function replay(scene: Scene) {
         id: `rec_${cut + n}`, machine: name, from: "worker-0", to: !has("choosing") ? null : scene === "both" && since(TOO.chosen) ? "worker-0" : "worker-1",
         point: has("choosing") ? `pnt_${every(cut - 7000, now, cut)}` : null, result: has("done") ? "done" : gaveUp ? "failed" : "running",
         may_retry: alive, refused: false, called_off: alive, restarted: false,
+        ...(scene === "cut" && has("done") ? { heard: { writes: 191, differed: 0 } } : {}),
         reason: alive ? "worker-0 is alive again, so its power was not cut and nothing was restored" : !gaveUp ? null
           : scene === "broken" ? `the machine did not start from pnt_${every(cut - 7000, now, cut)}: the snapshot is damaged`
           : "cannot confirm that worker-0 is off, so nothing was restored: `scripts/power off worker-0` failed (exit status: 1): ",
@@ -143,7 +144,7 @@ async function replay(scene: Scene) {
       const at = !breaks ? every(began - 3000, now) : returned && now > cut + 14_000 ? every(cut + 14_000, now) : done && now > cut + back ? every(cut + back, now) : every(cut - 7000, now, cut);
       // The old copy's record is gone, and the new copy isn't there yet.
       const nowhere = r?.steps.at(-1)?.step === "restoring";
-      return machine(name, moved ? (scene === "both" ? "worker-0" : "worker-1") : nowhere ? null : "worker-0", at, { state: r?.result === "failed" ? (returned ? "protected" : "failed") : r?.result === "running" ? "recovering" : "protected" });
+      return machine(name, moved ? (scene === "both" ? "worker-0" : "worker-1") : nowhere ? null : "worker-0", at, { strict: scene === "cut", state: r?.result === "failed" ? (returned ? "protected" : "failed") : r?.result === "running" ? "recovering" : "protected" });
     });
     const stopped = scene === "stopped" && now >= cut && now < cut + 20_000;
     if (scene === "stopped") {

@@ -39,12 +39,12 @@ We built Resurgo for the virtax holiday hackathon in December 2026. This is what
 | Part | State |
 |---|---|
 | Test cluster scripts | Working. [One command](#build-the-test-cluster) builds the cluster and tests it with a power cut. |
-| Lifeline | Working on the test cluster. On 30 December, [a machine answered again](results/manual-2026-12-30-catch-up/README.md) 1.0 to 1.3 s after each of five power cuts, and 3.6 to 3.9 s after each of four network cuts. See also [its first tests](results/manual-2026-12-26-lifeline/README.md), and [the bugs we found after them, acted out before and after the fix](results/manual-2026-12-26-restore-fixes/README.md). |
+| Lifeline | Working on the test cluster. On 30 December, [a machine answered again](results/manual-2026-12-30-catch-up/README.md) 1.0 to 1.3 s after each of six power cuts, and 3.6 to 3.9 s after each of four network cuts. See also [its first tests](results/manual-2026-12-26-lifeline/README.md), and [the bugs we found after them, acted out before and after the fix](results/manual-2026-12-26-restore-fixes/README.md). |
 | Strict mode | Working on the test cluster. In [six runs with all three faults](results/manual-2026-12-30-catch-up/README.md), 0 of 16,344 confirmed writes were lost. After a power cut, a write was confirmed again after 1.3 to 2.5 s. Its first version, which is now [`--hold`](crates/proxy/README.md#when-to-use---hold), lost 0 of 14,493 in twenty power cuts, [ten](results/manual-2026-12-27-gate-4/README.md) and [ten more](crates/quorum/README.md#what-we-found-out). |
 | Demo service and load clients | Working. The service stores numbered writes, and the clients send them and record every answer. See [the service](crates/kv-demo/README.md) and [the clients](crates/load/README.md). |
 | Report generator | Working |
 | Control room | Working on live, recorded and sample data. [The status API](crates/api/README.md) that it reads takes its answers from Lifeline and virtax, and was watched during [two real power cuts](crates/api/README.md#live). |
-| Quorum | Working for all three faults: a power cut, a network cut and a frozen worker program. [It makes whole runs](crates/quorum/README.md) on the test cluster, judges them, saves them, and can repeat a saved one. `quorum demo` [shows one live](crates/quorum/README.md#what-a-demo-looks-like). In [ten harder runs](results/manual-harder-cases/README.md), a second thing failed in the middle of the recovery. There was never a second copy. One of the ten is saved as failed, because of a mistake in Quorum itself. |
+| Quorum | Working for all three faults: a power cut, a network cut and a frozen worker program. [It makes whole runs](crates/quorum/README.md) on the test cluster, judges them, saves them, and can repeat a saved one. `quorum demo` [shows one live](crates/quorum/README.md#what-a-demo-looks-like). In [fourteen harder runs](results/manual-harder-cases/README.md), a second thing failed in the middle of the recovery. There was never a second copy. One of the fourteen is saved as failed, because of a mistake in Quorum itself. |
 
 ## What it promises
 
@@ -58,12 +58,12 @@ Quorum checks each promise on every run that it applies to.
 | 4. Automatic return | The service answers again without human help, within 30 seconds of the failure. |
 | 5. Strict mode | No confirmed write is ever lost when a worker dies. |
 
-In normal mode, work done since the last snapshot is lost. After a power cut or a network cut, that was 0.6 to 5.2 s in our fourteen runs. If only virtax's program stops, the old copy goes on until Lifeline turns its worker off, and [13 to 19 s were lost in our five runs](crates/quorum/README.md#what-we-found-out). The same can happen if a lost network is back just before the power-off: [15 s were lost in one such run](results/manual-harder-cases/README.md). Strict mode closes that gap: [a small proxy](crates/proxy/README.md) remembers every write since the last few snapshots, and tells the new copy all of them again before anybody else reaches it.
+In normal mode, work done since the last snapshot is lost. After a power cut or a network cut, that was 0.6 to 5.2 s in our fifteen runs. If only virtax's program stops, the old copy goes on until Lifeline turns its worker off, and [13 to 19 s were lost in our five runs](crates/quorum/README.md#what-we-found-out). The same can happen if a lost network is back just before the power-off: [15 s were lost in one such run](results/manual-harder-cases/README.md). Strict mode closes that gap: [a small proxy](crates/proxy/README.md) remembers every write since the last few snapshots, and tells the new copy all of them again before anybody else reaches it.
 
 ## Results
 
 <!-- results: written by `cargo run -p resurgo-report`, don't edit by hand -->
-No counted runs yet. Only runs made after the code freeze (31 December 2026, 19:00 UTC) count. 40 runs made before it are in `results/`.
+No counted runs yet. Only runs made after the code freeze (31 December 2026, 19:00 UTC) count. 41 runs made before it are in `results/`.
 <!-- end of results -->
 
 Every number in this section comes from a saved run in [`results/`](results/). Failed runs are listed. We don't remove them, and we don't repeat them.

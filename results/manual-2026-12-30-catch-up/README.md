@@ -4,7 +4,7 @@ Two things changed today. Lifeline now asks each server and its power switch its
 
 These are Quorum's first runs with that code, on our second test cluster with virtax 0.1.23. All times are in UTC. They are **not** Resurgo's final results: they are from before the code freeze, so the report shows them but doesn't count them.
 
-**All ten runs passed, and in the six strict ones none of 16,344 confirmed writes was lost.**
+**All eleven runs passed, and in the six strict ones none of 16,344 confirmed writes was lost.**
 
 | Run | Fault | Service back after | A write confirmed after | Confirmed work lost |
 |---|---|---|---|---|
@@ -18,6 +18,7 @@ These are Quorum's first runs with that code, on our second test cluster with vi
 | [`r-20261230-152136`](../r-20261230-152136/summary.json) | Power cut | 1.2 s | 1.1 s | 4.7 s |
 | [`r-20261230-152250`](../r-20261230-152250/summary.json) | Network cut, strict | 3.6 s | 3.9 s | none of 2,676 |
 | [`r-20261230-152417`](../r-20261230-152417/summary.json) | Network cut | 3.8 s | 4.0 s | 2.1 s |
+| [`r-20261230-154001`](../r-20261230-154001/summary.json) | Power cut | 1.2 s | 1.2 s | 2.8 s |
 
 - **The first five led to a fix.** The proxy tried the new copy for a whole second before it asked again, so a write was confirmed about a second later than it had to be. Since the sixth run it tries for 0.2 s.
 - **A paused program takes as long as before.** The server and its machines still answer, so only virtax can tell that something is wrong, and that takes it 8 to 15 seconds. The old copy goes on until Lifeline cuts the power, so the service is only away for a moment at the end.

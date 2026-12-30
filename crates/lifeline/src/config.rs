@@ -118,8 +118,10 @@ mod tests {
         assert!(with("5s").is_err());
         assert_eq!(Config::parse(good).unwrap().silent_after, Duration::from_secs(3));
         assert!(Config::parse(&good.replace("silent_after    = \"3s\"", "silent_after = \"500ms\"")).is_err());
-        let asks_on = |port| Config::parse(&format!("watch_port = {port}\n{good}"));
-        assert_eq!((Config::parse(good).unwrap().watch_port, asks_on(7).unwrap().watch_port), (9, 7));
+        let line = "watch_port      = 9\n";
+        assert_eq!(Config::parse(&good.replace(line, "")).unwrap().watch_port, 9);
+        let asks_on = |port| Config::parse(&good.replace(line, &format!("watch_port = {port}\n")));
+        assert_eq!(asks_on(7).unwrap().watch_port, 7);
         assert!(asks_on(22).is_err());
     }
 }

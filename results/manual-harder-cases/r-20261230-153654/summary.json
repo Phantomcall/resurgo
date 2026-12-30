@@ -1,0 +1,30 @@
+{
+  "run": "r-20261230-153654",
+  "fault": "network",
+  "then": "old-worker-returns",
+  "strict": false,
+  "seed": 941248,
+  "commit": "952b069ee122",
+  "fault_at": "2026-12-30T15:37:26.196353545Z",
+  "first_good_answer_ms": 1937,
+  "first_confirmed_write_ms": 2017,
+  "data_lost_ms": 0,
+  "writes_confirmed": 1925,
+  "promises": {
+    "1": "pass",
+    "2": "pass",
+    "3": "pass",
+    "4": "pass",
+    "5": "not_run"
+  },
+  "reasons": {
+    "1": "Nothing was restored. All 1925 confirmed writes are there, and the memory was kept.",
+    "2": "1925 writes of the old copy survived, each with all the earlier ones of its client.",
+    "3": "Nothing was restored, and the old copy is the only one. It has all 1614 writes confirmed after the fault.",
+    "4": "The first good answer came 2.0 s after the fault.",
+    "5": "Strict mode was off."
+  },
+  "strange": [],
+  "recovery": null,
+  "result": "pass"
+}
