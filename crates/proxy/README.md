@@ -1,6 +1,6 @@
 # Strict mode proxy
 
-Holds every reply of the protected service until a ready snapshot covers it (B7 in the PRD). Then no client is told "saved" about a write that a power cut could still take away. Jason owns it.
+Keeps strict mode's promise: no write that a client was told is saved is ever lost, even when the server dies a moment later (B7 in the PRD). It sits between the clients and the protected service, and doesn't run on a server that may die. Jason owns it.
 
 ```bash
 cargo run --release -p resurgo-proxy -- --target 10.77.0.100:30001
@@ -14,43 +14,71 @@ Run it on the host, next to Lifeline, which calls it on `127.0.0.1:7700`. Set `s
 | `--listen` | `0.0.0.0:7701` | Where clients connect |
 | `--control` | `127.0.0.1:7700` | Where Lifeline connects: `proxy` in `resurgo.toml` |
 | `--service-timeout` | `10s` | How long the service may take to answer |
-| `--hold-limit` | `120s` | How long a reply may wait for a snapshot before it is dropped |
+| `--patience` | `120s` | How long a client may wait for its answer. Longer than a recovery. |
+| `--hold` | off | Hold each reply until a snapshot covers it, instead of catching up. [When you need that](#when-to-use---hold). |
 
-## The rules
+## How it catches up
 
-1. A request goes to the service, and its reply is held. Reads are held too, because a read could show a write that is about to be lost.
-2. `POST /v1/snapshot/{n}/starting` gives the number n to every held reply that has none. Those writes were made before snapshot n began, so it covers them. A reply that arrives after this call gets no number from it, even if its request was sent earlier. A number that isn't higher than the newest since the last `recovered` is ignored: Lifeline gives up on a call after 1 s, so an old `starting` can arrive after a newer one.
-3. `POST /v1/snapshot/{n}/ready` releases every reply numbered n or lower. A later snapshot covers everything an earlier one did, so a reply whose snapshot failed goes out with the next one. A reply without a number is never released.
-4. `POST /v1/recovered` drops every held reply. It also answers every request still with the service at once, and drops any reply to a request sent before the call, because it may come from the old copy. The old server doesn't close its connections after a power cut, so the proxy starts again with new ones.
-5. `GET /v1/waiting` answers once a reply is held that no snapshot covers yet. Lifeline then starts a snapshot at once instead of waiting 5 seconds.
+A snapshot is always a few seconds old. The proxy remembers every write since the last few of them. When a new copy starts from a snapshot, the proxy tells it all of those writes again, in the same order. So clients get their answers at once, and still nothing is lost.
 
-What a client gets when there is no confirmation:
+1. **Remembered first.** A write is noted before the service gets it. So whatever a client was told is in the log.
+2. **One at a time.** The next write goes out once the last one is answered. So there is only one order that the service can have seen, and it is the log's. Reads (`GET`, `HEAD`, `OPTIONS`, `TRACE`) change nothing and go side by side.
+3. **A snapshot falls between two writes.** While one is taken, no write is under way. So each write is either wholly in the snapshot or wholly after it, and none is carried out twice.
+4. **Nobody reaches the new copy before it has caught up.** Lifeline says so before it moves the public port.
+5. **Every answer is compared.** The new copy has to say what the old one said. If it doesn't, Lifeline raises an alert and says how many answers differ.
 
-| Answer | When | What the client does |
+A client whose request was under way when the server died keeps its connection, and gets the new copy's answer.
+
+The log is only in memory, and never larger than 256 MiB for one snapshot. After 2,000 writes, or half of that size, it asks Lifeline for the next snapshot early. If the proxy itself is started again, it lets nothing through before the next snapshot is ready.
+
+## When to use `--hold`
+
+Catching up needs a service that gives the same answers to the same writes. It must not put the time or a random number in an answer, and must not change by itself. If yours does, the proxy notices at the first recovery, but by then some clients know something that isn't true.
+
+With `--hold`, the proxy holds every reply, reads included, until a snapshot that covers it is ready. That works for any HTTP service and is slow: each reply waits for about half a second. After a recovery, it drops the replies that no snapshot covered, and those clients try again.
+
+## What Lifeline calls
+
+| Call | When | What the proxy does |
 |---|---|---|
-| 503 | Dropped by a recovery, or no snapshot covered it within `--hold-limit` | Retry with the same seq. The write may have happened. |
-| 502 | The service couldn't be reached | Retry with the same seq |
-| 504 | The service didn't answer within `--service-timeout` | Retry with the same seq. The write may have happened. |
+| `GET /v1/waiting` | All the time | Answers once the next snapshot shouldn't wait for its turn |
+| `POST /v1/snapshot/{n}/starting` | Before snapshot n | Lets no new write out, and answers once the last one is answered |
+| `POST /v1/snapshot/{n}/ready` | Once it is in shared storage | Lets writes out again, and forgets what no snapshot needs any more |
+| `POST /v1/snapshot/{n}/failed` | If it never will be | Lets writes out again |
+| `GET /v1/covered` | Before it picks a snapshot | Lists the snapshots that a new copy can catch up from. `null` with `--hold`. |
+| `POST /v1/recovering/{copy}` | Before the public port moves | Lets nobody reach the service |
+| `POST /v1/recovered/{copy}/{n}` | Once the port has moved | Tells the new copy everything after snapshot n again. Then it answers with `{"writes": …, "differed": …}` and lets everybody in. |
+| `POST /v1/recovered` | When Lifeline has started | Only with `--hold`: drops what it holds, because another copy may have taken over |
 
-The demo service ignores a repeated client and seq, so retrying is always safe. Held replies are kept only in memory. If the proxy stops, their clients get no confirmation and retry.
+`starting` never waits longer than 15 seconds for a slow write or a slow snapshot. Such a snapshot doesn't count. Each call can be repeated: a copy that has caught up isn't told anything twice.
+
+A client gets one of these when there is no confirmation. In each case the write may have happened, so it should send the same request again, with the same number:
+
+| Answer | When |
+|---|---|
+| 502 | The service couldn't be reached, or broke the connection off |
+| 503 | It took longer than `--patience`. With `--hold`, also: dropped by a recovery |
+| 504 | The service didn't answer within `--service-timeout` |
 
 ## Cost
 
-With the demo service, 8 load clients and a stand-in for Lifeline's calls with a 0.4 s snapshot: 12 writes a second and a median reply of 691 ms, against about 51,000 a second without the proxy. Each reply waits for a snapshot to begin and become ready. The real figures come from the final runs, and `resurgo-report` writes them into the [main README](../../README.md#results).
+Measured on 30 December on a laptop, with the demo service, clients that never pause, and a stand-in for the snapshots that takes 0.2 s:
 
-## On the cluster
+| Clients | Way | Writes a second | A client waits (median) | Longest |
+|---|---|---|---|---|
+| 8 | no proxy | 41,634 | 0.2 ms | 72 ms |
+| 8 | catching up | 3,673 | 1.3 ms | 195 ms |
+| 8 | `--hold` | 18 | 438 ms | 440 ms |
+| 100 | catching up | 3,669 | 17 ms | 227 ms |
+| 100 | `--hold` | 227 | 439 ms | 444 ms |
 
-David and Patrick ran it with Lifeline in strict mode on virtax 0.1.23. In 5 power cuts with 8 clients, 0 of 2,963 confirmed writes were lost, and writes were confirmed again 14.7 to 20.1 s after the cut.
-
-Before the proxy gave up the old server's connections at `recovered`, that took 21.3 to 24.8 s.
+A new copy heard 5,924 writes again in 0.44 s, and gave the same answer to each. The longest waits are writes that came during a snapshot.
 
 ## Tests
 
-`cargo test -p resurgo-proxy` checks the rules on their own and over real HTTP. Each of these mistakes was put in on purpose, and a test failed every time:
+`cargo test -p resurgo-proxy` plays both ways over real HTTP. The largest test tells 60 random stories: five clients write and read while servers die during writes, during snapshots, and while a new copy is still catching up. The service's answers depend on every write before them, so a write that is lost, repeated or out of place shows at once.
 
-- releasing a reply without a number, or with a newer number than the snapshot's;
-- holding a reply to a request sent before a recovery;
-- keeping held replies after a recovery;
-- taking the recovery count after the service answered instead of before the request was sent;
-- letting a `starting` that arrives late number newer replies;
-- waiting on the old server's connections after a recovery.
+We put these mistakes in on purpose, and a test failed every time:
+
+- **Catching up:** letting writes go on during a snapshot; noting a write only once it is answered; letting reads reach a copy that hasn't caught up; keeping the write under way for the old copy when a new one takes over; marking a snapshot while a write is under way; catching up twice; and forgetting too much.
+- **Holding:** releasing a reply without a number, or with a newer number than the snapshot's; holding a reply to a request sent before a recovery; keeping held replies after a recovery; counting the recovery after the service answered instead of before the request was sent; letting a `starting` that arrives late number newer replies; and waiting on the old server's connections after a recovery.

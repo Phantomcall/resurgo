@@ -32,7 +32,13 @@ It fits in 80 columns, and says the same without colour. Set `NO_COLOR=1` to tur
 - Protected machines need names that differ. Points are found by the machine's name, because its id changes in a recovery. Machines that share a name are not protected, and `status` says so.
 - If a worker's protected machines would not all fit on the other healthy workers, the log warns and `status` shows which would not come back. Snapshots go on. The warning also comes when there is no other healthy worker, so expect it after a recovery on two workers, until the dead one is back.
   - With three or more workers, a machine can still stay behind without a warning. The check places the largest machine first, but recoveries start in any order, so a smaller machine can take the only worker that had room for a larger one.
-- After it starts, or after it lost sight of the control server, Lifeline waits 15 seconds before it believes that a worker is dead. The worker may just not have reported yet.
+- **Lifeline watches the workers itself.** Virtax needs 8 to 15 seconds to call a worker dead. Lifeline connects to port 22 of each worker five times a second, and any reply counts, also a refusal.
+  - After half a second of silence, it asks the power switch. If that says `off`, there is no doubt, and the recovery starts at once.
+  - After `silent_after` (3 seconds by default, 1 at least), it treats the worker as dead: it cuts the power, makes sure of that, and only then restores.
+  - Silence only counts for a worker that has answered before, and only while another worker answers. If all are silent, the fault is Lifeline's own network, and nobody's power is cut.
+  - A worker that restarts is silent for longer than that. So its machines are restored elsewhere with their memory, and its power stays off until you turn it on.
+  - If a worker answers but virtax calls it dead, because only virtax's program there has stopped, Lifeline goes by virtax.
+- After it starts, or after it lost sight of the control server, Lifeline waits 15 seconds before it believes virtax that a worker is dead. The worker may just not have reported yet. What Lifeline sees itself needs no such wait.
 - While virtax cannot be reached, a recovery waits and then carries on. While every worker looks dead, no power is cut.
 - After a recovery that failed, no new snapshots are taken, because they would push out the good ones. `status` says why it failed and what to do.
 - `restore` also replaces a restored copy whose label was taken off. It refuses when that copy was renamed, or when another machine has the name but not the label.
@@ -56,13 +62,15 @@ It fits in 80 columns, and says the same without colour. Set `NO_COLOR=1` to tur
 
 ## Strict mode (L10)
 
-With `strict = true`, no client gets a reply before a snapshot covers it. A proxy holds the replies, and Lifeline tells it when each snapshot starts and is ready.
+With `strict = true`, no confirmed write is ever lost. [A proxy](../proxy/README.md) remembers every write since the last few snapshots, and tells a new copy all of them again. Lifeline tells the proxy when each snapshot starts and is ready, and when another copy takes over.
 
 - Lifeline calls the proxy at `proxy`, an optional setting in `resurgo.toml`. The default is `http://127.0.0.1:7700`.
-- It covers one protected machine, because the proxy's calls do not say which machine a snapshot is of. With more than one, Lifeline logs an ALERT and releases no reply, and `status` says so first.
-- If the proxy does not answer within a second, snapshots continue and no reply is released.
-- The newest point that released replies is saved in `state_dir/released.json`. While strict mode is on, no older point is restored. To restore one anyway, set `strict = false`. That loses confirmed writes.
-- It is slow. See the measurements in [results/](../../results/manual-2026-12-26-lifeline/README.md).
+- It covers one protected machine, because the proxy's calls do not say which machine a snapshot is of. With more than one, Lifeline logs an ALERT and tells the proxy of no snapshot, and `status` says so first.
+- Each snapshot has a number, which is also in the point's label `resurgo/snapshot`. Only a point that the proxy can catch up from is restored. If there is none, for example because the proxy was started again, the recovery stops with an alert, because going on would lose confirmed writes.
+- The recovery is `done` once the new copy has caught up. `heard` in its record says how many writes it was told again, and how many it answered differently. If any did, there is an ALERT: the service does not give the same answers to the same writes, so it needs the proxy's `--hold`.
+- If the proxy does not answer within 5 seconds, snapshots continue, but none counts for strict mode.
+- With `--hold`, the newest point that released replies is saved in `state_dir/released.json`, and no older point is restored.
+- `resurgo restore --point` goes back to an older moment on purpose. What came after it is then not told again.
 
 ## Tests
 

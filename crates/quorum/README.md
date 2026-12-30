@@ -32,7 +32,7 @@ Isaac owns it, together with [`scripts/`](../../scripts/README.md) (Q1 to Q8 in 
 ## One run
 
 1. **Prepare.** Both workers are healthy. The demo service runs, is protected, and has ready snapshots.
-2. **Load.** Clients write numbered records and log every call. A probe asks the service for `GET /memory` every 200 ms, and waits 1 second at most. In strict mode, the clients write through the proxy, but the probe goes past it. There are 24 clients and not 8, and each waits a random moment between writes (`--pause 1s`). Without that they all write at once, just before a snapshot, and a broken proxy goes unnoticed.
+2. **Load.** Clients write numbered records and log every call. A probe asks the service for `GET /memory` every 200 ms, and waits 1 second at most. In strict mode, the clients write through the proxy, but the probe goes past it. There are 24 clients and not 8, and each waits a random moment between writes (`--pause 1s`). More clients put more writes at risk at the moment of the fault, and only those can show a broken proxy.
 3. **Break.** Quorum causes one fault, at the moment that the seed gives.
 4. **Wait.** Lifeline recovers with no help, or a time limit ends the run.
 5. **Bring the old worker back.** The old copy must not come back with it. So Quorum asks that worker's kernel how many machines it runs, and writes straight to the old copy's address.
@@ -116,7 +116,7 @@ Six details that are easy to get wrong:
 ## Rules
 
 1. **Don't take Lifeline's word.** What Quorum can see for itself, such as when the power went off, it sees for itself. A checker that trusts what it is testing proves nothing. Lifeline's word can only count against it: it says when it began to restore, and that must not be before the old worker was off. If it says that it called a recovery off, that is one more thing the run needs, and never enough: Quorum also has to see that the power was never cut and that the old copy is the only one.
-2. **No evidence is never a pass.** With too little to go on, a promise is `not_run`, and a run with an unchecked promise doesn't pass. This happened on 26 December: `strict-094103` found "0 lost", but it could not have found a loss. In strict mode, a write must have reached the old copy after the restored snapshot began, because only such a write shows a proxy that answers too early. Times that contradict each other, such as a power-off before the fault, are no evidence either.
+2. **No evidence is never a pass.** With too little to go on, a promise is `not_run`, and a run with an unchecked promise doesn't pass. This happened on 26 December: `strict-094103` found "0 lost", but it could not have found a loss. In strict mode, the old copy must have confirmed a write after the restored snapshot began, because only such a write can be lost. One that still waited in the proxy doesn't count. Times that contradict each other, such as a power-off before the fault, are no evidence either.
 3. **Judging is separate from breaking.** The checker sees only evidence. It has no network, files or clock of its own. So it treats a live run, a saved run and a made-up one the same.
 4. **A damaged file is refused. Damaged data is judged.** If our own record lost lines, we can't judge the run. If the service gives back the wrong text, it broke a promise, and the run has to say so.
 5. **The checker is tested too.** We feed it runs that are broken on purpose. If it passes one, the checker is wrong.
@@ -214,7 +214,7 @@ Quorum and the load clients run on the host, outside the cluster, so a power cut
   "recovery": "rec_0007", "result": "fail" }
 ```
 
-`first_confirmed_write_ms` is the time from the fault to the first write that the new copy confirmed. It is `null` if there was none, but the field is always there. In strict mode it comes later than the first good answer, because that reply waits for a snapshot.
+`first_confirmed_write_ms` is the time from the fault to the first write that the new copy confirmed. It is `null` if there was none, but the field is always there. In strict mode it comes later than the first good answer, because the new copy catches up first, and the probe goes past the proxy.
 
 `data_lost_ms` is the time from the last confirmed write that survived to the fault. After a pause, the old copy goes on confirming writes until its power is off, and those are lost too. Then it is the time to the last of them. It is 0 if no confirmed write of the old copy was lost.
 
