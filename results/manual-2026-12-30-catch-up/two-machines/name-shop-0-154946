@@ -1,0 +1,121 @@
+host clock 1798645786.28
+1798645787.42 ok 10.128.0.4 name 0.088 all 0.106 {"counter": 385, "boot": "8048a053", "disk": 383}
+1798645787.92 ok 10.128.0.4 name 0.001 all 0.011 {"counter": 389, "boot": "8048a053", "disk": 387}
+1798645788.42 ok 10.128.0.4 name 0.001 all 0.004 {"counter": 393, "boot": "8048a053", "disk": 393}
+1798645788.92 ok 10.128.0.4 name 0.001 all 0.006 {"counter": 398, "boot": "8048a053", "disk": 397}
+1798645789.42 FAILED 10.128.0.4 after 1.507 TimeoutError('timed out')
+1798645789.92 FAILED 10.128.0.4 after 1.504 TimeoutError('timed out')
+1798645790.94 FAILED 10.128.0.6 after 1.504 TimeoutError('timed out')
+1798645791.44 FAILED 10.128.0.6 after 1.507 TimeoutError('timed out')
+1798645790.43 ok 10.128.0.6 name 0.136 all 2.672 {"counter": 378, "boot": "8048a053", "disk": 374}
+1798645791.94 FAILED 10.128.0.6 after 1.524 TimeoutError('timed out')
+1798645792.95 ok 10.128.0.6 name 0.001 all 0.993 {"counter": 379, "boot": "8048a053", "disk": 377}
+1798645792.45 FAILED 10.128.0.6 after 1.510 TimeoutError('timed out')
+1798645793.96 ok 10.128.0.6 name 0.003 all 0.139 {"counter": 380, "boot": "8048a053", "disk": 379}
+1798645794.46 ok 10.128.0.6 name 0.007 all 0.026 {"counter": 384, "boot": "8048a053", "disk": 383}
+1798645793.45 ok 10.128.0.6 name 0.008 all 1.066 {"counter": 384, "boot": "8048a053", "disk": 383}
+1798645794.97 ok 10.128.0.6 name 0.001 all 0.017 {"counter": 387, "boot": "8048a053", "disk": 386}
+1798645795.47 ok 10.128.0.6 name 0.003 all 0.018 {"counter": 392, "boot": "8048a053", "disk": 390}
+1798645795.97 ok 10.128.0.6 name 0.003 all 0.020 {"counter": 396, "boot": "8048a053", "disk": 394}
+1798645796.47 ok 10.128.0.6 name 0.003 all 0.023 {"counter": 401, "boot": "8048a053", "disk": 401}
+1798645796.97 ok 10.128.0.6 name 0.008 all 1.079 {"counter": 411, "boot": "8048a053", "disk": 410}
+1798645797.99 ok 10.128.0.6 name 0.004 all 0.162 {"counter": 412, "boot": "8048a053", "disk": 412}
+1798645798.49 ok 10.128.0.6 name 0.002 all 0.031 {"counter": 416, "boot": "8048a053", "disk": 414}
+1798645797.48 ok 10.128.0.6 name 0.003 all 1.061 {"counter": 416, "boot": "8048a053", "disk": 416}
+1798645798.99 ok 10.128.0.6 name 0.001 all 0.015 {"counter": 420, "boot": "8048a053", "disk": 420}
+1798645799.49 ok 10.128.0.6 name 0.001 all 0.004 {"counter": 425, "boot": "8048a053", "disk": 424}
+1798645799.99 ok 10.128.0.6 name 0.003 all 0.013 {"counter": 430, "boot": "8048a053", "disk": 428}
+1798645800.49 ok 10.128.0.6 name 0.002 all 0.008 {"counter": 435, "boot": "8048a053", "disk": 434}
+1798645800.99 ok 10.128.0.6 name 0.007 all 0.017 {"counter": 440, "boot": "8048a053", "disk": 438}
+1798645801.49 ok 10.128.0.6 name 0.001 all 0.004 {"counter": 445, "boot": "8048a053", "disk": 444}
+1798645802.00 ok 10.128.0.6 name 0.002 all 0.988 {"counter": 454, "boot": "8048a053", "disk": 450}
+1798645803.00 ok 10.128.0.6 name 0.008 all 0.032 {"counter": 455, "boot": "8048a053", "disk": 453}
+1798645803.50 ok 10.128.0.6 name 0.001 all 0.016 {"counter": 459, "boot": "8048a053", "disk": 458}
+1798645802.50 ok 10.128.0.6 name 0.005 all 1.036 {"counter": 460, "boot": "8048a053", "disk": 458}
+1798645804.00 ok 10.128.0.6 name 0.002 all 0.014 {"counter": 464, "boot": "8048a053", "disk": 463}
+1798645804.50 ok 10.128.0.6 name 0.001 all 0.022 {"counter": 469, "boot": "8048a053", "disk": 469}
+1798645805.00 ok 10.128.0.6 name 0.002 all 0.011 {"counter": 474, "boot": "8048a053", "disk": 473}
+1798645805.50 ok 10.128.0.6 name 0.004 all 0.008 {"counter": 479, "boot": "8048a053", "disk": 479}
+1798645806.01 ok 10.128.0.6 name 0.001 all 0.004 {"counter": 484, "boot": "8048a053", "disk": 483}
+1798645806.51 ok 10.128.0.6 name 0.006 all 0.025 {"counter": 489, "boot": "8048a053", "disk": 487}
+1798645807.01 ok 10.128.0.6 name 0.004 all 0.915 {"counter": 500, "boot": "8048a053", "disk": 499}
+1798645808.01 ok 10.128.0.6 name 0.003 all 0.018 {"counter": 501, "boot": "8048a053", "disk": 499}
+1798645808.51 ok 10.128.0.6 name 0.002 all 0.007 {"counter": 506, "boot": "8048a053", "disk": 505}
+1798645807.51 ok 10.128.0.6 name 0.002 all 1.017 {"counter": 506, "boot": "8048a053", "disk": 505}
+1798645809.02 ok 10.128.0.6 name 0.001 all 0.007 {"counter": 511, "boot": "8048a053", "disk": 509}
+1798645809.52 ok 10.128.0.6 name 0.001 all 0.009 {"counter": 516, "boot": "8048a053", "disk": 516}
+1798645810.02 ok 10.128.0.6 name 0.001 all 0.006 {"counter": 520, "boot": "8048a053", "disk": 520}
+1798645810.52 ok 10.128.0.6 name 0.002 all 0.020 {"counter": 525, "boot": "8048a053", "disk": 524}
+1798645811.02 ok 10.128.0.6 name 0.002 all 0.020 {"counter": 530, "boot": "8048a053", "disk": 530}
+1798645811.52 ok 10.128.0.6 name 0.002 all 0.018 {"counter": 535, "boot": "8048a053", "disk": 534}
+1798645812.02 ok 10.128.0.6 name 0.001 all 0.005 {"counter": 540, "boot": "8048a053", "disk": 540}
+1798645812.53 ok 10.128.0.6 name 0.003 all 0.017 {"counter": 545, "boot": "8048a053", "disk": 544}
+1798645813.03 ok 10.128.0.6 name 0.002 all 0.017 {"counter": 549, "boot": "8048a053", "disk": 548}
+1798645813.53 ok 10.128.0.6 name 0.002 all 0.024 {"counter": 554, "boot": "8048a053", "disk": 553}
+1798645814.03 ok 10.128.0.6 name 0.001 all 0.005 {"counter": 559, "boot": "8048a053", "disk": 558}
+1798645814.53 ok 10.128.0.6 name 0.001 all 0.008 {"counter": 564, "boot": "8048a053", "disk": 564}
+1798645815.53 FAILED - after 0.007 gaierror(-2, 'Name does not resolve')
+1798645816.03 FAILED - after 0.010 gaierror(-2, 'Name does not resolve')
+1798645816.53 FAILED - after 0.006 gaierror(-2, 'Name does not resolve')
+1798645815.03 FAILED 10.128.0.6 after 1.517 TimeoutError('timed out')
+1798645817.04 FAILED - after 0.004 gaierror(-2, 'Name does not resolve')
+1798645817.54 FAILED - after 0.005 gaierror(-2, 'Name does not resolve')
+1798645818.04 FAILED - after 0.005 gaierror(-2, 'Name does not resolve')
+1798645818.54 FAILED - after 0.004 gaierror(-2, 'Name does not resolve')
+1798645819.04 FAILED - after 0.005 gaierror(-2, 'Name does not resolve')
+1798645819.54 FAILED - after 0.011 gaierror(-2, 'Name does not resolve')
+1798645820.04 FAILED - after 0.006 gaierror(-2, 'Name does not resolve')
+1798645820.54 FAILED - after 0.007 gaierror(-2, 'Name does not resolve')
+1798645821.04 FAILED - after 0.008 gaierror(-2, 'Name does not resolve')
+1798645821.54 FAILED - after 0.010 gaierror(-2, 'Name does not resolve')
+1798645822.04 FAILED - after 0.008 gaierror(-2, 'Name does not resolve')
+1798645822.54 FAILED - after 0.007 gaierror(-2, 'Name does not resolve')
+1798645823.05 FAILED - after 0.008 gaierror(-2, 'Name does not resolve')
+1798645823.55 FAILED - after 0.007 gaierror(-2, 'Name does not resolve')
+1798645824.05 FAILED - after 0.007 gaierror(-2, 'Name does not resolve')
+1798645824.55 FAILED - after 0.006 gaierror(-2, 'Name does not resolve')
+1798645825.05 FAILED - after 0.006 gaierror(-2, 'Name does not resolve')
+1798645825.55 FAILED - after 0.006 gaierror(-2, 'Name does not resolve')
+1798645826.05 FAILED - after 0.004 gaierror(-2, 'Name does not resolve')
+1798645826.55 FAILED - after 0.011 gaierror(-2, 'Name does not resolve')
+1798645827.05 FAILED - after 0.006 gaierror(-2, 'Name does not resolve')
+1798645827.56 FAILED - after 0.005 gaierror(-2, 'Name does not resolve')
+1798645828.06 FAILED - after 0.005 gaierror(-2, 'Name does not resolve')
+1798645828.56 FAILED - after 0.004 gaierror(-2, 'Name does not resolve')
+1798645829.06 FAILED - after 0.005 gaierror(-2, 'Name does not resolve')
+1798645829.56 FAILED - after 0.004 gaierror(-2, 'Name does not resolve')
+1798645830.06 FAILED - after 0.004 gaierror(-2, 'Name does not resolve')
+1798645830.56 FAILED - after 0.006 gaierror(-2, 'Name does not resolve')
+1798645831.06 FAILED - after 0.006 gaierror(-2, 'Name does not resolve')
+1798645831.56 FAILED - after 0.007 gaierror(-2, 'Name does not resolve')
+1798645832.06 FAILED - after 0.007 gaierror(-2, 'Name does not resolve')
+1798645832.57 FAILED - after 0.007 gaierror(-2, 'Name does not resolve')
+1798645833.07 FAILED - after 0.004 gaierror(-2, 'Name does not resolve')
+1798645833.57 FAILED - after 0.006 gaierror(-2, 'Name does not resolve')
+1798645834.07 FAILED - after 0.004 gaierror(-2, 'Name does not resolve')
+1798645834.57 FAILED - after 0.008 gaierror(-2, 'Name does not resolve')
+1798645835.07 FAILED - after 0.007 gaierror(-2, 'Name does not resolve')
+1798645835.57 FAILED - after 0.007 gaierror(-2, 'Name does not resolve')
+1798645836.07 FAILED - after 0.003 gaierror(-2, 'Name does not resolve')
+1798645836.57 FAILED - after 0.004 gaierror(-2, 'Name does not resolve')
+1798645837.08 FAILED - after 0.007 gaierror(-2, 'Name does not resolve')
+1798645837.58 FAILED - after 0.004 gaierror(-2, 'Name does not resolve')
+1798645838.08 FAILED - after 0.005 gaierror(-2, 'Name does not resolve')
+1798645838.58 FAILED - after 0.003 gaierror(-2, 'Name does not resolve')
+1798645839.08 FAILED - after 0.005 gaierror(-2, 'Name does not resolve')
+1798645839.58 FAILED - after 0.005 gaierror(-2, 'Name does not resolve')
+1798645840.08 FAILED - after 0.007 gaierror(-2, 'Name does not resolve')
+1798645840.58 FAILED - after 0.005 gaierror(-2, 'Name does not resolve')
+1798645841.09 FAILED - after 0.004 gaierror(-2, 'Name does not resolve')
+1798645841.59 FAILED - after 0.008 gaierror(-2, 'Name does not resolve')
+1798645842.09 FAILED - after 0.011 gaierror(-2, 'Name does not resolve')
+1798645842.59 FAILED - after 0.004 gaierror(-2, 'Name does not resolve')
+1798645843.09 FAILED - after 0.007 gaierror(-2, 'Name does not resolve')
+1798645843.59 FAILED - after 0.017 gaierror(-2, 'Name does not resolve')
+1798645844.09 FAILED - after 0.010 gaierror(-2, 'Name does not resolve')
+1798645844.59 FAILED - after 0.009 gaierror(-2, 'Name does not resolve')
+1798645845.09 FAILED - after 0.009 gaierror(-2, 'Name does not resolve')
+1798645845.59 FAILED - after 0.007 gaierror(-2, 'Name does not resolve')
+1798645846.10 FAILED - after 0.006 gaierror(-2, 'Name does not resolve')
+1798645846.60 FAILED - after 0.004 gaierror(-2, 'Name does not resolve')
+1798645847.10 FAILED - after 0.011 gaierror(-2, 'Name does not resolve')

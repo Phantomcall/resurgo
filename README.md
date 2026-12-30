@@ -39,12 +39,12 @@ We built Resurgo for the virtax holiday hackathon in December 2026. This is what
 | Part | State |
 |---|---|
 | Test cluster scripts | Working. [One command](#build-the-test-cluster) builds the cluster and tests it with a power cut. |
-| Lifeline | Working on the test cluster. On 30 December, [a machine answered again](results/manual-2026-12-30-catch-up/README.md) 1.0 to 1.3 s after each of six power cuts, and 3.6 to 3.9 s after each of four network cuts. See also [its first tests](results/manual-2026-12-26-lifeline/README.md), and [the bugs we found after them, acted out before and after the fix](results/manual-2026-12-26-restore-fixes/README.md). |
-| Strict mode | Working on the test cluster. In [six runs with all three faults](results/manual-2026-12-30-catch-up/README.md), 0 of 16,344 confirmed writes were lost. After a power cut, a write was confirmed again after 1.3 to 2.5 s. Its first version, which is now [`--hold`](crates/proxy/README.md#when-to-use---hold), lost 0 of 14,493 in twenty power cuts, [ten](results/manual-2026-12-27-gate-4/README.md) and [ten more](crates/quorum/README.md#what-we-found-out). |
+| Lifeline | Working on the test cluster. On 30 December, [a machine answered again](results/manual-2026-12-30-catch-up/README.md) 1.0 to 1.3 s after each of six power cuts, and 3.6 to 3.9 s after each of five network cuts. See also [its first tests](results/manual-2026-12-26-lifeline/README.md), and [the bugs we found after them, acted out before and after the fix](results/manual-2026-12-26-restore-fixes/README.md). |
+| Strict mode | Working on the test cluster. In [eight runs with all three faults](results/manual-2026-12-30-catch-up/README.md), 0 of 21,031 confirmed writes were lost. After a power cut, a write was confirmed again after 1.3 to 2.5 s. Its first version, which is now [`--hold`](crates/proxy/README.md#when-to-use---hold), lost 0 of 14,493 in twenty power cuts, [ten](results/manual-2026-12-27-gate-4/README.md) and [ten more](crates/quorum/README.md#what-we-found-out). |
 | Demo service and load clients | Working. The service stores numbered writes, and the clients send them and record every answer. See [the service](crates/kv-demo/README.md) and [the clients](crates/load/README.md). |
 | Report generator | Working |
 | Control room | Working on live, recorded and sample data. [The status API](crates/api/README.md) that it reads takes its answers from Lifeline and virtax, and was watched during [two real power cuts](crates/api/README.md#live). |
-| Quorum | Working for all three faults: a power cut, a network cut and a frozen worker program. [It makes whole runs](crates/quorum/README.md) on the test cluster, judges them, saves them, and can repeat a saved one. `quorum demo` [shows one live](crates/quorum/README.md#what-a-demo-looks-like). In [fourteen harder runs](results/manual-harder-cases/README.md), a second thing failed in the middle of the recovery. There was never a second copy. One of the fourteen is saved as failed, because of a mistake in Quorum itself. |
+| Quorum | Working for all three faults: a power cut, a network cut and a frozen worker program. [It makes whole runs](crates/quorum/README.md) on the test cluster, judges them, saves them, and can repeat a saved one. `quorum demo` [shows one live](crates/quorum/README.md#what-a-demo-looks-like). In [fifteen harder runs](results/manual-harder-cases/README.md), a second thing failed in the middle of the recovery. There was never a second copy. One of the fifteen is saved as failed, because of a mistake in Quorum itself. |
 
 ## What it promises
 
@@ -63,7 +63,7 @@ In normal mode, work done since the last snapshot is lost. After a power cut or 
 ## Results
 
 <!-- results: written by `cargo run -p resurgo-report`, don't edit by hand -->
-No counted runs yet. Only runs made after the code freeze (31 December 2026, 19:00 UTC) count. 41 runs made before it are in `results/`.
+No counted runs yet. Only runs made after the code freeze (31 December 2026, 19:00 UTC) count. 43 runs made before it are in `results/`.
 <!-- end of results -->
 
 Every number in this section comes from a saved run in [`results/`](results/). Failed runs are listed. We don't remove them, and we don't repeat them.
@@ -205,6 +205,7 @@ If a saved run is incomplete or contradicts itself, the report names the file an
 - Powering off a worker also stops the machines on it that Resurgo doesn't protect. They are not restored.
 - Snapshots slow a busy service down. At full speed, our demo service took 21 to 23% fewer writes in its first half minute, and 44% fewer in a test of 4 minutes with snapshots alone. After each snapshot, the first change to every piece of memory is slow, so the loss grows with the memory that a service touches. A longer time between snapshots hardly helped. [What we measured, and what we don't know](results/manual-snapshot-cost/README.md).
 - Strict mode covers one protected machine, and an HTTP service that gives the same answers to the same writes. It lets one write through after the other. If the answers differ after a recovery, Resurgo raises an alert. For such a service, [the proxy can hold each reply](crates/proxy/README.md#when-to-use---hold) until a snapshot covers it, and then each reply takes about half a second.
+- How fast a machine is back depends on what it runs, because its memory is only loaded when it is used. The times above are from our small demo service. Two machines with a Python service that changes 5 MB of memory a second [answered 4.0 and 4.5 s after a power cut](results/manual-2026-12-30-catch-up/README.md#two-machines-at-once).
 - Protected machines need different names.
 - After a recovery that failed, Resurgo takes no new snapshots of that machine until you act, so the good ones are kept. `resurgo status` says what to do.
 - If a worker restarts while Lifeline isn't running, its machines can lose their memory. Resurgo then raises an alert and keeps the last good snapshots, but it doesn't restore by itself: run `resurgo restore`. The alert came in [all six tests](results/manual-2026-12-27-restart-fix/README.md). While Lifeline runs, it notices the silence itself: [in two tries](results/manual-2026-12-30-catch-up/README.md#a-server-that-is-on-again-after-a-moment), with the power off for 0.5 and 1.2 s, the machine came back on the other worker with its memory.

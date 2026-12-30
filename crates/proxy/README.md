@@ -74,6 +74,8 @@ Measured on 30 December on a laptop, with the demo service, clients that never p
 
 A new copy heard 5,924 writes again in 0.44 s, and gave the same answer to each. The longest waits are writes that came during a snapshot.
 
+On the test cluster, a new copy needs longer, because its memory and disk are only loaded when it uses them. In ten recoveries on 30 December, 80 to 508 writes took 0.5 to 1.9 s. Clients wait that much longer after a recovery, so a service that writes without a pause is back later than one with some room.
+
 ## Tests
 
 `cargo test -p resurgo-proxy` plays both ways over real HTTP. The largest test tells 60 random stories: five clients write and read while servers die during writes, during snapshots, and while a new copy is still catching up. The service's answers depend on every write before them, so a write that is lost, repeated or out of place shows at once.

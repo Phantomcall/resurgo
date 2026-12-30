@@ -1,0 +1,30 @@
+{
+  "run": "r-20261230-154416",
+  "fault": "pause",
+  "then": "old-worker-returns",
+  "strict": true,
+  "seed": 961601,
+  "commit": "b9d41acd74a3",
+  "fault_at": "2026-12-30T15:44:41.707237284Z",
+  "first_good_answer_ms": 165,
+  "first_confirmed_write_ms": 10,
+  "data_lost_ms": 0,
+  "writes_confirmed": 4274,
+  "promises": {
+    "1": "pass",
+    "2": "pass",
+    "3": "pass",
+    "4": "pass",
+    "5": "pass"
+  },
+  "reasons": {
+    "1": "Nothing was restored. All 4274 confirmed writes are there, and the memory was kept.",
+    "2": "4274 writes of the old copy survived, each with all the earlier ones of its client.",
+    "3": "Nothing was restored, and the old copy is the only one. It has all 3720 writes confirmed after the fault.",
+    "4": "The first good answer came 0.2 s after the fault.",
+    "5": "Nothing was restored, and all 4274 confirmed writes are there."
+  },
+  "strange": [],
+  "recovery": null,
+  "result": "pass"
+}
