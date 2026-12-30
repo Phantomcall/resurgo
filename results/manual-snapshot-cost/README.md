@@ -1,8 +1,33 @@
 # What snapshots cost (Q7)
 
-Lifeline takes a snapshot of a machine every 5 seconds. That slows the service down, and here is how much. `quorum cost` measured it on `quorum-lab` on 29 December, with code `a8f60cf`. Nothing was broken, and the report skips this folder.
+Lifeline takes a snapshot of a machine every 5 seconds. That slows the service down, and here is how much. `quorum cost` measured it twice on `quorum-lab`: on 29 December with code `a8f60cf`, and on 30 December with `b37f0ef`, which has the new strict mode. Nothing was broken, and the report skips this folder.
 
-**At full speed, a new service takes 21 to 23% fewer writes with Resurgo, measured over 30 seconds.** The loss grows as the service holds more: in a longer test, with snapshots alone, it was 44%. [Why](#why-it-stays-slower-and-why-the-loss-grows) is below. In strict mode it is far slower, because every reply waits for a snapshot.
+**At full speed, a new service takes 21 to 24% fewer writes with Resurgo, measured over 30 seconds.** The loss grows as the service holds more: in a longer test, with snapshots alone, it was 44%. [Why](#why-it-stays-slower-and-why-the-loss-grows) is below.
+
+**Strict mode stops at about 370 writes a second.** That is 18 times as many as its first version made with 8 clients, and 4 times as many with 64. But it is still 81 to 92% fewer than without Resurgo.
+
+## With the new strict mode, 30 December
+
+| Clients | Case | Writes a second | Lowest to highest | Change | Usual reply | 1 in 100 is slower than |
+|---|---|---|---|---|---|---|
+| 8 | without Resurgo | 1,947 | 1,811 to 1,955 | | 3.9 ms | 7.2 ms |
+| 8 | with Resurgo | 1,488 | 1,430 to 1,512 | **-23.6%** | 4.8 ms | 11.3 ms |
+| 8 | strict mode | 378 | 367 to 387 | **-80.6%** | 19.4 ms | 31.8 ms |
+| 64 | without Resurgo | 4,480 | 4,450 to 4,862 | | 13.3 ms | 27.4 ms |
+| 64 | with Resurgo | 3,462 | 3,261 to 3,842 | **-22.7%** | 15.4 ms | 46.6 ms |
+| 64 | strict mode | 374 | 361 to 377 | **-91.7%** | 158 ms | 545 ms |
+
+Each number is the middle one of three rounds, 30 seconds each. `target/release/quorum cost --rounds 0` shows this table again from the saved files, without a cluster. The [Quorum README](../../crates/quorum/README.md#what-snapshots-cost) says how it is measured, and why.
+
+- **The clients never pause here.** A service that isn't busy all the time notices less: it only has to wait a little longer now and then.
+- **The slow host doesn't explain it.** With the same number of clients, the slowest measurement without Resurgo was still much faster than the fastest one with it, on both days.
+- **Some waits aren't ours.** Also without Resurgo, all clients once waited 0.3 to 0.6 seconds in each measurement. It always came after about 57,344 or 114,688 writes, which is when the service's table is full and doubles its size.
+- **More clients don't help in strict mode.** The proxy sends one write after the other, so that a new copy can hear them again in the same order. The service answers once a write is on disk, so each takes about 2.5 ms, and the others wait. Without the proxy, many writes go to the disk together.
+- **Clients that pause hardly notice.** In [eight strict runs of the same day](../manual-2026-12-30-catch-up/README.md), 24 clients waited up to a second between writes, and a reply usually took 4 to 7 ms.
+
+## With the first strict mode, 29 December
+
+This strict mode held each reply until a snapshot covered it. It is now the proxy's [`--hold`](../../crates/proxy/README.md#when-to-use---hold).
 
 | Clients | Case | Writes a second | Lowest to highest | Change | Usual reply | 1 in 100 is slower than |
 |---|---|---|---|---|---|---|
@@ -13,12 +38,7 @@ Lifeline takes a snapshot of a machine every 5 seconds. That slows the service d
 | 64 | with Resurgo | 3,536 | 3,281 to 3,576 | **-20.7%** | 14.9 ms | 46.0 ms |
 | 64 | strict mode | 98.1 | 91.7 to 104 | -97.8% | 644 ms | 745 ms |
 
-Each number is the middle one of three rounds, 30 seconds each. `target/release/quorum cost --rounds 0` shows this table again from the saved files, without a cluster. The [Quorum README](../../crates/quorum/README.md#what-snapshots-cost) says how it is measured, and why.
-
-- **The clients never pause here.** A service that isn't busy all the time notices less: it only has to wait a little longer now and then.
-- **The slow host doesn't explain it.** Compared round by round, the loss is 21 to 25%. With the same number of clients, the slowest measurement without Resurgo was still much faster than the fastest one with it.
-- **Some waits aren't ours.** Also without Resurgo, all clients once waited 0.3 to 0.6 seconds in each measurement. It always came after about 57,344 or 114,688 writes, which is when the service's table is full and doubles its size.
-- **More clients help in strict mode.** All replies that wait for the same snapshot go out together.
+There, more clients did help: all replies that waited for the same snapshot went out together. The two parts below are about these measurements too.
 
 ## Where the lost writes go
 
@@ -63,9 +83,10 @@ Each number is the average of two parts of 30 seconds. After 10 seconds, the ser
 
 ## What we checked beside Quorum
 
-- **Every number was worked out again** from the raw files, by two scripts that share no code with Quorum. They agree with all 18.
-- **The service counted too.** It numbers each write itself. Its own count fits in all 18, no number is missing, and nobody else wrote.
+- **Every number was worked out again** from the raw files, by two scripts that share no code with Quorum. They agree with all 36.
+- **The service counted too.** It numbers each write itself. Its own count fits in all 36, no number is missing, and nobody else wrote.
 - **The clients weren't what was slow.** Between a reply and the next write, they did nothing for less than 0.3% of the time.
+- **The new strict mode does what it says.** In its six measurements, no write was confirmed while a snapshot was being taken.
 - **The split was worked out in two ways,** and both give the same.
 - **The check can fail.** We damaged copies in six ways, such as one missing write among 51,760 or a changed number. It noticed all six.
 - **Nothing was left behind** in the cluster.

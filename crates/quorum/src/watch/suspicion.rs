@@ -9,15 +9,17 @@ pub const RAISED: &str = "suspected: virtax reports the worker as dead";
 pub const STOPPED: &str = "suspected: the server has stopped answering";
 /// What it writes when the worker answers again before that.
 pub const ANSWERS: &str = "false alarm: the server answers again";
-/// What it writes when it has noticed by itself that the worker is dead, which is mostly long before virtax does. It acts at once.
+/// What it writes when it has noticed by itself that the worker is dead, which is mostly long before virtax does. It acts
+/// at once.
 pub const NOTICED: &str = "suspected: the worker does not answer Lifeline";
 /// What it writes when the worker is alive again before that.
 pub const DROPPED: &str = "false alarm: the worker is alive";
 /// What it writes when it sees that later. That can still be the very look at which it would have acted.
 pub const ALIVE_AGAIN: &str = "the worker is alive again";
 
-/// Lifeline acts after 3 seconds without an answer, or at its first look 2 seconds after virtax's report. If it couldn't look for 4 seconds, it starts all over. So if a worker
-/// was suspected for longer than both together, Lifeline should have done something about it.
+/// Lifeline acts after 3 seconds without an answer, or at its first look 2 seconds after virtax's report. If it couldn't
+/// look for 4 seconds, it starts all over. So if a worker was suspected for longer than both together, Lifeline should have
+/// done something about it.
 const LIMIT: SignedDuration = SignedDuration::from_secs(6);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

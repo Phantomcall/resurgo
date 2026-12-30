@@ -72,7 +72,9 @@ Measured on 30 December on a laptop, with the demo service, clients that never p
 | 100 | catching up | 3,669 | 17 ms | 227 ms |
 | 100 | `--hold` | 227 | 439 ms | 444 ms |
 
-A new copy heard 5,924 writes again in 0.44 s, and gave the same answer to each. The longest waits are writes that came during a snapshot.
+On the test cluster, the service needs about 2.5 ms for each write, because it has to be on disk first. That is the limit: [378 writes a second with 8 clients, and 374 with 64](../../results/manual-snapshot-cost/README.md).
+
+On the laptop, a new copy heard 5,924 writes again in 0.44 s, and gave the same answer to each. The longest waits are writes that came during a snapshot.
 
 On the test cluster, a new copy needs longer, because its memory and disk are only loaded when it uses them. In ten recoveries on 30 December, 80 to 508 writes took 0.5 to 1.9 s. Clients wait that much longer after a recovery, so a service that writes without a pause is back later than one with some room.
 
