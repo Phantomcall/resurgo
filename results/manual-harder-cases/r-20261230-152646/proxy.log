@@ -1,0 +1,35 @@
+2026-12-30T15:26:57.750598Z  INFO resurgo_proxy: remembering every write clients=127.0.0.1:7701 control=127.0.0.1:7700 target=http://10.77.0.100:1308
+2026-12-30T15:26:58.037146Z DEBUG resurgo_proxy: snapshot starting number=1798644418007
+2026-12-30T15:26:58.656015Z DEBUG resurgo_proxy: snapshot ready number=1798644418007
+2026-12-30T15:27:03.658509Z DEBUG resurgo_proxy: snapshot starting number=1798644418008
+2026-12-30T15:27:03.952394Z DEBUG resurgo_proxy: snapshot ready number=1798644418008
+2026-12-30T15:27:08.955078Z DEBUG resurgo_proxy: snapshot starting number=1798644418009
+2026-12-30T15:27:09.278475Z DEBUG resurgo_proxy: snapshot ready number=1798644418009
+2026-12-30T15:27:37.588932Z  INFO resurgo_proxy::catch_up: a new copy hears again what came after its snapshot snapshot=1798644418009 writes=236
+2026-12-30T15:27:37.790492Z DEBUG resurgo_proxy::service: the service could not be asked error=client error (Connect)
+2026-12-30T15:27:38.042206Z DEBUG resurgo_proxy::service: the service could not be asked error=client error (Connect)
+2026-12-30T15:27:38.730242Z  INFO resurgo_proxy::catch_up: the new copy has caught up writes=236 differed=0
+2026-12-30T15:27:39.569776Z DEBUG resurgo_proxy: snapshot starting number=1798644459508
+2026-12-30T15:27:39.830875Z DEBUG resurgo_proxy: snapshot ready number=1798644459508
+2026-12-30T15:27:44.838330Z DEBUG resurgo_proxy: snapshot starting number=1798644459509
+2026-12-30T15:27:45.091846Z DEBUG resurgo_proxy: snapshot ready number=1798644459509
+2026-12-30T15:27:50.098638Z DEBUG resurgo_proxy: snapshot starting number=1798644459510
+2026-12-30T15:27:50.357001Z DEBUG resurgo_proxy: snapshot ready number=1798644459510
+2026-12-30T15:27:55.369736Z DEBUG resurgo_proxy: snapshot starting number=1798644459511
+2026-12-30T15:27:55.650860Z DEBUG resurgo_proxy: snapshot ready number=1798644459511
+2026-12-30T15:28:00.657762Z DEBUG resurgo_proxy: snapshot starting number=1798644459512
+2026-12-30T15:28:00.888757Z DEBUG resurgo_proxy: snapshot ready number=1798644459512
+2026-12-30T15:28:05.897528Z DEBUG resurgo_proxy: snapshot starting number=1798644459513
+2026-12-30T15:28:06.143470Z DEBUG resurgo_proxy: snapshot ready number=1798644459513
+2026-12-30T15:28:11.151548Z DEBUG resurgo_proxy: snapshot starting number=1798644459514
+2026-12-30T15:28:11.445734Z DEBUG resurgo_proxy: snapshot ready number=1798644459514
+2026-12-30T15:28:16.454344Z DEBUG resurgo_proxy: snapshot starting number=1798644459515
+2026-12-30T15:28:16.681587Z DEBUG resurgo_proxy: snapshot ready number=1798644459515
+2026-12-30T15:28:21.689245Z DEBUG resurgo_proxy: snapshot starting number=1798644459516
+2026-12-30T15:28:21.899809Z DEBUG resurgo_proxy: snapshot ready number=1798644459516
+2026-12-30T15:28:26.906841Z DEBUG resurgo_proxy: snapshot starting number=1798644459517
+2026-12-30T15:28:27.192163Z DEBUG resurgo_proxy: snapshot ready number=1798644459517
+2026-12-30T15:28:32.197908Z DEBUG resurgo_proxy: snapshot starting number=1798644459518
+2026-12-30T15:28:32.449361Z DEBUG resurgo_proxy: snapshot ready number=1798644459518
+2026-12-30T15:28:37.457043Z DEBUG resurgo_proxy: snapshot starting number=1798644459519
+2026-12-30T15:28:37.711429Z DEBUG resurgo_proxy: snapshot ready number=1798644459519

@@ -1,0 +1,35 @@
+# Faster recovery, and a strict mode that doesn't wait, 30 December 2026
+
+Two things changed today. Lifeline now asks each server and its power switch itself, so it no longer waits for virtax to call a worker dead. And the strict proxy no longer holds replies until a snapshot covers them: it remembers the writes, and tells a new copy what its snapshot doesn't have.
+
+These are Quorum's first runs with that code, on our second test cluster with virtax 0.1.23. All times are in UTC. They are **not** Resurgo's final results: they are from before the code freeze, so the report shows them but doesn't count them.
+
+**All ten runs passed, and in the six strict ones none of 16,344 confirmed writes was lost.**
+
+| Run | Fault | Service back after | A write confirmed after | Confirmed work lost |
+|---|---|---|---|---|
+| [`r-20261230-151012`](../r-20261230-151012/summary.json) | Power cut, strict | 1.3 s | 2.5 s | none of 2,654 |
+| [`r-20261230-151141`](../r-20261230-151141/summary.json) | Power cut | 1.3 s | 1.3 s | 0.6 s |
+| [`r-20261230-151255`](../r-20261230-151255/summary.json) | Network cut, strict | 3.8 s | 4.8 s | none of 2,574 |
+| [`r-20261230-151424`](../r-20261230-151424/summary.json) | Paused worker program, strict | 17.8 s | 18.6 s | none of 2,917 |
+| [`r-20261230-151614`](../r-20261230-151614/summary.json) | Network cut | 3.9 s | 4.1 s | 2.5 s |
+| [`r-20261230-151838`](../r-20261230-151838/summary.json) | Power cut, strict | 1.0 s | 1.3 s | none of 2,741 |
+| [`r-20261230-152009`](../r-20261230-152009/summary.json) | Power cut, strict | 1.1 s | 1.5 s | none of 2,782 |
+| [`r-20261230-152136`](../r-20261230-152136/summary.json) | Power cut | 1.2 s | 1.1 s | 4.7 s |
+| [`r-20261230-152250`](../r-20261230-152250/summary.json) | Network cut, strict | 3.6 s | 3.9 s | none of 2,676 |
+| [`r-20261230-152417`](../r-20261230-152417/summary.json) | Network cut | 3.8 s | 4.0 s | 2.1 s |
+
+- **The first five led to a fix.** The proxy tried the new copy for a whole second before it asked again, so a write was confirmed about a second later than it had to be. Since the sixth run it tries for 0.2 s.
+- **A paused program takes as long as before.** The server and its machines still answer, so only virtax can tell that something is wrong, and that takes it 8 to 15 seconds. The old copy goes on until Lifeline cuts the power, so the service is only away for a moment at the end.
+- **The harder cases** of the same day are [on their own page](../manual-harder-cases/README.md).
+
+## A server that is on again after a moment
+
+A worker can lose its power and be on again before virtax notices. Its machines used to start without their memory then, and Lifeline could only raise an alert. Now it sees the silence itself. We tried it by hand, with [this script](quick-restarts.sh), which switches the power of the worker off and on:
+
+| Power off for | The machine answers again after | Its memory |
+|---|---|---|
+| 0.5 s | 3.8 s, on the other worker | kept |
+| 1.2 s | 1.2 s, on the other worker | kept |
+
+In the first try, the power switch said "on" again when Lifeline asked. So Lifeline waited for its 3 seconds, cut the power once more, and restored the machine. The third try never began, because our script set up its machine before the last one was cleaned away. [The log](quick-restarts.log) has all three.

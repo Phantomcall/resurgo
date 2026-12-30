@@ -1,0 +1,2 @@
+{"client":"r-20261230-152530-direct","end_ns":1798644344919786826,"index":0,"op":"write","result":"ok","run":"r-20261230-152530","seq":1,"start_ns":1798644344530990749}
+{"client":"r-20261230-152530-direct","end_ns":1798644400748748898,"index":null,"op":"write","result":"unknown","run":"r-20261230-152530","seq":2,"start_ns":1798644397193306192}

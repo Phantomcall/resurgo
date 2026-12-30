@@ -1,0 +1,26 @@
+== worker-0 off for .4894 s (pause 0.3). Answers again after 3.812 s
+   before {"counter":14,"started_at":"2026-12-30T15:30:40.356139332Z"}
+   after  {"counter":6,"started_at":"2026-12-30T15:30:40.356139332Z"}
+   power of worker-0 now: off
+{"name":"shop","worker":"worker-1","state":"protected","warning":"shop would not come back if worker-1 died: no other worker is healthy and takes machines. Next: bring another worker back, or add one."}
+2026-12-30T15:30:45.035323Z  WARN resurgo_lifeline::watch: the server has not answered for too long worker="worker-0"
+2026-12-30T15:30:45.036430Z  WARN resurgo_lifeline::detect: suspected: the worker does not answer Lifeline worker="worker-0"
+2026-12-30T15:30:45.353208Z  WARN resurgo_lifeline::watch: the server does not answer, and its power is off worker="worker-0"
+2026-12-30T15:30:46.036990Z  INFO resurgo_lifeline::recover: recovered recovery="rec_1798644645036" machine="shop" worker="worker-1" seconds=0.999596638
+== worker-0 off for 1.184 s (pause 1). Answers again after 1.199 s
+   before {"counter":259,"started_at":"2026-12-30T15:30:40.356139332Z"}
+   after  {"counter":260,"started_at":"2026-12-30T15:30:40.356139332Z"}
+   power of worker-0 now: on
+{"name":"shop","worker":"worker-1","state":"protected","warning":null}
+2026-12-30T15:31:11.836810Z  WARN resurgo_lifeline::watch: the server does not answer, and its power is off worker="worker-0"
+2026-12-30T15:31:11.838308Z  WARN resurgo_lifeline::detect: suspected: the worker does not answer Lifeline worker="worker-0"
+2026-12-30T15:31:12.792917Z  INFO resurgo_lifeline::recover: recovered recovery="rec_1798644671838" machine="shop" worker="worker-1" seconds=0.953417321
+2026-12-30T15:31:14.396701Z  WARN resurgo_lifeline::watch: the server has not answered for too long worker="worker-0"
+not ready
+[15:31:18] building
+[15:31:18] the servers are on. Waiting until virtax calls both workers alive
+
+STOPPED: shop is there, but has no public port
+Next: ./stage.sh down, then up
+[15:31:29] shop is gone, and nothing of ours runs any more. The histories are in ~/stage
+quick done
