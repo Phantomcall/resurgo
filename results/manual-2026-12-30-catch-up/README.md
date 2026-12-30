@@ -1,4 +1,4 @@
-# Faster recovery, and a strict mode that doesn't wait, 30 December 2026
+# Faster recovery, and a strict mode that doesn't wait for snapshots, 30 December 2026
 
 Two things changed today. Lifeline now asks each server and its power switch itself, so it no longer waits for virtax to call a worker dead. And the strict proxy no longer holds replies until a snapshot covers them: it remembers the writes, and tells a new copy what its snapshot doesn't have.
 

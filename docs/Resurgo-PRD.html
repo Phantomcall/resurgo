@@ -22,7 +22,7 @@ a{color:#0d5f8a;text-decoration:none}ul.c{list-style:none;padding-left:0}.id{whi
 <tr><td><b>Isaac</b></td><td>Rust</td><td><b>Quorum:</b> test cluster, power control, faults, checker, replay</td></tr>
 <tr><td><b>Patrick</b></td><td>UI/UX design, front end, Rust</td><td><b>Control room and evidence:</b> live interface, terminal output, report generator, README, video</td></tr></tbody></table>
 
-<p><b>What changed in 3.7:</b> strict mode no longer makes clients wait. The proxy remembers every write and tells a new copy what its snapshot doesn't have (sections 4 and 8). Lifeline notices a dead server itself (L13), so a machine is back in about a second after a power cut and in about four after a network cut. Both change the core, so the code freeze and the 40 final runs move to Thursday 31 December at 20:00.</p>
+<p><b>What changed in 3.7:</b> in strict mode, clients no longer wait for snapshots. The proxy remembers every write and tells a new copy what its snapshot doesn't have (sections 4 and 8). Lifeline notices a dead server itself (L13), so a machine is back in about a second after a power cut and in about four after a network cut. Both change the core, so the code freeze and the 40 final runs move to Thursday 31 December at 20:00.</p>
 <p><b>What changed in 3.6:</b> the cost of snapshots (Q7) is measured: 21 to 23% fewer writes at full speed, and more in a longer test. The final runs start right after the code freeze.</p>
 <p><b>What changed in 3.4:</b> we checked the rivals again. Aegis-VX now recovers from stopped servers by itself (section 2). Resurgo also passed four runs on virtax 0.1.26, but we stay on 0.1.23.</p>
 <h2>1. Background</h2>
