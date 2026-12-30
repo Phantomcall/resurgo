@@ -74,8 +74,8 @@ async fn act(Arguments { config: file, command }: Arguments) -> Result<(), Troub
     }
 }
 
-async fn connect() -> Result<Virtax, Trouble> {
-    Virtax::connect().await.map_err(|error| {
+async fn connect(config: &Config) -> Result<Virtax, Trouble> {
+    Virtax::connect(config.watch_port).await.map_err(|error| {
         Trouble::from(
             &anyhow::Error::new(error).context("cannot connect to virtax"),
             "set VIRTAX_API to its address and VIRTAX_API_KEY to its key. For the cluster from `scripts/`, README.md has \
@@ -113,13 +113,14 @@ async fn context(config: Config) -> Result<Arc<Context<Virtax, power::Commands>>
     };
     let proxy = proxy.transpose().map_err(|error| Trouble::from(&error, "correct proxy in the settings file"))?;
     Ok(Arc::new(Context {
-        cluster: connect().await?,
+        cluster: connect(&config).await?,
         power: power::Commands(config.power.clone()),
         proxy: proxy.map(|proxy| Box::new(proxy) as _),
         journal: Journal::open(&config.state_dir).map_err(|error| Trouble::with_state(&error, &config.state_dir))?,
         config,
         started: tokio::time::Instant::now(),
         fencing: Default::default(),
+        watch: Default::default(),
     }))
 }
 
@@ -225,7 +226,7 @@ async fn hand_over(config: &Config, request: &Request) -> Result<Recovery, Troub
 }
 
 async fn status(config: &Config) -> Result<(), Trouble> {
-    let cluster = connect().await?;
+    let cluster = connect(config).await?;
     let status = Status::read(&cluster, config).await.map_err(|error| {
         // What Lifeline keeps on disk, or an answer from virtax.
         let on_disk = error.chain().any(|cause| cause.is::<std::io::Error>() || cause.is::<serde_json::Error>());

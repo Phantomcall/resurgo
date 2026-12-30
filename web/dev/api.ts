@@ -1,8 +1,8 @@
 /**
  * A stand-in for Jason's status API, for building the control room before the real one exists.
  *
- *   npm run api            a power cut at its real speed, with Lifeline's times of 26 December (run cut-085751), every 40 seconds
- *   npm run api -- two     the same cut with both machines of that run
+ *   npm run api            a power cut at its real speed, with Lifeline's times of 30 December (run r-20261230-152009, in strict mode), every 40 seconds
+ *   npm run api -- two     a slower one with two machines, from 26 December (run cut-085751), when only virtax said that a server is dead
  *   npm run api -- stuck   the power-off can't be confirmed, so nothing is restored
  *   npm run api -- broken  the machine doesn't start from its snapshot, so it is on no server until someone acts
  *   npm run api -- back    the server is alive again before its power is cut, so nothing is moved
@@ -55,8 +55,10 @@ export function fakeApi() {
 }
 
 const NAMES = ["suspected", "fencing", "choosing", "retiring", "restoring", "rerouting", "done"];
-/** Seconds after the power cut at which each step began, as Lifeline saved them. One row per machine. */
-const CUT = [
+/** Seconds after the power cut at which each step began, as Lifeline saved them. */
+const CUT = [[0.42, 0.42, 0.46, 0.46, 0.49, 0.71, 1.81]];
+/** The same from before Lifeline watched the servers itself. One row per machine. The scenes in which something goes wrong use these too, to leave time to look. */
+const SLOW = [
   [7.7, 10.2, 10.26, 10.3, 10.32, 11.27, 13.33],
   [7.7, 10.2, 10.35, 10.36, 10.39, 11.47, 13.38],
 ];
@@ -77,7 +79,7 @@ const BOOTED = 10, NOTICED = 13;
 const CALM = 6;
 const SCENES = ["cut", "two", "stuck", "broken", "back", "restart", "both", "hand", "stopped", "twins", "blind", "calm", "empty", "many"] as const;
 type Scene = (typeof SCENES)[number];
-type Recovery = { id: string; machine: string; from: string; to: string | null; point: string | null; result: string; reason: string | null; may_retry: boolean; refused: boolean; called_off: boolean; restarted: boolean; steps: { step: string; at: string }[] };
+type Recovery = { id: string; machine: string; from: string; to: string | null; point: string | null; result: string; reason: string | null; may_retry: boolean; refused: boolean; called_off: boolean; restarted: boolean; heard?: { writes: number; differed: number }; steps: { step: string; at: string }[] };
 
 async function replay(scene: Scene) {
   const AGAIN = scene === "both" ? 80 : 40;
@@ -111,7 +113,7 @@ async function replay(scene: Scene) {
       may_retry: false, refused: false, called_off: false, restarted: true, steps: [{ step: "suspected", at: iso(cut + NOTICED * 1000) }],
     };
     const running = !breaks ? [] : scene === "restart" ? (now >= cut + NOTICED * 1000 ? [restart] : []) : victims.map((name, n): Recovery & { reached?: string } => {
-      const steps = (scene === "hand" ? HAND : scene === "both" ? BOTH : CUT)[n]!.map((at, i) => ({ step: NAMES[i]!, ms: cut + at * 1000 }))
+      const steps = (scene === "hand" ? HAND : scene === "both" ? BOTH : scene === "cut" ? CUT : SLOW)[n]!.map((at, i) => ({ step: NAMES[i]!, ms: cut + at * 1000 }))
         .filter((s, i) => now >= s.ms && i < (scene === "stuck" || scene === "back" ? 2 : scene === "broken" ? 5 : 7));
       const alive = scene === "back" && now >= cut + RETURNS * 1000;
       const gaveUp = alive || ((scene === "stuck" || scene === "broken") && now >= cut + GIVES_UP * 1000), has = (step: string) => steps.some((s) => s.step === step);
@@ -119,6 +121,7 @@ async function replay(scene: Scene) {
         id: `rec_${cut + n}`, machine: name, from: "worker-0", to: !has("choosing") ? null : scene === "both" && since(TOO.chosen) ? "worker-0" : "worker-1",
         point: has("choosing") ? `pnt_${every(cut - 7000, now, cut)}` : null, result: has("done") ? "done" : gaveUp ? "failed" : "running",
         may_retry: alive, refused: false, called_off: alive, restarted: false,
+        ...(scene === "cut" && has("done") ? { heard: { writes: 191, differed: 0 } } : {}),
         reason: alive ? "worker-0 is alive again, so its power was not cut and nothing was restored" : !gaveUp ? null
           : scene === "broken" ? `the machine did not start from pnt_${every(cut - 7000, now, cut)}: the snapshot is damaged`
           : "cannot confirm that worker-0 is off, so nothing was restored: `scripts/power off worker-0` failed (exit status: 1): ",
@@ -141,7 +144,7 @@ async function replay(scene: Scene) {
       const at = !breaks ? every(began - 3000, now) : returned && now > cut + 14_000 ? every(cut + 14_000, now) : done && now > cut + back ? every(cut + back, now) : every(cut - 7000, now, cut);
       // The old copy's record is gone, and the new copy isn't there yet.
       const nowhere = r?.steps.at(-1)?.step === "restoring";
-      return machine(name, moved ? (scene === "both" ? "worker-0" : "worker-1") : nowhere ? null : "worker-0", at, { state: r?.result === "failed" ? (returned ? "protected" : "failed") : r?.result === "running" ? "recovering" : "protected" });
+      return machine(name, moved ? (scene === "both" ? "worker-0" : "worker-1") : nowhere ? null : "worker-0", at, { strict: scene === "cut", state: r?.result === "failed" ? (returned ? "protected" : "failed") : r?.result === "running" ? "recovering" : "protected" });
     });
     const stopped = scene === "stopped" && now >= cut && now < cut + 20_000;
     if (scene === "stopped") {
@@ -156,8 +159,8 @@ async function replay(scene: Scene) {
     /** Resurgo's own check of each server, once a second. worker-0 answers none from the power cut on. */
     const heard = (until = now) => iso(began + Math.floor((Math.min(now, until) - began) / 1000) * 1000);
     const silent = breaks && scene !== "hand" && now >= cut && !returned && !(scene === "restart" && now >= cut + BOOTED * 1000) && !(scene === "both" && since(TOO.answers));
-    // The power control knows of a power cut within a second. In "back" only the network fails, and in "stuck" the control doesn't answer.
-    const pulled = now >= cut + 700 && (scene === "cut" || scene === "two" || scene === "broken" || (scene === "restart" && now < cut + 3000) || (scene === "both" && !since(TOO.on)));
+    // The power control knows of a power cut at once. In "back" only the network fails, and in "stuck" the control doesn't answer.
+    const pulled = now >= cut + 400 && (scene === "cut" || scene === "two" || scene === "broken" || (scene === "restart" && now < cut + 3000) || (scene === "both" && !since(TOO.on)));
     const power = pulled || (off && scene !== "both") ? "off" : scene === "stuck" && now >= cut ? "unknown" : "on";
     const worker = (name: string) => ({ name, health: "alive", power: "on", last_heard_at: heard() });
     api.status({

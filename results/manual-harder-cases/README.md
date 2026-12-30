@@ -21,6 +21,21 @@ Real servers can fail twice. In these runs, something else goes wrong while Life
 - **Two ends are right when the old worker comes back.** After the network cuts, Lifeline cut its power all the same and restored the machine. After the pauses, it saw that the worker was alive, and touched nothing.
 - **15.0 s lost after a network cut** is much, but no broken promise. The worker was back for 0.6 s before its power was cut, and the old copy confirmed writes in that time. They were made after the last snapshot, so they are gone. Only strict mode prevents that.
 
+## Five more with the faster recovery, 30 December
+
+Since that day, Lifeline sees for itself that a server is gone, and the strict proxy no longer holds replies. These runs are from `resurgo-test`, also with virtax 0.1.23. All five passed.
+
+| Run | Mode | What happened | Back after | Work lost | Verdict |
+|---|---|---|---|---|---|
+| `r-20261230-152530` | strict | Lifeline died while it restored | 1.0 s | **none**, 2,779 writes | pass |
+| `r-20261230-152646` | strict | The new worker died too | 24.3 s, with help | **none**, 3,495 writes | pass |
+| `r-20261230-153459` | strict | The network was back 1.4 s after the cut | never moved | **none**, 4,539 writes | pass |
+| `r-20261230-153654` | normal | The network was back 2.0 s after the cut | never moved | none | pass |
+| `r-20261230-154416` | strict | The frozen program ran again before Lifeline acted | never away | **none**, 4,274 writes | pass |
+
+- **A network that is back in time costs nobody the power.** Lifeline suspected the worker after half a second and acts after 3. The network was back before that, so it touched nothing.
+- **Two more tries have no verdict, and each showed us a mistake.** In `r-20261230-152852`, Lifeline had cut the power before the network came back, because Quorum still waited for virtax's report first. Now it waits for Lifeline's own suspicion. In `r-20261230-153927`, the worker refused Quorum's SSH connection: Lifeline's watch asked on port 22 five times a second, and newer SSH servers lock out a host that does that. Now it asks on a port where nothing listens.
+
 ## The run that failed
 
 `r-20261229-110246` failed because of Quorum, and not because of Lifeline. The worker was alive again at the very look at which Lifeline would have cut its power. Lifeline rightly did nothing, and all 1507 writes are there. But it says that in other words than after a shorter alarm: "the worker is alive again", and not "false alarm". Quorum only knew the second one, so it took the recovery for one that never came.

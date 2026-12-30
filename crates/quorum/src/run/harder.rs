@@ -23,7 +23,8 @@ pub enum Event {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Moment {
-    /// Lifeline suspects that the old worker is dead. Two seconds later, it cuts its power.
+    /// Lifeline suspects that the old worker is dead. It cuts its power 2 seconds later if virtax said so, and 2.5 seconds
+    /// later if the worker doesn't answer.
     Suspected,
     /// The two steps of Lifeline's that take long enough to be hit.
     Restoring,

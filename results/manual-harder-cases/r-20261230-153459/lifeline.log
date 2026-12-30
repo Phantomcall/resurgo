@@ -1,0 +1,24 @@
+2026-12-30T15:35:11.932434Z  INFO resurgo_lifeline::snapshots: protecting machine="r-20261230-153459" id="mch_901b5cdc832794b5a4e0" every=5s strict=true
+2026-12-30T15:35:12.299080Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261230-153459" point="pnt_3d7600d35352eac61fa4" ms=318
+2026-12-30T15:35:17.628841Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261230-153459" point="pnt_9b4374c29807e839d308" ms=185
+2026-12-30T15:35:22.899937Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261230-153459" point="pnt_0e1939bd45a8e7203724" ms=163
+2026-12-30T15:35:28.150026Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261230-153459" point="pnt_701bc07c9c810b307dd7" ms=146
+2026-12-30T15:35:29.341982Z  WARN resurgo_lifeline::watch: suspected: the server has stopped answering worker="worker-0"
+2026-12-30T15:35:30.292901Z  WARN resurgo_lifeline::watch: false alarm: the server answers again worker="worker-0"
+2026-12-30T15:35:33.490122Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261230-153459" point="pnt_4152eb89427fbfcfcd11" ms=191
+2026-12-30T15:35:38.751089Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261230-153459" point="pnt_2eca51038e7318048975" ms=158
+2026-12-30T15:35:44.121029Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261230-153459" point="pnt_6fef6da67ddea9fb8fa0" ms=214
+2026-12-30T15:35:49.399641Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261230-153459" point="pnt_65db7152ed5375370389" ms=168
+2026-12-30T15:35:54.726585Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261230-153459" point="pnt_e50c886b584e1a6b96e9" ms=217
+2026-12-30T15:35:59.979284Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261230-153459" point="pnt_2483afa9c39baf6c8eef" ms=123
+2026-12-30T15:36:05.341175Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261230-153459" point="pnt_92f8a2d4bf84b8fb8fe7" ms=206
+2026-12-30T15:36:10.578010Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261230-153459" point="pnt_e5054abeb74ba9299b82" ms=140
+2026-12-30T15:36:15.913812Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261230-153459" point="pnt_5b8c13ce8bc8e5a0dfb0" ms=185
+2026-12-30T15:36:21.162693Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261230-153459" point="pnt_5d5693207928b777c496" ms=126
+2026-12-30T15:36:26.489542Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261230-153459" point="pnt_38fcb3125b7366c28429" ms=164
+2026-12-30T15:36:31.716071Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261230-153459" point="pnt_116d5da88e6826d745f3" ms=126
+2026-12-30T15:36:37.078105Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261230-153459" point="pnt_98bdd314029371da74ef" ms=200
+2026-12-30T15:36:42.317470Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261230-153459" point="pnt_0af20a12d79c26326b31" ms=134
+2026-12-30T15:36:47.627939Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261230-153459" point="pnt_cd5f0599130b4bb51ca8" ms=156
+2026-12-30T15:36:52.912868Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261230-153459" point="pnt_61efc35cdcbe379e6bcf" ms=163
+2026-12-30T15:36:53.368970Z  INFO resurgo: stopped. A recovery under way carries on when Lifeline starts again

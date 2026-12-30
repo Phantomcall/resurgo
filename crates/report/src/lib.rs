@@ -19,8 +19,8 @@ use jiff::Timestamp;
 pub use read::{Fault, Outcome, Run, one};
 pub use show::colour;
 
-/// Wednesday 30 December 2026 at 20:00 in Lagos. Only runs made after it count towards the results.
-pub const CODE_FREEZE: &str = "2026-12-30T20:00:00+01:00";
+/// Thursday 31 December 2026 at 20:00 in Lagos. Only runs made after it count towards the results.
+pub const CODE_FREEZE: &str = "2026-12-31T20:00:00+01:00";
 
 pub struct Options {
     /// The repository's folder. Everything below is relative to it.

@@ -231,7 +231,7 @@ impl Run {
 fn doing(step: &str, timeline: Option<&Timeline>, machine: &str) -> String {
     let name = |of: fn(&Timeline) -> Option<&str>, or: &'static str| timeline.and_then(of).unwrap_or(or).to_owned();
     match step {
-        "suspected" => format!("virtax says that {} is dead", name(|one| one.from.as_deref(), "the worker")),
+        "suspected" => format!("Lifeline finds that {} is dead", name(|one| one.from.as_deref(), "the worker")),
         "fencing" => format!("Lifeline cuts the power of {} to be sure", name(|one| one.from.as_deref(), "the worker")),
         "choosing" => "the power is off. Lifeline picks the newest snapshot".to_owned(),
         "retiring" => "Lifeline copies its disks, and removes the old record".to_owned(),

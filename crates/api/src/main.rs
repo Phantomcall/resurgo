@@ -62,7 +62,7 @@ async fn main() -> Result<()> {
                     format!("status_listen in {} is not an address: {}", args.config.display(), config.status_listen)
                 })?,
             };
-            let cluster = Virtax::connect().await.context(
+            let cluster = Virtax::connect(config.watch_port).await.context(
                 "cannot connect to virtax. Set VIRTAX_API to its address and VIRTAX_API_KEY to its key, as for \
                  `resurgo status`",
             )?;

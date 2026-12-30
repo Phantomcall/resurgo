@@ -36,7 +36,7 @@ export function Recoveries({ live, missing }: { live: Live; missing: string | nu
       <h1>{head}</h1>
       <p className="detail">
         {missing ? (all.some((r) => r.id === missing) ? "Nothing was tried then, so there is nothing to replay. " : `There is no recovery called ${missing}. `) : ""}
-        {all.length ? `Times count from the moment virtax calls a server dead, or from when someone asked for a restore by hand.${missed.length ? ` Still not back: ${list(missed)}.` : ""}${lost.length ? ` Still without ${lost.length > 1 ? "their" : "its"} memory: ${list(lost)}.` : ""}`
+        {all.length ? `Times count from the moment a server is found dead, or from when someone asked for a restore by hand.${missed.length ? ` Still not back: ${list(missed)}.` : ""}${lost.length ? ` Still without ${lost.length > 1 ? "their" : "its"} memory: ${list(lost)}.` : ""}`
           : live.link === "live" ? "When a server dies, each machine that Resurgo moves is listed here, step by step."
           : "This list comes from the cluster, and there is no contact with it now."}
       </p>

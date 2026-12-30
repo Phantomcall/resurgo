@@ -28,9 +28,9 @@ export function Replay({ playback, recorded }: { playback: Playback; recorded: b
         </div>
         <p>
           {ONLINE
-            ? "When a virtax server dies, Resurgo brings its machines back on another one, with their memory. This is a real power cut from 26 December, slowed down. The step times are Resurgo’s own records."
+            ? "When a virtax server dies, Resurgo brings its machines back on another one, with their memory. This is a real power cut from 30 December, slowed down. In truth, shop answered again after 1.1 seconds."
             : recorded
-            ? "A real power cut from 26 December, slowed down. Resurgo noticed it and moved both machines by itself. The step times are its own records. The two eye machines were only there to watch."
+            ? "A real power cut from 30 December, slowed down. Resurgo noticed it and moved shop by itself. In truth, shop answered again after 1.1 seconds. The step times are Resurgo’s own records."
             : "Slowed down so you can follow it. The step times are real."}
           {" "}{ONLINE ? <a href={REPOSITORY}>Run it yourself</a> : <a href={to("recoveries")}>All recoveries</a>}
         </p>

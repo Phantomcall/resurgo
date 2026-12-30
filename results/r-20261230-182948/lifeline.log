@@ -1,0 +1,31 @@
+2026-12-30T18:30:00.044106Z  INFO resurgo_lifeline::snapshots: protecting machine="r-20261230-182948" id="mch_ecbeb7005b80b01ceec1" every=5s strict=false
+2026-12-30T18:30:00.351887Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261230-182948" point="pnt_9b545db03796815cf3f0" ms=290
+2026-12-30T18:30:05.290981Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261230-182948" point="pnt_3256e03dcd9c40e87a38" ms=228
+2026-12-30T18:30:10.256175Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261230-182948" point="pnt_96be0f62bdb36b0a2d69" ms=193
+2026-12-30T18:30:12.429719Z  WARN resurgo_lifeline::watch: suspected: the server has stopped answering worker="worker-0"
+2026-12-30T18:30:14.964590Z  WARN resurgo_lifeline::watch: the server has not answered for too long worker="worker-0"
+2026-12-30T18:30:14.966041Z  WARN resurgo_lifeline::detect: suspected: the worker does not answer Lifeline worker="worker-0"
+2026-12-30T18:30:14.967611Z  INFO resurgo_lifeline::recover: fencing recovery="rec_1798655414966" machine="r-20261230-182948"
+2026-12-30T18:30:15.081929Z  INFO resurgo_lifeline::recover: power off confirmed worker="worker-0"
+2026-12-30T18:30:15.081964Z  INFO resurgo_lifeline::recover: choosing recovery="rec_1798655414966" machine="r-20261230-182948"
+2026-12-30T18:30:15.086217Z  INFO resurgo_lifeline::recover: retiring recovery="rec_1798655414966" machine="r-20261230-182948"
+2026-12-30T18:30:15.106765Z  INFO resurgo_lifeline::recover: restoring recovery="rec_1798655414966" machine="r-20261230-182948"
+2026-12-30T18:30:15.280880Z  WARN resurgo_lifeline::watch: the server does not answer, and its power is off worker="worker-0"
+2026-12-30T18:30:15.324770Z  INFO resurgo_lifeline::recover: rerouting recovery="rec_1798655414966" machine="r-20261230-182948"
+2026-12-30T18:30:15.933652Z  INFO resurgo_lifeline::recover: done recovery="rec_1798655414966" machine="r-20261230-182948"
+2026-12-30T18:30:15.934790Z  INFO resurgo_lifeline::recover: recovered recovery="rec_1798655414966" machine="r-20261230-182948" worker="worker-1" seconds=0.96718039
+2026-12-30T18:30:16.045247Z  INFO resurgo_lifeline::snapshots: protecting machine="r-20261230-182948" id="mch_c160b31f99dba56de257" every=5s strict=false
+2026-12-30T18:30:16.233014Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261230-182948" point="pnt_a3f578994457eb30928f" ms=131
+2026-12-30T18:30:20.983865Z  WARN resurgo_lifeline::watch: the server has not answered for too long worker="worker-0"
+2026-12-30T18:30:21.234618Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261230-182948" point="pnt_83e2f22ee4ecc8be94b3" ms=132
+2026-12-30T18:30:21.544935Z  WARN resurgo_lifeline::engine: r-20261230-182948 would not come back if worker-1 died: no other worker is healthy and takes machines. Next: bring another worker back, or add one machine="r-20261230-182948"
+2026-12-30T18:30:26.249587Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261230-182948" point="pnt_5ca8f7b8fd18531bc5e2" ms=147
+2026-12-30T18:30:31.251116Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261230-182948" point="pnt_f0c568ad597c5b8906ed" ms=149
+2026-12-30T18:30:33.036296Z  INFO resurgo_lifeline::watch: the server answers again worker="worker-0"
+2026-12-30T18:30:36.241293Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261230-182948" point="pnt_f129e9ea6e06c94147d9" ms=139
+2026-12-30T18:30:37.045374Z  INFO resurgo_lifeline::detect: the worker is alive again worker="worker-0"
+2026-12-30T18:30:37.045449Z  INFO resurgo_lifeline::engine: another worker has room for it again machine="r-20261230-182948"
+2026-12-30T18:30:41.246415Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261230-182948" point="pnt_aac7bc1820e1a1c14b38" ms=145
+2026-12-30T18:30:46.236153Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261230-182948" point="pnt_1f7b39c15f0304c6a00c" ms=134
+2026-12-30T18:30:51.272463Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="r-20261230-182948" point="pnt_62ff6b79e81b5a3e6183" ms=170
+2026-12-30T18:30:52.322079Z  INFO resurgo: stopped. A recovery under way carries on when Lifeline starts again

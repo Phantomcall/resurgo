@@ -17,11 +17,14 @@ use resurgo_lifeline::cluster::{Cluster, Machine as VMachine};
 use resurgo_lifeline::config::Config;
 use resurgo_lifeline::journal::{self, Recovery as VRecovery};
 use resurgo_lifeline::power::{Power as PowerCommands, PowerState};
+use resurgo_lifeline::recover::without_left_behind;
 use resurgo_lifeline::status::{MachineStatus, State, Status as LifelineStatus};
 use tokio::task::JoinHandle;
 
 use crate::Source;
-use crate::model::{Health, Machine, MachineState, Outcome, Power, Recovery, Snapshot, Status, Step, StepAt, Worker};
+use crate::model::{
+    Health, Heard, Machine, MachineState, Outcome, Power, Recovery, Snapshot, Status, Step, StepAt, Worker,
+};
 
 /// How often the power and each worker are checked.
 pub const CHECK_EVERY: Duration = Duration::from_secs(1);
@@ -141,9 +144,10 @@ impl<C: Cluster, M: Members> Source for Live<C, M> {
                 self.members.members(),
             )
         };
-        let (status, all, members) = tokio::time::timeout(VIRTAX_LIMIT, answers)
+        let (status, mut all, members) = tokio::time::timeout(VIRTAX_LIMIT, answers)
             .await
             .map_err(|_| "virtax gives no answer in time. Check that its control server runs".to_owned())??;
+        without_left_behind(&mut all, &status.recoveries);
         let found = {
             let mut found = lock(&self.found);
             found.addresses = members.iter().map(|member| (member.name.clone(), member.at.clone())).collect();
@@ -256,6 +260,7 @@ fn recovery(from: &VRecovery) -> Recovery {
         refused: from.refused,
         called_off: from.called_off,
         restarted: from.restarted,
+        heard: from.heard.map(|heard| Heard { writes: heard.writes, differed: heard.differed }),
         steps: from.steps.iter().map(|step| StepAt { step: self::step(step.step), at: step.at }).collect(),
     }
 }

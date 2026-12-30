@@ -55,16 +55,22 @@ impl Detector {
                     None => {}
                 }
             } else if !blind && !self.dead.contains_key(&worker.name) {
-                tracing::warn!(worker = worker.name, "suspected: virtax reports the worker as dead");
+                if worker.certain {
+                    tracing::warn!(worker = worker.name, "suspected: the worker does not answer Lifeline");
+                } else {
+                    tracing::warn!(worker = worker.name, "suspected: virtax reports the worker as dead");
+                }
                 self.dead.insert(worker.name.clone(), (now, Timestamp::now()));
             }
         }
         self.dead.retain(|name, _| workers.iter().any(|worker| worker.name == *name));
 
-        if now < self.settled_at {
-            return Vec::new();
-        }
-        let sure = self.dead.iter().filter(|(_, (since, _))| now - *since >= self.confirm_after);
+        let settled = now >= self.settled_at;
+        let certain = |name: &String| workers.iter().any(|worker| worker.name == *name && worker.certain);
+        let sure = self.dead.iter().filter(|(name, (since, _))| {
+            // What Lifeline saw itself needs no second look: it has waited long enough before it says so.
+            certain(name) || settled && now - *since >= self.confirm_after
+        });
         sure.map(|(name, (_, at))| (name.clone(), *at)).collect()
     }
 
@@ -78,10 +84,13 @@ impl Detector {
 mod tests {
     use super::*;
 
+    fn worker(name: &str, alive: bool) -> Worker {
+        Worker { name: name.into(), address: None, alive, certain: false, open: true, room: None }
+    }
+
     /// Looks every half second from `from` to `to`, and answers when a worker was first called dead.
     fn first_sure(detector: &mut Detector, start: Instant, from: f64, to: f64, alive: [bool; 2]) -> Option<f64> {
-        let workers: Vec<Worker> =
-            (0..2).map(|n| Worker { name: format!("w{n}"), alive: alive[n], open: true, room: None }).collect();
+        let workers: Vec<Worker> = (0..2).map(|n| worker(&format!("w{n}"), alive[n])).collect();
         let mut at = from;
         while at <= to {
             if !detector.look(start + Duration::from_secs_f64(at), &workers).is_empty() {
@@ -107,16 +116,20 @@ mod tests {
     }
 
     #[test]
+    fn what_lifeline_saw_itself_needs_no_second_look() {
+        let (mut detector, start) = detector();
+        let mut dead = worker("w0", false);
+        dead.certain = true;
+        let sure = detector.look(start, &[dead.clone(), worker("w1", true)]);
+        assert_eq!(sure.len(), 1);
+        dead.name = "w1".into();
+        assert!(detector.look(start, &[worker("w0", false), dead]).is_empty(), "nobody is left who is alive");
+    }
+
+    #[test]
     fn slow_answers_do_not_hide_a_dead_worker() {
         let (mut detector, start) = detector();
-        let workers = |alive| {
-            [("w0", alive), ("w1", true)].map(|(name, alive)| Worker {
-                name: name.into(),
-                alive,
-                open: true,
-                room: None,
-            })
-        };
+        let workers = |alive| [("w0", alive), ("w1", true)].map(|(name, alive)| worker(name, alive));
         let look_every = Duration::from_millis(3500);
         for n in 0..6 {
             assert!(detector.look(start + look_every * n, &workers(true)).is_empty());

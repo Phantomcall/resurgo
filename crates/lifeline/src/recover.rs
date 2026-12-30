@@ -16,8 +16,9 @@ use crate::config::Config;
 use crate::detect::{AWAY, Detector};
 use crate::journal::{Journal, Outcome, Recovery, Step, StepAt};
 use crate::power::{Power, PowerState};
-use crate::proxy::Proxy;
+use crate::proxy::{Call, Heard, Proxy, read};
 use crate::snapshots::SPARE;
+use crate::watch::Watch;
 
 /// For a machine to start or stop, and for a service to answer.
 const LONG: Duration = Duration::from_secs(60);
@@ -39,6 +40,14 @@ pub struct Context<C, P> {
     /// When Lifeline started.
     pub started: Instant,
     pub fencing: Fencing,
+    pub watch: Watch,
+}
+
+impl<C: Cluster, P> Context<C, P> {
+    /// The workers, as virtax and Lifeline together see them.
+    pub async fn workers(&self) -> Answer<Vec<Worker>> {
+        Ok(self.watch.correct(self.cluster.workers().await?))
+    }
 }
 
 /// When and why the last try to cut a worker's power failed, for the recoveries that waited meanwhile.
@@ -175,7 +184,7 @@ impl<C: Cluster, P: Power> Run<'_, C, P> {
                     self.enter(Step::Retiring)?;
                 }
                 Step::Retiring => {
-                    self.retire().await?;
+                    self.recovery.left_behind = self.retire().await?;
                     self.recovery.retired = true;
                     self.enter(Step::Restoring)?;
                 }
@@ -353,7 +362,7 @@ impl<C: Cluster, P: Power> Run<'_, C, P> {
     }
 
     async fn workers(&self) -> Result<Vec<Worker>, Stop> {
-        Ok(insist("read the workers", FOREVER, || self.cluster().workers()).await?)
+        Ok(insist("read the workers", FOREVER, || self.context.workers()).await?)
     }
 
     async fn is_alive(&self, worker: &str) -> Result<bool, Stop> {
@@ -404,16 +413,28 @@ impl<C: Cluster, P: Power> Run<'_, C, P> {
         if let Some(good) = self.context.journal.boot(&recovery.machine) {
             points.sort_by_key(|point| !good.knows(&point.id));
         }
+        // Strict mode by catching up: only from a snapshot after which the proxy knows everything.
+        let covered = self.covered().await?;
+        let known = |point: &Point| match (&covered, &recovery.only_point) {
+            (Some(covered), None) => point.snapshot.is_some_and(|number| covered.contains(&number)),
+            _ => true,
+        };
         // A deleted machine may have had the same name. Its memory is used only when a person names the point.
         let own = |point: &Point| recovery.ids.as_ref().is_none_or(|ids| ids.contains(&point.of));
         let foreign = points.iter().filter(|point| !own(point)).count();
+        let unknown = points.iter().find(|point| own(point) && !known(point)).map(|point| point.id.clone());
         let wanted = |point: &Point| match &recovery.only_point {
             Some(only) => point.id == *only,
-            None => own(point) && !recovery.tried.contains(&point.id),
+            None => own(point) && known(point) && !recovery.tried.contains(&point.id),
         };
         let Some(point) = points.into_iter().find(wanted) else {
             return Err(match &recovery.only_point {
                 Some(only) => format!("{} has no ready point {only}", recovery.machine),
+                None if let Some(unknown) = unknown => format!(
+                    "the strict proxy does not know what {} was told after {unknown}, so confirmed writes would be \
+                     lost. To restore it anyway, run `resurgo restore {0} --point {unknown}`",
+                    recovery.machine
+                ),
                 None if recovery.tried.is_empty() && foreign > 0 => format!(
                     "{} has no ready point of its own. {foreign} are of a deleted machine with that name. To use one \
                      anyway, run `resurgo restore {0} --point pnt_...`",
@@ -425,7 +446,8 @@ impl<C: Cluster, P: Power> Run<'_, C, P> {
             .into());
         };
         // In strict mode, everyone who got a reply has to find their write again.
-        let released = self.context.proxy.as_ref().and_then(|_| self.context.journal.released(&recovery.machine));
+        let holds = self.context.proxy.is_some() && covered.is_none();
+        let released = holds.then(|| self.context.journal.released(&recovery.machine)).flatten();
         if let Some(released) = released.filter(|released| point.made < released.made) {
             let (older, newer) = (point.id, released.point);
             return Err(format!(
@@ -437,8 +459,27 @@ impl<C: Cluster, P: Power> Run<'_, C, P> {
 
         self.note_ports(FOREVER).await?;
         self.recovery.point = Some(point.id);
+        self.recovery.snapshot = point.snapshot;
         self.recovery.to = Some(self.choose_worker(point.memory).await?);
         Ok(())
+    }
+
+    /// The snapshots that the strict proxy can tell a new copy the rest of. None without one, or when it holds replies
+    /// instead.
+    async fn covered(&self) -> Result<Option<Vec<u64>>, Stop> {
+        match self.tell(Call::Covered, LONG).await? {
+            Some(answer) => Ok(read(&answer)?),
+            None => Ok(None),
+        }
+    }
+
+    /// Asks the strict proxy until it answers. None when there is none.
+    async fn tell(&self, call: Call, limit: Duration) -> Result<Option<String>, Stop> {
+        let Some(proxy) = &self.context.proxy else { return Ok(None) };
+        let answer = insist("reach the strict proxy", limit, || async {
+            proxy.send(call.clone()).await.map_err(Failure::Later)
+        });
+        Ok(Some(answer.await?))
     }
 
     /// Once the old record is gone, virtax may not say which ports led to it.
@@ -500,27 +541,44 @@ impl<C: Cluster, P: Power> Run<'_, C, P> {
         Ok(copies)
     }
 
-    /// Removes the old machine's record, so that it cannot start again when its worker is back.
-    async fn retire(&self) -> Result<(), Stop> {
+    /// Removes the old machine's record, so that it cannot start again when its worker is back. Answers whether it had to
+    /// be left behind.
+    async fn retire(&self) -> Result<bool, Stop> {
         if let Err(failure) = self.copy_disks().await {
             // The restoring step copies them again, and turns to an older point if it has to.
             tracing::warn!(recovery = self.recovery.id, "cannot copy the point's disks yet: {failure}");
         }
-        self.remove(&self.recovery.old.id).await
+        let id = &self.recovery.old.id;
+        if self.recovery.cuts.is_empty() {
+            self.remove(id).await?;
+            return Ok(false);
+        }
+        // Its worker is off. While virtax has not noticed that, it only notes that the machine shall not run again.
+        let left_behind = insist("stop the old machine", FOREVER, || async {
+            let wanted_stopped = match self.cluster().force_stop(id).await {
+                Err(Failure::Gone) => return Ok(false),
+                Err(failure @ Failure::Unreachable(_)) => return Err(failure),
+                Err(why) => {
+                    tracing::debug!(id, "not stopped: {why}");
+                    false
+                }
+                Ok(()) => true,
+            };
+            match self.cluster().remove_machine(id).await {
+                Ok(()) => Ok(false),
+                Err(Failure::Later(why)) if wanted_stopped => {
+                    tracing::debug!(id, "its record is removed later: {why}");
+                    Ok(true)
+                }
+                Err(failure) => Err(failure),
+            }
+        });
+        Ok(left_behind.await?)
     }
 
     /// Removes a machine that is known not to run, however long that takes. Its disks stay.
     async fn remove(&self, id: &str) -> Result<(), Stop> {
-        let gone = insist("remove the machine's record", FOREVER, || async {
-            match self.cluster().force_stop(id).await {
-                Err(Failure::Gone) => return Ok(()),
-                // A stopped machine may refuse to be stopped. Whether it can be removed is what counts.
-                Err(why) => tracing::debug!(id, "not stopped: {why}"),
-                Ok(()) => {}
-            }
-            self.cluster().remove_machine(id).await
-        });
-        Ok(gone.await?)
+        Ok(remove(self.cluster(), id).await?)
     }
 
     /// The machines this recovery made.
@@ -635,7 +693,7 @@ impl<C: Cluster, P: Power> Run<'_, C, P> {
     /// Refuses when the worker that gets the machine looks dead.
     async fn check_new_worker(&self) -> Answer<()> {
         let to = self.recovery.to.as_deref().unwrap_or_default();
-        let alive = self.cluster().workers().await?.iter().any(|one| one.name == to && one.alive);
+        let alive = self.context.workers().await?.iter().any(|one| one.name == to && one.alive);
         if alive { Ok(()) } else { Err(Failure::Refused(format!("{to} died too"))) }
     }
 
@@ -659,9 +717,45 @@ impl<C: Cluster, P: Power> Run<'_, C, P> {
     }
 
     /// Moves names and ports to the new copy, and waits until its service answers.
-    async fn reroute(&self) -> Result<(), Stop> {
+    async fn reroute(&mut self) -> Result<(), Stop> {
+        let new = self.recovery.new_machine.clone().ok_or_else(|| "the new machine is not known".to_owned())?;
+        // Nobody may reach the new copy before it has caught up.
+        self.tell(Call::Recovering(new.clone()), LONG).await?;
+        self.move_to(&new).await?;
+        // A person who names a snapshot wants that one, without what came after it.
+        let snapshot = self.recovery.snapshot.filter(|_| self.recovery.only_point.is_none());
+        if let Some(answer) = self.tell(Call::CaughtUp(new.clone(), snapshot), LONG).await? {
+            self.recovery.heard = read::<Option<Heard>>(&answer)?;
+            if let Some(heard) = self.recovery.heard.filter(|heard| heard.differed > 0) {
+                tracing::error!(
+                    recovery = self.recovery.id,
+                    machine = self.recovery.machine,
+                    "ALERT: the new copy answered {} of {} writes in another way than the old one had, so some clients \
+                     know something that is not true. This service does not do the same thing twice. Next: start its \
+                     strict proxy with --hold",
+                    heard.differed,
+                    heard.writes
+                );
+            }
+        }
+        self.check_service(&new).await
+    }
+
+    async fn move_to(&self, new: &str) -> Result<(), Stop> {
         let recovery = &self.recovery;
-        let new = recovery.new_machine.as_deref().ok_or_else(|| "the new machine is not known".to_owned())?;
+        if recovery.left_behind {
+            // Or its names would still lead there as well.
+            for net in recovery.old.nets.iter().filter(|net| !net.names.is_empty()) {
+                let none = Net { names: Vec::new(), ..net.clone() };
+                let taken =
+                    insist("take a name away", LONG, || self.cluster().set_names(&recovery.old.id, &none)).await;
+                if let Err(failure) = taken
+                    && failure != Failure::Gone
+                {
+                    tracing::warn!(recovery = recovery.id, "the old copy keeps its names for now: {failure}");
+                }
+            }
+        }
         for net in recovery.old.nets.iter().filter(|net| !net.names.is_empty()) {
             insist("move an internal name", LONG, || self.cluster().set_names(new, net)).await?;
         }
@@ -671,6 +765,12 @@ impl<C: Cluster, P: Power> Run<'_, C, P> {
                 answer => answer?,
             }
         }
+        Ok(())
+    }
+
+    /// Waits until the new copy's service answers.
+    async fn check_service(&self, new: &str) -> Result<(), Stop> {
+        let recovery = &self.recovery;
         for port in recovery.ports.iter().filter(|port| port.tcp) {
             let answers = insist("get an answer from the service", LONG, || async {
                 let why = match self.cluster().listens(new, port.port).await {
@@ -690,4 +790,24 @@ impl<C: Cluster, P: Power> Run<'_, C, P> {
         }
         Ok(())
     }
+}
+
+/// Removes a machine that is known not to run, however long that takes. Its disks stay.
+pub async fn remove<C: Cluster>(cluster: &C, id: &str) -> Answer<()> {
+    insist("remove the machine's record", FOREVER, || async {
+        match cluster.force_stop(id).await {
+            Err(Failure::Gone) => return Ok(()),
+            // A stopped machine may refuse to be stopped. Whether it can be removed is what counts.
+            Err(why) => tracing::debug!(id, "not stopped: {why}"),
+            Ok(()) => {}
+        }
+        cluster.remove_machine(id).await
+    })
+    .await
+}
+
+/// Leaves out the records of old copies that virtax has not let go of yet.
+pub fn without_left_behind<'a>(machines: &mut Vec<Machine>, recoveries: impl IntoIterator<Item = &'a Recovery>) {
+    let left: Vec<_> = recoveries.into_iter().filter(|one| one.left_behind).map(|one| one.old.id.as_str()).collect();
+    machines.retain(|machine| !left.contains(&machine.id.as_str()));
 }

@@ -1,0 +1,15 @@
+{
+  "run": "r-20261230-151614",
+  "fault": "network",
+  "strict": false,
+  "seed": 97379,
+  "commit": "dbbb27f0bec4",
+  "worker": "worker-0",
+  "fault_after_ms": 15899,
+  "load": {
+    "clients": 8,
+    "timeout_ms": 2000,
+    "pause_ms": 1000,
+    "value_bytes": 64
+  }
+}

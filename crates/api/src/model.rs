@@ -88,7 +88,17 @@ pub struct Recovery {
     /// Nothing was tried: Lifeline saw that the machine had started again without its memory. `point` is its last
     /// good snapshot.
     pub restarted: bool,
+    /// In strict mode: what the new copy was told again, because its snapshot was older. Else `null`.
+    pub heard: Option<Heard>,
     pub steps: Vec<StepAt>,
+}
+
+/// The writes that came after the restored snapshot.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Heard {
+    pub writes: u64,
+    /// How many of them the new copy answered in another way than the old one had.
+    pub differed: u64,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

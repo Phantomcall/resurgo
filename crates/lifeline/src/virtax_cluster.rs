@@ -9,16 +9,21 @@ use virtax::{
 };
 
 use crate::cluster::*;
+use crate::watch::ANSWERS;
 
 /// A new random id for every boot of a Linux kernel.
 const BOOT_ID: &str = "/proc/sys/kernel/random/boot_id";
 
-pub struct Virtax(Client);
+/// Virtax is installed over it, so firewalls let it through.
+const SSH: u16 = 22;
+
+/// The client, and the port that Lifeline asks the servers on.
+pub struct Virtax(Client, u16);
 
 impl Virtax {
     /// Connects with `VIRTAX_API` and `VIRTAX_API_KEY`.
-    pub async fn connect() -> Result<Self, Error> {
-        Client::from_env().await.map(Self)
+    pub async fn connect(watch_port: u16) -> Result<Self, Error> {
+        Client::from_env().await.map(|client| Self(client, watch_port))
     }
 }
 
@@ -77,6 +82,7 @@ fn point(from: virtax::Point) -> Point {
         id: from.id.to_string(),
         machine: from.labels.get(MACHINE).cloned().unwrap_or_default(),
         of: from.of.to_string(),
+        snapshot: from.labels.get(SNAPSHOT).and_then(|number| number.parse().ok()),
         made: from.made.unwrap_or(SystemTime::UNIX_EPOCH),
         state,
         disks: from.disks.into_iter().map(|disk| (disk.name, disk.disk.to_string())).collect(),
@@ -96,9 +102,21 @@ fn worker(from: virtax::Worker) -> Worker {
     });
     Worker {
         name: from.name.to_string(),
+        address: Some(from.at).filter(|at| !at.is_empty()),
         alive: from.health == Health::Alive,
+        certain: false,
         open: from.membership == Membership::Serving && from.placement == Placement::Included,
         room,
+    }
+}
+
+async fn answers(address: &str, port: u16) -> bool {
+    // A server that is there refuses at once if nothing listens on this port. That is an answer too.
+    let asked = tokio::net::TcpStream::connect((address, port));
+    match tokio::time::timeout(ANSWERS, asked).await {
+        Ok(Ok(_)) => true,
+        Ok(Err(error)) => error.kind() == std::io::ErrorKind::ConnectionRefused,
+        Err(_) => false,
     }
 }
 
@@ -110,6 +128,14 @@ impl Cluster for Virtax {
             _ => None,
         });
         Ok(workers.collect())
+    }
+
+    async fn answers(&self, address: &str) -> bool {
+        answers(address, self.1).await
+    }
+
+    async fn answers_elsewhere(&self, address: &str) -> bool {
+        answers(address, SSH).await
     }
 
     async fn machines(&self) -> Answer<Vec<Machine>> {
@@ -126,10 +152,13 @@ impl Cluster for Virtax {
         Ok(all.into_iter().map(point).collect())
     }
 
-    async fn capture(&self, machine: &Machine) -> Answer<String> {
+    async fn capture(&self, machine: &Machine, snapshot: Option<u64>) -> Answer<String> {
         // The label says which machine it is. In the name, a long one could go over virtax's limit.
-        let taken = self.0.machine(machine.id.as_str()).capture().name("resurgo").label(MACHINE, &machine.name).await;
-        taken.map(|point| point.id.to_string()).map_err(failure)
+        let mut taking = self.0.machine(machine.id.as_str()).capture().name("resurgo").label(MACHINE, &machine.name);
+        if let Some(number) = snapshot {
+            taking = taking.label(SNAPSHOT, number.to_string());
+        }
+        taking.await.map(|point| point.id.to_string()).map_err(failure)
     }
 
     async fn point_ready(&self, id: &str) -> Answer<SystemTime> {
@@ -209,7 +238,14 @@ impl Cluster for Virtax {
     }
 
     async fn force_stop(&self, machine: &str) -> Answer<()> {
-        self.0.machine(machine).stop().force().await.map(drop).map_err(failure)
+        let handle = self.0.machine(machine);
+        match handle.stop().force().await {
+            Err(error @ Error::Conflict(Conflict::WrongPhase { .. })) => {
+                let wanted = handle.get().await.map_err(failure)?.wanted;
+                if wanted == virtax::Phase::Stopped { Ok(()) } else { Err(failure(error)) }
+            }
+            answer => answer.map(drop).map_err(failure),
+        }
     }
 
     async fn remove_machine(&self, machine: &str) -> Answer<()> {

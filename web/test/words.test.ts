@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Live } from "../src/live/connection.ts";
 import type { Machine, Recovery, Step, Worker } from "../src/live/contract.ts";
-import { age, list, machineWords, snapshotWords, stepWords, tally, tell, workerWords } from "../src/words.ts";
+import { again, age, list, machineWords, snapshotWords, stepWords, tally, tell, workerWords } from "../src/words.ts";
 
 const NOW = Date.parse("2026-12-30T10:00:00Z");
 const machine = (name: string, change: Partial<Machine> = {}): Machine => ({
@@ -11,7 +11,7 @@ const machine = (name: string, change: Partial<Machine> = {}): Machine => ({
 const worker = (name: string, change: Partial<Worker> = {}): Worker => ({ name, health: "alive", power: "on", last_heard_at: NOW - 900, ...change });
 const dead: Partial<Worker> = { health: "dead", power: "unknown" };
 const recovery = (steps: [Step, number][], change: Partial<Recovery> = {}): Recovery => ({
-  id: "rec_1", machine: "shop", from: "worker-0", to: "worker-1", point: "p", result: "running", reason: null, may_retry: false, refused: false, called_off: false, restarted: false, steps: steps.map(([step, ago]) => ({ step, at: NOW - ago })), ...change,
+  id: "rec_1", machine: "shop", from: "worker-0", to: "worker-1", point: "p", result: "running", reason: null, may_retry: false, refused: false, called_off: false, restarted: false, heard: null, steps: steps.map(([step, ago]) => ({ step, at: NOW - ago })), ...change,
 });
 const live = (machines: Machine[], workers: Worker[], recoveries: Recovery[] = [], change: Partial<Live> = {}): Live => ({
   link: "live", status: { machines, workers }, recoveries, alerts: [], heardAt: NOW, clockAhead: 0, problem: null, ...change,
@@ -36,7 +36,7 @@ test("a server that stops answering shows before virtax notices, and before a la
   const shop = machine("shop", { last_ready_at: NOW - 9000 });
   const one = live([shop, machine("scratch", { state: "unprotected" })], [quiet("worker-0"), worker("worker-1")]);
   assert.deepEqual([say(one).tone, say(one).head], ["calm", "worker-0 has stopped answering."]);
-  assert.equal(say(one).detail, "virtax still calls it alive. If virtax gives up on it too, Resurgo moves shop.");
+  assert.equal(say(one).detail, "virtax still calls it alive. If it is found dead too, Resurgo moves shop.");
   assert.deepEqual(workerWords(one.status!.workers[0]!, one), { mark: "wait", text: "No answer for 5 s" });
   assert.deepEqual(workerWords(one.status!.workers[1]!, one), { mark: "good", text: "Running" });
 
@@ -117,7 +117,7 @@ test("follows a recovery from doubt to return", () => {
   const done = recovery([["suspected", 3380], ["fencing", 1380], ["done", 1000]], { result: "done" });
   const s = say(live([machine("shop", { worker: "worker-1" })], down, [done]));
   assert.equal(s.head, "shop is back, with its memory.");
-  assert.match(s.detail, /^It answered on worker-1 2\.4 seconds after virtax gave up on worker-0\./);
+  assert.match(s.detail, /^It answered on worker-1 2\.4 seconds after worker-0 was found dead\./);
   assert.equal(s.offer, "replay");
 });
 
@@ -174,7 +174,7 @@ test("the server that was to get the machine dies too: nobody reads that it star
 
   const done = live([machine("shop")], [worker("worker-0"), worker("worker-1", off)], [recovery([...steps, ["rerouting", 2000], ["done", 1000]], { to: "worker-0", result: "done" })]);
   assert.equal(say(done).head, "shop is back, with its memory.");
-  assert.match(say(done).detail, /^It answered on worker-0 again, 8\.0 seconds after virtax gave up on that server\./);
+  assert.match(say(done).detail, /^It answered on worker-0 again, 8\.0 seconds after that server was found dead\./);
 });
 
 test("a refused request changes nothing on the screen", () => {
@@ -311,7 +311,7 @@ test("a machine that didn't start anywhere, or is gone after it lost its memory,
 });
 
 test("lists and ages read naturally", () => {
-  assert.equal(stepWords({ machine: "shop", from: null, to: null }).suspected, "virtax says the server is dead");
+  assert.equal(stepWords({ machine: "shop", from: null, to: null }).suspected, "The server does not answer any more");
   assert.deepEqual([list(["a"]), list(["a", "b"]), list(["a", "b", "c"]), list(["a", "b", "c", "d"])], ["a", "a and b", "a, b and c", "4 machines"]);
   assert.deepEqual([age(3.9), age(61), age(7300), age(200_000)], ["3 s", "1 min", "2 h", "2 days"]);
 });
@@ -321,4 +321,12 @@ test("the headline over all recoveries counts them, and never hides a failure", 
   assert.deepEqual([tally(1, 0, 1), tally(2, 0, 2), tally(3, 0, 3)], ["One recovery, and it failed.", "Both recoveries failed.", "All 3 recoveries failed."]);
   assert.deepEqual([tally(1, 0, 0), tally(3, 2, 0)], ["A recovery is running now.", "A recovery is running now."]);
   assert.deepEqual([tally(2, 1, 1), tally(2, 0, 1), tally(5, 3, 1)], ["1 of 2 recoveries failed.", "1 of 2 recoveries failed.", "1 of 5 recoveries failed."]);
+});
+
+test("strict mode says what became of the writes after the snapshot", () => {
+  assert.equal(again({ writes: 1194, differed: 0 }), "It was told again all 1,194 writes after its last snapshot, and gave the same answers. Nothing is lost.");
+  assert.equal(again({ writes: 1, differed: 0 }), "It was told again the one write after its last snapshot, and gave the same answer. Nothing is lost.");
+  assert.equal(again({ writes: 0, differed: 0 }), "Nothing was written after its last snapshot, so nothing is lost.");
+  assert.match(again({ writes: 9, differed: 2 }), /but answered 2 of them differently\. Some clients may know something that is not true\.$/);
+  assert.match(again(null), /nothing that a client was told is lost/);
 });

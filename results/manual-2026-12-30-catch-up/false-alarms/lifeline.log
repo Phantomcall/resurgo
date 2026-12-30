@@ -1,0 +1,35 @@
+2026-12-30T15:50:25.354076Z  INFO resurgo_lifeline::snapshots: protecting machine="shop" id="mch_b0fa39df5155ae3cc289" every=5s strict=false
+2026-12-30T15:50:25.714036Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_e35de7378cf728819300" ms=334
+2026-12-30T15:50:30.610801Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_0f78cef9a2e5a05942b4" ms=230
+2026-12-30T15:50:35.530073Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_877d5c028f05a245973c" ms=149
+2026-12-30T15:50:40.531571Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_9b13b7c1b9128f740326" ms=150
+2026-12-30T15:50:45.534261Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_df4f55f2b2ecbe38a394" ms=153
+2026-12-30T15:50:50.606032Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_31a5836659b49e835246" ms=225
+2026-12-30T15:50:52.017085Z  WARN resurgo_lifeline::watch: suspected: the server has stopped answering worker="worker-0"
+2026-12-30T15:50:53.624470Z  WARN resurgo_lifeline::watch: false alarm: the server answers again worker="worker-0"
+2026-12-30T15:50:55.552913Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_e60318ce39aae7eb8682" ms=172
+2026-12-30T15:51:00.523224Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_e147114bdaa88466b71a" ms=142
+2026-12-30T15:51:05.624018Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_65c693e2c200980808c8" ms=243
+2026-12-30T15:51:08.115011Z  WARN resurgo_lifeline::watch: suspected: the server has stopped answering worker="worker-1"
+2026-12-30T15:51:09.709120Z  WARN resurgo_lifeline::watch: false alarm: the server answers again worker="worker-1"
+2026-12-30T15:51:10.525545Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_9ef9c187ad0d27c09dfc" ms=145
+2026-12-30T15:51:15.545278Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_91910c4bdcc61286668d" ms=164
+2026-12-30T15:51:20.537918Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_e113a90572f25a8322d6" ms=157
+2026-12-30T15:51:24.108983Z  WARN resurgo_lifeline::watch: suspected: the server has stopped answering worker="worker-0"
+2026-12-30T15:51:25.698351Z  WARN resurgo_lifeline::watch: false alarm: the server answers again worker="worker-0"
+2026-12-30T15:51:27.009651Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_91e8f7bcdeb2503cedad" ms=1629
+2026-12-30T15:51:30.525893Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_aed88c215091e68f2bdd" ms=145
+2026-12-30T15:51:35.540933Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_896a59bc9ac90d7468bf" ms=160
+2026-12-30T15:51:45.855773Z ERROR resurgo_lifeline::engine: ALERT: cannot see the cluster, so a dead worker goes unnoticed: no answer in time
+2026-12-30T15:52:06.254470Z  WARN resurgo_lifeline::snapshots: no snapshot: no answer came from the control API: code: 'The service is currently unavailable', message: "the connection to a control node broke before it answered" machine="shop"
+2026-12-30T15:52:06.254504Z ERROR resurgo_lifeline::snapshots: ALERT: no new snapshot for too long: no answer came from the control API: code: 'The service is currently unavailable', message: "the connection to a control node broke before it answered" machine="shop" seconds=30
+2026-12-30T15:52:06.256077Z  WARN resurgo_lifeline::snapshots: snapshots skipped: the last one took too long machine="shop" skipped=5
+2026-12-30T15:52:06.256117Z  INFO resurgo_lifeline::engine: the cluster is in sight again
+2026-12-30T15:52:11.505596Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_e0828fbc767a5ca3f632" ms=1125
+2026-12-30T15:52:11.581240Z  INFO resurgo_lifeline::snapshots: snapshots work again machine="shop"
+2026-12-30T15:52:15.541850Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_ed567c294e626d11eab7" ms=161
+2026-12-30T15:52:20.555929Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_95ed05e7bfc851b52125" ms=175
+2026-12-30T15:52:25.546299Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_b45a192cbb104e73fba2" ms=165
+2026-12-30T15:52:30.602939Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_46de6f81952ee692e3b0" ms=222
+2026-12-30T15:52:35.533695Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_980eb73c44c1e76731c2" ms=152
+2026-12-30T15:52:35.725264Z  INFO resurgo: stopped. A recovery under way carries on when Lifeline starts again

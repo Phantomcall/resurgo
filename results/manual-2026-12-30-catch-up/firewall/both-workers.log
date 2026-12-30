@@ -1,0 +1,34 @@
+[18:21:51.725] === port 9 dropped on worker-0; shop runs on worker-0
+[18:22:15.143] firewall on
+[18:22:30.188] power of worker-0: on, worker-1: on
+longest gap 0.19 s, from 18:22:21; 1 boot(s) of the service seen
+[18:22:32.118] logins on worker-0: 5 of 5
+MACHINE  WORKER    STATE      LAST SNAPSHOT
+shop     worker-0  protected  5 s ago        pnt_92db7faa2e1a5c223000
+[18:22:34.238] POWER CUT on worker-0
+longest gap 2.19 s, from 18:22:34; 1 boot(s) of the service seen
+18:22:15.541744Z  WARN resurgo_lifeline::watch: suspected: the server has stopped answering worker="worker-0"
+18:22:16.450909Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_c4671f0aea7dbcf9409f" ms=223
+18:22:21.766701Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_804877445d99959e3453" ms=195
+18:22:27.036251Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_92db7faa2e1a5c223000" ms=155
+18:22:31.054840Z  WARN resurgo_lifeline::watch: the server has never answered Lifeline, so only virtax says when it is dead. If it is on, set watch_port to a port that its firewall lets through worker="worker-1" port=9
+18:22:32.324012Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_83af1677443fe79ceca4" ms=146
+18:22:35.544467Z  WARN resurgo_lifeline::watch: the server does not answer, and its power is off worker="worker-0"
+18:22:35.545800Z  WARN resurgo_lifeline::detect: suspected: the worker does not answer Lifeline worker="worker-0"
+18:22:35.547155Z  INFO resurgo_lifeline::recover: fencing recovery="rec_1798654955545" machine="shop"
+18:22:35.586304Z  INFO resurgo_lifeline::recover: power off confirmed worker="worker-0"
+18:22:35.586348Z  INFO resurgo_lifeline::recover: choosing recovery="rec_1798654955545" machine="shop"
+18:22:35.590135Z  INFO resurgo_lifeline::recover: retiring recovery="rec_1798654955545" machine="shop"
+18:22:35.611108Z  INFO resurgo_lifeline::recover: restoring recovery="rec_1798654955545" machine="shop"
+18:22:35.936638Z  INFO resurgo_lifeline::recover: rerouting recovery="rec_1798654955545" machine="shop"
+18:22:36.871826Z  INFO resurgo_lifeline::recover: done recovery="rec_1798654955545" machine="shop"
+18:22:36.872992Z  INFO resurgo_lifeline::recover: recovered recovery="rec_1798654955545" machine="shop" worker="worker-1" seconds=1.325839067
+18:22:37.296082Z  INFO resurgo_lifeline::snapshots: protecting machine="shop" id="mch_5b5a3492a2f13b1d7894" every=5s strict=true
+18:22:37.537872Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_a2262818c275a72c4d0e" ms=165
+18:22:42.795209Z  WARN resurgo_lifeline::engine: shop would not come back if worker-1 died: no other worker is healthy and takes machines. Next: bring another worker back, or add one machine="shop"
+18:22:42.845234Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_000ace08a75bb76ee1b6" ms=204
+18:22:48.088507Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_8f9ca2d2c2c46b8e6a50" ms=154
+18:22:53.315527Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_d07d37f94affe03b806a" ms=140
+18:22:58.560473Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_d0d06d18645c90f69045" ms=148
+[18:23:20] shop is gone, and nothing of ours runs any more. The histories are in ~/stage
+[18:23:20.336] all done

@@ -1,0 +1,21 @@
+[15:49:49.406] POWER CUT on worker-0
+[15:49:53.664] ok    shop-0: rec_1798645789834 is done from worker-0 to worker-1
+[15:49:53.664] ok    shop-1: rec_1798645789835 is done from worker-0 to worker-1
+[15:49:53.665] shop-0: answers again 4.0 s after the cut. Counter 400 before, 378 after
+[15:49:53.665] ok    shop-0: same boot id and the counter goes on boot 8048a053 and 8048a053
+[15:49:53.665] ok    shop-0: the second disk is from the same moment as the memory memory 378, disk 377
+[15:49:53.671] FAIL  shop-0: one copy, running on worker-1 [('mch_b52b147fb1fb30dd4914', 'running', 'worker-0'), ('mch_f69e501f5ae69c20ffc8', 'running', 'worker-1')]
+[15:49:55.516] shop-0: asked by its internal name, answered after 1.8 s, 6.2 s after the cut
+[15:49:55.516] ok    shop-0: its internal name leads to the new copy {'counter': 390, 'boot': '8048a053', 'disk': 388}
+[15:49:55.517] shop-1: answers again 4.5 s after the cut. Counter 263 before, 243 after
+[15:49:55.517] ok    shop-1: same boot id and the counter goes on boot fa64e1b7 and fa64e1b7
+[15:49:55.517] ok    shop-1: the second disk is from the same moment as the memory memory 243, disk 243
+[15:49:55.523] FAIL  shop-1: one copy, running on worker-1 [('mch_376532c025d71161781b', 'running', 'worker-0'), ('mch_e966a1f16a16e25eb3e4', 'running', 'worker-1')]
+[15:49:55.700] shop-1: asked by its internal name, answered after 0.2 s, 6.4 s after the cut
+[15:49:55.701] ok    shop-1: its internal name leads to the new copy {'counter': 252, 'boot': 'fa64e1b7', 'disk': 252}
+[15:50:10.818] ok    shop-0: still one copy after worker-0 is back [('mch_f69e501f5ae69c20ffc8', 'running', 'worker-1')]
+[15:50:11.332] ok    shop-0: still counting ({'counter': 527, 'boot': '8048a053', 'disk': 526}, {'counter': 532, 'boot': '8048a053', 'disk': 530})
+[15:50:11.343] ok    shop-1: still one copy after worker-0 is back [('mch_e966a1f16a16e25eb3e4', 'running', 'worker-1')]
+[15:50:11.872] ok    shop-1: still counting ({'counter': 392, 'boot': 'fa64e1b7', 'disk': 391}, {'counter': 397, 'boot': 'fa64e1b7', 'disk': 397})
+[15:50:11.883] seconds from cut to answer: 4.0 4.5
+[15:50:11.896] cut: 12 of 14 checks passed

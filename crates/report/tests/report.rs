@@ -20,7 +20,7 @@ fn summary(id: &str) -> Value {
     json!({
         "run": id, "fault": "power", "strict": false, "seed": 7,
         "commit": "3101450aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-        "fault_at": "2026-12-31T10:00:00Z", "first_good_answer_ms": 11_170, "first_confirmed_write_ms": 11_300,
+        "fault_at": "2027-01-01T10:00:00Z", "first_good_answer_ms": 11_170, "first_confirmed_write_ms": 11_300,
         "data_lost_ms": 2_000, "writes_confirmed": 4_000,
         "promises": { "1": "pass", "2": "pass", "3": "pass", "4": "pass", "5": "not_run" },
         "recovery": "rec_1", "result": "pass"
@@ -94,7 +94,7 @@ fn numbers_come_from_the_runs() {
 
 /// Calls of the load clients. The fault of every run here is at 10:00:00.
 fn history(repo: &TempDir, id: &str, calls: &[(&str, &str, i64, i64)]) {
-    let fault = "2026-12-31T10:00:00Z".parse::<jiff::Timestamp>().unwrap().as_nanosecond();
+    let fault = "2027-01-01T10:00:00Z".parse::<jiff::Timestamp>().unwrap().as_nanosecond();
     let at = |us: i64| i64::try_from(fault).unwrap() + us * 1000;
     let line = |(seq, (op, result, start, end)): (usize, &(&str, &str, i64, i64))| {
         let call = json!({ "run": id, "client": "c1", "seq": seq, "op": op, "start_ns": at(*start),
@@ -129,7 +129,8 @@ fn the_cost_of_strict_mode_is_the_wait_for_a_reply_before_the_fault() {
     history(&repo, "r-0002", &[("write", "ok", -4_000_000, -2_150_000)]);
     report(&repo, false).unwrap();
     let readme = read(&repo, README);
-    let slower = "Strict mode makes replies slower, because each one waits for a snapshot. Before the fault, \
+    let slower = "Strict mode makes replies a little slower, because writes go through a proxy, one at a time. Before \
+                  the fault, \
                   a write was confirmed after 741 ms (median) and \
                   [1.9 s](results/r-0002) (worst).";
     assert!(readme.contains(&format!("{slower}\n")), "no run without strict mode to compare with: {readme}");
@@ -203,10 +204,7 @@ fn failures_are_shown_not_hidden() {
     });
     report(&repo, false).unwrap();
     let readme = read(&repo, README);
-    assert!(
-        readme.contains("snapshot of the new copy covers it. None was in [`r-0003`](results/r-0003).\n"),
-        "{readme}"
-    );
+    assert!(readme.contains("Only then does it answer clients. None was in [`r-0003`](results/r-0003).\n"), "{readme}");
 }
 
 /// The longest name there is still has a space after it.
@@ -232,12 +230,12 @@ fn only_runs_after_the_freeze_count() {
     let repo = repo();
     fs::create_dir(repo.path().join("results/manual-2026-12-26")).unwrap();
     fs::write(repo.path().join("results/README.md"), "notes").unwrap();
-    save(&repo, "r-0001", |s| s["fault_at"] = json!("2026-12-30T18:59:59Z"));
+    save(&repo, "r-0001", |s| s["fault_at"] = json!("2026-12-31T18:59:59Z"));
     report(&repo, false).unwrap();
     assert!(read(&repo, README).contains("No counted runs yet."));
     assert!(read(&repo, README).contains("1 run made before it is in `results/`."));
 
-    save(&repo, "r-0002", |s| s["fault_at"] = json!("2026-12-30T19:00:00Z"));
+    save(&repo, "r-0002", |s| s["fault_at"] = json!("2026-12-31T19:00:00Z"));
     report(&repo, false).unwrap();
     assert!(read(&repo, README).contains("**1 of 1 run passed.**"), "{}", read(&repo, README));
     let evidence: Value = serde_json::from_str(&read(&repo, EVIDENCE)).unwrap();
@@ -263,7 +261,7 @@ fn the_timeline_counts_from_the_fault() {
     save(&repo, "r-0001", |_| {});
     let mut recovery = json!({
         "id": "rec_1", "machine": "shop", "from": "worker-0", "to": "worker-1", "point": "pnt_1", "result": "done",
-        "steps": [{ "step": "suspected", "at": "2026-12-31T10:00:08.790Z" }, { "step": "fencing", "at": "2026-12-31T10:00:10.854Z" }]
+        "steps": [{ "step": "suspected", "at": "2027-01-01T10:00:08.790Z" }, { "step": "fencing", "at": "2027-01-01T10:00:10.854Z" }]
     });
     write(&repo, "r-0001", "recovery.json", &recovery);
     report(&repo, false).unwrap();
@@ -277,7 +275,7 @@ fn the_timeline_counts_from_the_fault() {
     let evidence: Value = serde_json::from_str(&read(&repo, EVIDENCE)).unwrap();
     assert_eq!(evidence["runs"][0]["timeline"]["from"], Value::Null);
 
-    recovery["steps"][0]["at"] = json!("2026-12-31T09:59:59Z");
+    recovery["steps"][0]["at"] = json!("2027-01-01T09:59:59Z");
     write(&repo, "r-0001", "recovery.json", &recovery);
     assert!(report(&repo, false).unwrap_err()[0].what.contains("Check the clocks"));
 
@@ -357,7 +355,7 @@ fn recovery(steps: usize) -> Value {
     ];
     let steps: Vec<_> = all[..steps]
         .iter()
-        .map(|(step, at)| json!({ "step": step, "at": format!("2026-12-31T10:00:{at}Z") }))
+        .map(|(step, at)| json!({ "step": step, "at": format!("2027-01-01T10:00:{at}Z") }))
         .collect();
     json!({ "id": "rec_1", "machine": "shop", "from": "worker-0", "to": "worker-1", "result": "done", "steps": steps })
 }
@@ -390,7 +388,7 @@ fn one_run_is_told_from_the_fault_to_the_verdict() {
 Run r-0001: a power cut
 
     0.0 s  the power of worker-0 is cut
-   10.4 s  virtax says that worker-0 is dead
+   10.4 s  Lifeline finds that worker-0 is dead
    12.4 s  Lifeline cuts the power of worker-0 to be sure
    12.6 s  the power is off. Lifeline picks the newest snapshot
    12.7 s  Lifeline copies its disks, and removes the old record

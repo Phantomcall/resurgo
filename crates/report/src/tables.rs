@@ -175,7 +175,10 @@ fn strict_writes(runs: &[&Run]) -> String {
     if again.is_empty() && never.is_empty() {
         return String::new();
     }
-    let mut out = String::from("In strict mode, a write is confirmed once a snapshot of the new copy covers it.");
+    let mut out = String::from(
+        "In strict mode, the new copy first hears again every write that came after its snapshot. Only then does it answer \
+         clients.",
+    );
     if let Some(after) = spread(again.iter().map(|r| r.first_confirmed_write_ms)) {
         let _ = write!(
             out,
@@ -199,7 +202,8 @@ fn strict_cost(runs: &[&Run]) -> String {
     if strict.is_empty() {
         return String::new();
     }
-    let mut out = String::from("Strict mode makes replies slower, because each one waits for a snapshot.");
+    let mut out =
+        String::from("Strict mode makes replies a little slower, because writes go through a proxy, one at a time.");
     if let Some(waited) = waited(&strict) {
         let _ = write!(out, " Before the fault, a write was confirmed after {waited}.");
     }

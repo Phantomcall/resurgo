@@ -1,7 +1,7 @@
 [package]
 name = "resurgo-proxy"
 version = "0.1.0"
-description = "Strict mode: holds every reply of the protected service until a ready snapshot covers it"
+description = "Strict mode: remembers every write since the last snapshots, and tells a new copy all of it again"
 edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true

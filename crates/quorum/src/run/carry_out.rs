@@ -130,7 +130,7 @@ impl Quorum {
     }
 
     pub(super) async fn strict_proxy(&self, service: &Service, folder: &Folder) -> Result<Proxy> {
-        say("strict mode: no write is confirmed before a snapshot has it");
+        say("strict mode: a proxy remembers every write, and tells a new copy what its snapshot does not have");
         let proxy = Proxy::start(&self.proxy, &service.public, folder).await;
         proxy.with_context(|| format!("see {}", folder.path(Folder::PROXY_LOG).display()))
     }

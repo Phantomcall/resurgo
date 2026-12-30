@@ -11,18 +11,25 @@ Resurgo has two parts:
 
 It works with standard virtax 0.1.23, and nothing has to be installed inside the machines it protects. It also passed [one run of each fault and one in strict mode on 0.1.26](results/manual-2026-12-29-virtax-0.1.26/README.md), the newest version on 29 December.
 
-![A large puzzle cube, glowing red, lies half turned in dark water in front of an unlit city. Under the surface floats its copy, whole and in its own colours. The words beside it say: Bringing shop-0 and shop-1 back.](docs/control-room.webp)
+### For the judges
 
-*The control room replaying a real power cut from 26 December. The cube is the memory of two machines, and its copy in the water is their newest snapshot. Their server has just died, so the cube is dark red and stuck. Resurgo is starting both machines from the copy, on the other server.*
+- **What it does with virtax.** It turns virtax's snapshots into recovery without a person. It uses points in shared storage, copies of frozen disks, public ports, internal names and worker health, all [through the Rust SDK](crates/lifeline/src/virtax_cluster.rs). Virtax itself is unchanged.
+- **Why that is hard.** A dead server and one that is only cut off look the same from outside, and two running copies would ruin the data. So Resurgo makes sure that the power is off, [step by step](crates/lifeline/src/recover.rs), and survives a crash of its own at every step. And a snapshot is always a few seconds old. In strict mode, Resurgo [tells the new copy every later write again](crates/proxy/src/catch_up.rs), in order and exactly once, and checks each answer.
+- **How we know that it works.** Quorum cuts real power, then compares what the machine still knows with what each client was told. [Every run is saved](results/), also the failed ones, and one command repeats any of them.
+- **How it differs from its neighbours.** Understudy and Outlive also bring a machine back with its memory, and both keep a live copy of it on another server all the time. Resurgo needs only snapshots, runs nothing on the workers and changes nothing in virtax. In return, it needs a power switch for each worker, and its strict mode only covers HTTP services.
+
+![A large puzzle cube, glowing red, lies half turned in dark water in front of an unlit city. Under the surface floats its copy, whole and in its own colours. The words beside it say: Bringing shop back.](docs/control-room.webp)
+
+*The control room replaying a real power cut from 30 December, slowed down. The cube is the memory of a machine, and its copy in the water is its newest snapshot. Its server has just died, so the cube is dark red and stuck. Resurgo is starting the machine from the copy, on the other server. In truth, it answered again 1.1 seconds after the cut.*
 
 ## What is new
 
 Virtax can already take a snapshot of a running machine, memory included, and keep it in storage that every worker can read. But when a worker dies, its docs say its machines "can't be started on another worker". Resurgo adds what is missing in between:
 
-- **Recovery without a person.** It notices the dead worker, picks the snapshots and starts the machines somewhere else.
+- **Recovery without a person, in seconds.** Virtax needs 8 to 15 seconds to notice that a worker is dead. Resurgo asks each worker and its power switch itself, and starts the machines somewhere else.
 - **One copy, for certain.** It restores nothing until the dead worker's power is confirmed off. If it can't confirm that, it stops and tells you what to fix.
 - **It survives its own crash.** Each step is saved before it starts, so a restarted Lifeline carries on from there.
-- **Strict mode.** For services that can't lose anything they confirmed, replies wait until a snapshot covers them.
+- **Strict mode.** For services that can't lose anything they confirmed. A small proxy remembers what came after the last snapshots and tells the new copy all of it again. Clients stay connected and hardly notice it.
 - **Proof you can repeat.** Quorum breaks servers on purpose and checks five exact promises. Every run is saved, and failed ones are shown.
 
 ## Status
@@ -32,12 +39,12 @@ We built Resurgo for the virtax holiday hackathon in December 2026. This is what
 | Part | State |
 |---|---|
 | Test cluster scripts | Working. [One command](#build-the-test-cluster) builds the cluster and tests it with a power cut. |
-| Lifeline | Working on the test cluster, with real power cuts. See [its first tests](results/manual-2026-12-26-lifeline/README.md), and [the bugs we found after them, acted out before and after the fix](results/manual-2026-12-26-restore-fixes/README.md). |
-| Strict mode | Working on the test cluster. In [ten power cuts](results/manual-2026-12-27-gate-4/README.md), 0 of 2,803 confirmed writes were lost, and a write was confirmed again after 18.5 s (median). The clients of that test had no pause between writes, which can hide a mistake. So Quorum made [ten more with a pause](crates/quorum/README.md#what-we-found-out): 0 of 11,690 were lost, and a write was confirmed again after 17.7 s (median). See [the proxy](crates/proxy/README.md). |
+| Lifeline | Working on the test cluster. On 30 December, [a machine answered again](results/manual-2026-12-30-catch-up/README.md) 1.0 to 1.3 s after each of six power cuts, and 3.6 to 3.9 s after each of five network cuts. See also [its first tests](results/manual-2026-12-26-lifeline/README.md), and [the bugs we found after them, acted out before and after the fix](results/manual-2026-12-26-restore-fixes/README.md). |
+| Strict mode | Working on the test cluster. In [eight runs with all three faults](results/manual-2026-12-30-catch-up/README.md), 0 of 21,031 confirmed writes were lost. After a power cut, a write was confirmed again after 1.3 to 2.5 s. Its first version, which is now [`--hold`](crates/proxy/README.md#when-to-use---hold), lost 0 of 14,493 in twenty power cuts, [ten](results/manual-2026-12-27-gate-4/README.md) and [ten more](crates/quorum/README.md#what-we-found-out). |
 | Demo service and load clients | Working. The service stores numbered writes, and the clients send them and record every answer. See [the service](crates/kv-demo/README.md) and [the clients](crates/load/README.md). |
 | Report generator | Working |
 | Control room | Working on live, recorded and sample data. [The status API](crates/api/README.md) that it reads takes its answers from Lifeline and virtax, and was watched during [two real power cuts](crates/api/README.md#live). |
-| Quorum | Working for all three faults: a power cut, a network cut and a frozen worker program. [It makes whole runs](crates/quorum/README.md) on the test cluster, judges them, saves them, and can repeat a saved one. `quorum demo` [shows one live](crates/quorum/README.md#what-a-demo-looks-like). In [ten harder runs](results/manual-harder-cases/README.md), a second thing failed in the middle of the recovery. There was never a second copy. One of the ten is saved as failed, because of a mistake in Quorum itself. |
+| Quorum | Working for all three faults: a power cut, a network cut and a frozen worker program. [It makes whole runs](crates/quorum/README.md) on the test cluster, judges them, saves them, and can repeat a saved one. `quorum demo` [shows one live](crates/quorum/README.md#what-a-demo-looks-like). In [fifteen harder runs](results/manual-harder-cases/README.md), a second thing failed in the middle of the recovery. There was never a second copy. One of the fifteen is saved as failed, because of a mistake in Quorum itself. |
 
 ## What it promises
 
@@ -51,24 +58,24 @@ Quorum checks each promise on every run that it applies to.
 | 4. Automatic return | The service answers again without human help, within 30 seconds of the failure. |
 | 5. Strict mode | No confirmed write is ever lost when a worker dies. |
 
-In normal mode, work done since the last snapshot is lost. After a power cut or a network cut, that was 1 to 5.2 s in our ten runs. If only virtax's program stops, the old copy goes on until Lifeline turns its worker off, and [13 to 19 s were lost in our five runs](crates/quorum/README.md#what-we-found-out). The same can happen if a lost network is back just before the power-off: [15 s were lost in one such run](results/manual-harder-cases/README.md). Strict mode closes that gap: a small proxy holds each reply until a snapshot that covers it is safe in shared storage. Replies are slower, but nobody is told "saved" about something that could still be lost.
+In normal mode, work done since the last snapshot is lost. After a power cut or a network cut, that was 0.6 to 5.2 s in our fifteen runs. If only virtax's program stops, the old copy goes on until Lifeline turns its worker off, and [13 to 19 s were lost in our five runs](crates/quorum/README.md#what-we-found-out). The same can happen if a lost network is back just before the power-off: [15 s were lost in one such run](results/manual-harder-cases/README.md). Strict mode closes that gap: [a small proxy](crates/proxy/README.md) remembers every write since the last few snapshots, and tells the new copy all of them again before anybody else reaches it.
 
 ## Results
 
 <!-- results: written by `cargo run -p resurgo-report`, don't edit by hand -->
-No counted runs yet. Only runs made after the code freeze (30 December 2026, 19:00 UTC) count. 30 runs made before it are in `results/`.
+No counted runs yet. Only runs made after the code freeze (31 December 2026, 19:00 UTC) count. 46 runs made before it are in `results/`.
 <!-- end of results -->
 
 Every number in this section comes from a saved run in [`results/`](results/). Failed runs are listed. We don't remove them, and we don't repeat them.
 
 ## How a recovery works
 
-1. **Suspected.** Virtax reports the worker as dead. Lifeline checks again two seconds later. If the worker is alive again before its power is cut, nothing is moved.
+1. **Suspected.** The worker doesn't answer Lifeline any more, and its power switch says `off`, or it stays silent for 3 seconds. This only counts while another worker answers. If only virtax calls the worker dead, Lifeline checks again two seconds later. If the worker is alive again before its power is cut, nothing is moved.
 2. **Fencing.** Lifeline powers the worker off and confirms that it is off. If it can't confirm, it stops here and raises an alert.
 3. **Choosing.** For each protected machine, it picks the newest snapshot that is ready.
-4. **Retiring.** It copies the snapshot's disks and removes the old machine's record, so the old copy can't start again when the worker returns.
+4. **Retiring.** It copies the snapshot's disks and tells virtax to stop the old machine for good, so the old copy can't start again when the worker returns.
 5. **Restoring.** It starts the machine on a healthy worker from the snapshot.
-6. **Rerouting.** It moves the public port and the internal name to the new copy, and waits until the service answers.
+6. **Rerouting.** It moves the public port and the internal name to the new copy, and waits until the service answers. In strict mode, the new copy first hears again every write that came after its snapshot.
 7. **Done.** It records the timings and starts protecting the new copy.
 
 The power-off matters most. A worker can look dead when only its network has failed, and its machines may still be running and taking writes. Powering it off is the only way to be sure there is one copy.
@@ -98,18 +105,18 @@ Quorum breaks a server on purpose and checks what survived. Run it on the same h
 cargo run --release -p resurgo-quorum -- run --fault power
 ```
 
-It starts the demo service on worker-0, with eight clients that write to it, and lets Lifeline protect it. Then it cuts the power of worker-0 at a random moment and compares what came back with what the clients were told. That takes a little over a minute, and a few more the first time, to build the programs. [One of our runs](results/r-20261228-184656/summary.json) ended like this:
+It starts the demo service on worker-0, with eight clients that write to it, and lets Lifeline protect it. Then it cuts the power of worker-0 at a random moment and compares what came back with what the clients were told. That takes a little over a minute, and a few more the first time, to build the programs. [One of our runs](results/r-20261230-152136/summary.json) ended like this:
 
 ```
     0.0 s  the power of worker-0 is cut
-    8.9 s  virtax says that worker-0 is dead
-   10.9 s  Lifeline cuts the power of worker-0 to be sure
-   11.0 s  the power is off. Lifeline picks the newest snapshot
-   11.0 s  Lifeline copies its disks, and removes the old record
-   11.0 s  Lifeline starts the machine on worker-1
-   11.4 s  Lifeline sends its traffic to worker-1
-   11.7 s  the service answers again
-   11.8 s  the service confirms a write again
+    0.6 s  Lifeline finds that worker-0 is dead
+    0.6 s  Lifeline cuts the power of worker-0 to be sure
+    0.6 s  the power is off. Lifeline picks the newest snapshot
+    0.6 s  Lifeline copies its disks, and removes the old record
+    0.6 s  Lifeline starts the machine on worker-1
+    0.8 s  Lifeline sends its traffic to worker-1
+    1.2 s  the service confirms a write again
+    1.2 s  the service answers again
 
   1. Bounded loss      kept
   2. No holes          kept
@@ -117,11 +124,11 @@ It starts the demo service on worker-0, with eight clients that write to it, and
   4. Automatic return  kept
   5. Strict mode       strict mode was off
 
-PASSED: the service came back by itself after 11.7 s, with its memory.
-It lost its last 3.0 s of work. Strict mode prevents that, and it was off.
+PASSED: the service came back by itself after 1.2 s, with its memory.
+It lost its last 4.8 s of work. Strict mode prevents that, and it was off.
 ```
 
-Afterwards it removes what it made and turns worker-0 on again. The run stays in `results/`. To cut the power at the same moment as in a saved run, end the command with `-- replay r-20261228-184656` instead. If the cluster isn't ready, Quorum says why and changes nothing. [Its own page](crates/quorum/README.md) explains how it judges.
+Afterwards it removes what it made and turns worker-0 on again. The run stays in `results/`. To cut the power at the same moment as in a saved run, end the command with `-- replay r-20261230-152136` instead. If the cluster isn't ready, Quorum says why and changes nothing. [Its own page](crates/quorum/README.md) explains how it judges.
 
 `--fault network` cuts worker-0 off from the network instead, and `--fault pause` freezes virtax's worker program on it. Add `--strict` to any of the three to test strict mode. That takes more disk, about 2 GB for every minute.
 
@@ -155,7 +162,7 @@ target/release/resurgo status            # after half a minute, it runs on worke
 
 ### Open the control room
 
-**[See it in your browser](https://phantomcall.github.io/resurgo/)**, with nothing to install: the recorded power cut, and every saved run.
+**[See it in your browser](https://resurgo-virtax.vercel.app)**, with nothing to install: the recorded power cut, and every saved run.
 
 To run it yourself, you need Node 24. The recorded power cut needs no cluster:
 
@@ -196,16 +203,17 @@ If a saved run is incomplete or contradicts itself, the report names the file an
 ## Limits
 
 - Powering off a worker also stops the machines on it that Resurgo doesn't protect. They are not restored.
-- Snapshots slow a busy service down. At full speed, our demo service took 21 to 23% fewer writes in its first half minute, and 44% fewer in a test of 4 minutes with snapshots alone. After each snapshot, the first change to every piece of memory is slow, so the loss grows with the memory that a service touches. A longer time between snapshots hardly helped. [What we measured, and what we don't know](results/manual-snapshot-cost/README.md).
-- Strict mode covers one protected machine, and it is far slower, because every reply waits for a snapshot. Eight clients without a pause wrote [21 times a second instead of 1,943](results/manual-snapshot-cost/README.md), and 64 clients 98 times instead of 4,460. A reply usually took 0.4 to 0.6 s.
+- Snapshots slow a busy service down. At full speed, our demo service took 21 to 24% fewer writes in its first half minute, and 44% fewer in a test of 4 minutes with snapshots alone. After each snapshot, the first change to every piece of memory is slow, so the loss grows with the memory that a service touches. A longer time between snapshots hardly helped. [What we measured, and what we don't know](results/manual-snapshot-cost/README.md).
+- Strict mode covers one protected machine, and an HTTP service that gives the same answers to the same writes. It lets one write through after the other, which limits a busy service: ours took [about 370 writes a second](results/manual-snapshot-cost/README.md) in strict mode, and 1,947 to 4,480 without Resurgo. If the answers differ after a recovery, Resurgo raises an alert. For such a service, [the proxy can hold each reply](crates/proxy/README.md#when-to-use---hold) until a snapshot covers it, and then each reply takes about half a second.
+- How fast a machine is back depends on what it runs, because its memory is only loaded when it is used. The times above are from our small demo service. Two machines with a Python service that changes 5 MB of memory a second [answered 4.0 and 4.5 s after a power cut](results/manual-2026-12-30-catch-up/README.md#two-machines-at-once).
 - Protected machines need different names.
 - After a recovery that failed, Resurgo takes no new snapshots of that machine until you act, so the good ones are kept. `resurgo status` says what to do.
-- If a worker restarts faster than virtax notices, its machines lose their memory. Resurgo raises an alert and keeps the last good snapshots, but it doesn't restore by itself: run `resurgo restore`. We saw this with virtax's default `dead_after` of 30 seconds, and not in [four tries with our 15](results/manual-2026-12-27-quick-restart/README.md). The alert came in [all six tests](results/manual-2026-12-27-restart-fix/README.md).
+- If a worker restarts while Lifeline isn't running, its machines can lose their memory. Resurgo then raises an alert and keeps the last good snapshots, but it doesn't restore by itself: run `resurgo restore`. The alert came in [all six tests](results/manual-2026-12-27-restart-fix/README.md). While Lifeline runs, it notices the silence itself: [in two tries](results/manual-2026-12-30-catch-up/README.md#a-server-that-is-on-again-after-a-moment), with the power off for 0.5 and 1.2 s, the machine came back on the other worker with its memory.
 - A recovery keeps the old machine's disks. Remove them by hand.
 - Snapshots fill virtax's shared storage. Each keeps about 128 MiB until the machine's disks are removed, which is about 1.5 GiB a minute in normal mode and 16 GiB in strict mode. When the storage is full, the machine freezes, and virtax still says that it runs. `resurgo status` then calls the last snapshot late. [What we measured, and what to do](results/manual-2026-12-28-storage/README.md).
 - Public ports and internal names move with a machine. Virtax hosts and SSH gateways don't.
-- Open network connections break during a recovery. Clients have to reconnect.
-- Resurgo can't undo messages, payments or emails that a machine already sent before it was restored to an earlier moment.
+- Open network connections break during a recovery, and clients have to reconnect. In strict mode, clients are connected to the proxy, so theirs stay open.
+- Resurgo can't undo messages, payments or emails that a machine already sent before it was restored to an earlier moment. In strict mode, catching up may send them again.
 - Each machine has its own snapshots. There is no single moment shared by several machines.
 - Resurgo doesn't survive the loss of the control server or the shared storage.
 - virtax's `dead_after` has to be at least 15 seconds, as our scripts set it. Workers report every 10 seconds, and at 5 we saw healthy ones marked dead. If yours is above 30, set the same `dead_after` in `resurgo.toml`. Otherwise a restore by hand can start a second copy.

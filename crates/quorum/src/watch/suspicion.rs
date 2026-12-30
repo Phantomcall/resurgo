@@ -5,13 +5,21 @@ use jiff::{SignedDuration, Timestamp};
 
 /// What Lifeline writes when virtax first calls a worker dead. It acts 2 seconds later.
 pub const RAISED: &str = "suspected: virtax reports the worker as dead";
+/// What it writes when a worker has not answered it for half a second. It acts when that has lasted for 3 seconds.
+pub const STOPPED: &str = "suspected: the server has stopped answering";
+/// What it writes when the worker answers again before that.
+pub const ANSWERS: &str = "false alarm: the server answers again";
+/// What it writes when it has noticed by itself that the worker is dead, which is mostly long before virtax does. It acts
+/// at once.
+pub const NOTICED: &str = "suspected: the worker does not answer Lifeline";
 /// What it writes when the worker is alive again before that.
 pub const DROPPED: &str = "false alarm: the worker is alive";
 /// What it writes when it sees that later. That can still be the very look at which it would have acted.
 pub const ALIVE_AGAIN: &str = "the worker is alive again";
 
-/// Lifeline acts at its first look after 2 seconds. If it couldn't look for 4 seconds, it starts all over. So if a worker
-/// was suspected for longer than both together, Lifeline should have done something about it.
+/// Lifeline acts after 3 seconds without an answer, or at its first look 2 seconds after virtax's report. If it couldn't
+/// look for 4 seconds, it starts all over. So if a worker was suspected for longer than both together, Lifeline should have
+/// done something about it.
 const LIMIT: SignedDuration = SignedDuration::from_secs(6);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -28,11 +36,11 @@ pub fn last(log: &str, worker: &str) -> Option<Suspicion> {
     let about = format!("worker=\"{worker}\"");
     let (mut last, mut since) = (None, None);
     for line in log.lines().filter(|line| line.contains(&about)) {
-        if line.contains(RAISED) {
+        if [RAISED, STOPPED, NOTICED].iter().any(|words| line.contains(words)) {
             (last, since) = (Some(Suspicion::Raised), time(line));
         } else if line.contains(DROPPED) {
             last = Some(Suspicion::Dropped);
-        } else if line.contains(ALIVE_AGAIN) {
+        } else if line.contains(ALIVE_AGAIN) || line.contains(ANSWERS) {
             let took = time(line).zip(since).map(|(now, since)| now.duration_since(since));
             let in_time = took.is_some_and(|took| took <= LIMIT);
             last = Some(if in_time { Suspicion::Dropped } else { Suspicion::Outlived });

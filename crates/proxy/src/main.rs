@@ -3,10 +3,10 @@ use std::time::Duration;
 
 use anyhow::{Context, Result};
 use clap::Parser;
-use resurgo_proxy::{Proxy, Settings};
+use resurgo_proxy::{Limits, Proxy, Settings};
 use tracing_subscriber::EnvFilter;
 
-/// Strict mode: holds every reply of the protected service until a ready snapshot covers it.
+/// Strict mode: remembers what came after the last snapshots, so that a new copy of the service catches up with it.
 #[derive(Parser)]
 #[command(version)]
 struct Args {
@@ -22,9 +22,13 @@ struct Args {
     /// How long the service may take to answer.
     #[arg(long, default_value = "10s", value_parser = humantime::parse_duration)]
     service_timeout: Duration,
-    /// How long a reply may wait for a snapshot. Longer than a recovery, which drops it anyway.
+    /// How long a client may wait for its answer. Longer than a recovery.
     #[arg(long, default_value = "120s", value_parser = humantime::parse_duration)]
-    hold_limit: Duration,
+    patience: Duration,
+    /// Hold every reply until a snapshot covers it, instead of catching up. Slow, but right for a service that does not
+    /// give the same answers to the same writes.
+    #[arg(long)]
+    hold: bool,
 }
 
 #[tokio::main]
@@ -37,7 +41,8 @@ async fn main() -> Result<()> {
     let proxy = Proxy::new(Settings {
         target: target.clone(),
         service_timeout: args.service_timeout,
-        hold_limit: args.hold_limit,
+        hold: args.hold,
+        limits: Limits { patience: args.patience, ..Limits::default() },
     })?;
     let clients = tokio::net::TcpListener::bind(args.listen)
         .await
@@ -45,11 +50,12 @@ async fn main() -> Result<()> {
     let control = tokio::net::TcpListener::bind(args.control)
         .await
         .with_context(|| format!("cannot listen on {}", args.control))?;
-    tracing::info!(clients = %args.listen, control = %args.control, %target, "holding replies until a snapshot covers them");
+    let way = if args.hold { "holding replies until a snapshot covers them" } else { "remembering every write" };
+    tracing::info!(clients = %args.listen, control = %args.control, %target, "{way}");
     let stop = async {
         let _ = tokio::signal::ctrl_c().await;
     };
-    // Held replies are only in memory. If the proxy stops, their clients get no confirmation and retry.
+    // What it remembers is only in memory. A proxy that starts again lets nothing through before the next snapshot.
     tokio::select! {
         served = axum::serve(clients, proxy.clone().clients()).into_future() => served?,
         served = axum::serve(control, proxy.control()).into_future() => served?,

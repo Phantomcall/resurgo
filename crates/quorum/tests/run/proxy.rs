@@ -5,7 +5,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use axum::Router;
-use resurgo_proxy::{Proxy, Settings};
+use resurgo_proxy::{Limits, Proxy, Settings};
 use tokio::net::TcpListener;
 use tokio::runtime::Runtime;
 use tokio::time::sleep;
@@ -20,7 +20,9 @@ pub fn start(flaw: Flaw, process: &str, words: &[&str]) {
     let settings = Settings {
         target: format!("http://{}", after("--target")),
         service_timeout: Duration::from_secs(10),
-        hold_limit: Duration::from_secs(120),
+        // Broken on purpose, it answers at once as if it held nothing, and does not catch up either.
+        hold: flaw == Flaw::ProxyHoldsNothing,
+        limits: Limits::default(),
     };
     let proxy = Proxy::new(settings).unwrap();
     std::thread::spawn(move || {
@@ -41,10 +43,11 @@ async fn serve(address: &str, router: Router) {
 
 /// As if a snapshot was ready at every moment.
 async fn let_everything_go(proxy: Arc<Proxy>) {
+    let holds = proxy.holds().unwrap();
     // Far above the numbers that Lifeline gives.
     for number in u64::MAX / 2..u64::MAX {
-        proxy.holds().starting(number);
-        proxy.holds().ready(number);
+        holds.starting(number);
+        holds.ready(number);
         sleep(Duration::from_millis(1)).await;
     }
 }

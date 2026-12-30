@@ -1,0 +1,20 @@
+{
+  "run": "r-20261230-152530",
+  "fault": "power",
+  "strict": true,
+  "seed": 16616,
+  "commit": "61884ac0af43",
+  "worker": "worker-0",
+  "fault_after_ms": 18824,
+  "load": {
+    "clients": 24,
+    "timeout_ms": 60000,
+    "pause_ms": 1000,
+    "value_bytes": 64
+  },
+  "second": {
+    "event": "lifeline-dies",
+    "once": "rerouting",
+    "after_ms": 22
+  }
+}

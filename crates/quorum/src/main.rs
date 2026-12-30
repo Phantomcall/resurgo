@@ -53,7 +53,7 @@ enum Command {
         /// What else goes wrong, in the middle of the recovery. Such a run is saved apart, and never counted.
         #[arg(long)]
         then: Option<Event>,
-        /// Confirm no write before a snapshot has it. Then none that was confirmed may be lost.
+        /// Let the clients write through the strict proxy. Then no write that was confirmed may be lost.
         #[arg(long)]
         strict: bool,
         /// Decides when each thing goes wrong. The same seed always gives the same moments. Any if not given.

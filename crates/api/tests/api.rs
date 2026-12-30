@@ -85,6 +85,7 @@ async fn the_answers_have_exactly_the_fields_the_control_room_reads() {
         "refused",
         "called_off",
         "restarted",
+        "heard",
         "steps",
     ];
     assert_eq!(keys(recovery), set(&fields));
