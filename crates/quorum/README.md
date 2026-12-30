@@ -69,21 +69,23 @@ The seed decides about the second moment too, and `quorum replay` repeats it.
 
 ## What snapshots cost
 
-**21 to 23% of the writes, for a new service at full speed, measured over 30 seconds.** The loss grows as the service holds more: in a test of 4 minutes, with snapshots alone, it was 44%. `quorum cost` measures how much the same clients can write in three cases: to a machine without Resurgo, with it, and in strict mode. It breaks nothing.
+**21 to 24% of the writes, for a new service at full speed, measured over 30 seconds.** The loss grows as the service holds more: in a test of 4 minutes, with snapshots alone, it was 44%. `quorum cost` measures how much the same clients can write in three cases: to a machine without Resurgo, with it, and in strict mode. It breaks nothing.
 
 | Writes a second | Without Resurgo | With Resurgo | Strict mode |
 |---|---|---|---|
-| 8 clients | 1,943 | 1,492 (-23.2%) | 21.1 |
-| 64 clients | 4,460 | 3,536 (-20.7%) | 98.1 |
+| 8 clients | 1,947 | 1,488 (-23.6%) | 378 (-80.6%) |
+| 64 clients | 4,480 | 3,462 (-22.7%) | 374 (-91.7%) |
 
-These are from 18 measurements on 29 December. [Their README](../../results/manual-snapshot-cost/README.md) has the delays, where the lost writes go, and what we don't know yet.
+**Strict mode stops at about 370 writes a second, however many clients there are.** The proxy sends one write after the other, and the service only answers once a write is on disk, so each takes about 2.5 ms. Clients that pause hardly notice: with 24 of them that wait up to a second between writes, a reply usually took 4 to 7 ms. With `--hold`, the first version of strict mode, it was 21 writes a second with 8 clients, and 98 with 64.
+
+These are from 18 measurements on 30 December. 18 more from the day before gave nearly the same without strict mode. [Their README](../../results/manual-snapshot-cost/README.md) has the delays, where the lost writes go, and what we don't know yet.
 
 **The memory is the reason.** After a snapshot, the first change to each piece of memory is slow. So the loss depends on how much memory a service touches, and less on how often there is a snapshot: with 10 seconds between them instead of 5, it was still 36 to 41%.
 
 This is how it is measured:
 
 - **The clients don't pause.** In a run, each waits up to a second between two writes, so a run's 16 writes a second say how long they wait, and not how fast the service is.
-- **With 8 clients, and with 64.** In strict mode a client mostly waits for the next snapshot, so more clients get more done. One number alone would mislead.
+- **With 8 clients, and with 64.** In strict mode the proxy sends one write after the other, so more clients don't get more done, and each only waits longer. One number alone wouldn't show that.
 - **Three rounds, each in another order.** The rented host is slower at some times than at others. Each case comes first, second and third once, so a slow minute can't always hit the same one. The table shows the middle round, and the lowest and the highest.
 - **Each time a new machine.** It gets 5 seconds to warm up, and then 30 seconds count. That is time for six snapshots in normal mode.
 - **A measurement has to show what it says.** If no snapshot was ready while Lifeline protected the machine, or somebody took one while nobody should, there are no numbers.
@@ -104,7 +106,7 @@ The promises are quoted from section 5 of the PRD. The last column is how the ju
 
 A run passes only if every promise that applies passes and nothing is **strange**: damage in the service's log that no promise is about. That is a write stored twice, a missing index, a wrong text, a write that nobody sent, or an index that the client wasn't told.
 
-Six details that are easy to get wrong:
+Seven details that are easy to get wrong:
 
 - **Numbers may skip after a recovery.** A client may have writes 1 to 500, lose 501 to 547, and carry on with 548. That is the loss promise 1 allows, not a hole. So promise 2 looks only at writes that the old copy confirmed.
 - **The old copy ends when its power-off is confirmed, not when the cut starts.** It can go on confirming writes in between. On a real run, splitting too early reported holes that weren't there.
@@ -112,6 +114,7 @@ Six details that are easy to get wrong:
 - **A recovery that was called off has no new copy.** If the old worker is back before Lifeline cuts its power, nothing is restored. Then exactly one copy may run, the old one, and every confirmed write has to be there.
 - **A lost write can come back late.** After a network cut, a client's attempts can be on their way for many seconds. If the old copy confirms the last attempt and dies, an earlier one can still reach the new copy, which gives the write another index. That looks like a hole, or like damage. The judge counts such a write as lost, but only if everything fits: the old copy confirmed it after the restored snapshot began, it has another index than the client was told, and an earlier attempt got no answer. In strict mode it is never allowed.
 - **An index may repeat.** The service can give a lost write's index to a later one. So writes are matched by client and number, never by index.
+- **Quorum can't see that the strict proxy told a write twice.** The demo service stores a repeat once, and gives its first index again. A write that is lost or out of place does show, because then the indexes differ. That none is repeated is checked by [the proxy's own tests](../proxy/README.md#tests), with a service whose answers depend on every write before.
 
 ## Rules
 
@@ -259,7 +262,7 @@ From virtax 0.1.21's docs and source and our own scripts, read on 27 December. T
 
 **Lifeline's own watch cut the time to about a second.** On 30 December, the service was back 1.0 to 1.3 s after each of six power cuts and 3.6 to 3.9 s after each of five network cuts. With virtax's word alone, power cuts had taken 8.6 to 18.9 s. In the eight strict ones of [these thirteen runs](../../results/manual-2026-12-30-catch-up/README.md), 0 of 21,031 confirmed writes were lost.
 
-**Strict mode needs more clients.** Promise 5 is only checked if a write reached the old copy after the restored snapshot began. After a power cut or a network cut, that is only possible until the fault. But a client in strict mode mostly waits. Such a run doesn't pass, however good the proxy is. We looked at 7,140 moments of our 12 strict runs, as if the power had been cut there. With 8 of the clients, no write would have been at risk in about 1 % of them. With all 24, that never happened. In the 12 real cuts, there were 9 to 20 such writes each time.
+**Strict mode needs more clients.** Promise 5 is only checked if a write reached the old copy after the restored snapshot began. After a power cut or a network cut, that is only possible until the fault. But with `--hold`, a client mostly waits. Such a run doesn't pass, however good the proxy is. We looked at 7,140 moments of our 12 strict runs, as if the power had been cut there. With 8 of the clients, no write would have been at risk in about 1 % of them. With all 24, that never happened. In the 12 real cuts, there were 9 to 20 such writes each time. A proxy that catches up lets far more through: in its first eight strict runs, 79 to 282 confirmed writes were at risk.
 
 **Strict mode keeps its promise in ten power cuts in a row.** On 28 December, from [`r-20261228-224556`](../../results/r-20261228-224556/summary.json) to [`r-20261228-225925`](../../results/r-20261228-225925/summary.json), 0 of 11,690 confirmed writes were lost, and all five promises were kept each time. The service was back after 8.6 to 18.9 s, and confirmed a write again after 9.7 to 20.7 s. A reply took 0.55 to 0.59 s (median of each run), because it waits for a snapshot, and one of those takes about a third of a second.
 

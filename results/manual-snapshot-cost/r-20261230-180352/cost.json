@@ -1,0 +1,58 @@
+{
+  "measurement": {
+    "run": "r-20261230-180352",
+    "case": "strict",
+    "round": 3,
+    "commit": "b37f0ef05abc",
+    "warm_up_ms": 5000,
+    "measured_ms": 30000,
+    "load": {
+      "clients": 64,
+      "timeout_ms": 60000,
+      "pause_ms": 0,
+      "value_bytes": 64
+    }
+  },
+  "from_ns": 1798653849147746143,
+  "writes_per_second": 373.6,
+  "each_second": [
+    267,
+    414,
+    403,
+    419,
+    430,
+    228,
+    423,
+    413,
+    443,
+    409,
+    263,
+    396,
+    402,
+    414,
+    414,
+    352,
+    292,
+    401,
+    399,
+    408,
+    405,
+    230,
+    386,
+    399,
+    393,
+    391,
+    235,
+    378,
+    394,
+    407
+  ],
+  "reply_ms": {
+    "median": 158.22,
+    "p99": 553.78,
+    "longest": 591.06
+  },
+  "not_confirmed": 0,
+  "snapshots": 6,
+  "snapshot_ms": 180
+}
