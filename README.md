@@ -63,7 +63,7 @@ In normal mode, work done since the last snapshot is lost. After a power cut or 
 ## Results
 
 <!-- results: written by `cargo run -p resurgo-report`, don't edit by hand -->
-No counted runs yet. Only runs made after the code freeze (31 December 2026, 19:00 UTC) count. 43 runs made before it are in `results/`.
+No counted runs yet. Only runs made after the code freeze (31 December 2026, 19:00 UTC) count. 46 runs made before it are in `results/`.
 <!-- end of results -->
 
 Every number in this section comes from a saved run in [`results/`](results/). Failed runs are listed. We don't remove them, and we don't repeat them.

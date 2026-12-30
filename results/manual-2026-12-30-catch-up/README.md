@@ -49,3 +49,27 @@ That is longer than above, although Lifeline was done after 2.2 and 2.5 s. This 
 ## False alarms
 
 [Three network failures of 2 seconds each, and a restart of the control server](false-alarms/log). Lifeline suspected a worker each time, saw it answer again, and cut nobody's power. The same copy ran all the time.
+
+## A firewall that closes the watched port
+
+In the review of this change, David turned on a firewall that drops port 9. The worker was healthy and its service answered, but Lifeline cut its power 2.8 s later. With the firewall on the spare worker instead, Lifeline took that one for dead and had nowhere to restore to.
+
+Now Lifeline asks once on port 22 before it calls a silent worker dead. We repeated both cases with [this script](firewall/test.sh), and then cut the power of the worker with the machine on it:
+
+| Port 9 is dropped on | Lifeline cuts the healthy worker's power | After the real power cut, the machine answers again in |
+|---|---|---|
+| [The worker with the machine](firewall/own-worker.log) | no | 16.8 s, because only virtax could tell |
+| [The spare worker](firewall/spare-worker.log) | no | 1.5 s |
+| [Both workers](firewall/both-workers.log) | no | 2.2 s |
+
+The memory was kept each time. The third row wasn't planned: our script had left the first rule in place.
+
+Once Lifeline goes by virtax for a worker, a power cut there takes as long as it did before Lifeline had its own watch. The log says so at that moment, and names the port to let through.
+
+After that change, three more of Quorum's runs passed, about as fast as the ones above:
+
+| Run | Fault | Service back after | A write confirmed after | Confirmed work lost |
+|---|---|---|---|---|
+| [`r-20261230-182725`](../r-20261230-182725/summary.json) | Network cut, strict | 3.8 s | 4.5 s | none of 2,612 |
+| [`r-20261230-182842`](../r-20261230-182842/summary.json) | Power cut, strict | 1.3 s | 1.7 s | none of 2,358 |
+| [`r-20261230-182948`](../r-20261230-182948/summary.json) | Network cut | 3.8 s | 4.3 s | 1.9 s |
