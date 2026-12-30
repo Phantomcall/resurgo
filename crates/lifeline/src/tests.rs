@@ -32,6 +32,7 @@ fn setting_with(fake: &Fake, dir: &Path, confirm_after: Duration, strict: bool) 
         confirm_after,
         dead_after: Duration::from_secs(30),
         silent_after: Duration::from_secs(3),
+        watch_port: 9,
         strict,
         proxy: String::new(),
         state_dir: dir.into(),

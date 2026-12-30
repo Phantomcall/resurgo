@@ -4,6 +4,7 @@ snapshot_every  = "5s"
 keep_ready      = 3
 confirm_after   = "2s"
 silent_after    = "3s"
+watch_port      = 9
 strict          = false
 state_dir       = "/var/lib/resurgo"
 status_listen   = "127.0.0.1:7600"

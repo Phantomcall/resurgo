@@ -182,6 +182,7 @@ fn config(state_dir: &Path, strict: bool, workers: &[&str]) -> Config {
         confirm_after: Duration::from_secs(5),
         dead_after: Duration::from_secs(30),
         silent_after: Duration::from_secs(3),
+        watch_port: 9,
         strict,
         proxy: "http://127.0.0.1:7700".into(),
         state_dir: state_dir.to_owned(),

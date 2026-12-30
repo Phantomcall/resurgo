@@ -26,6 +26,11 @@ pub struct Config {
     /// is off already, Lifeline does not wait for this.
     #[serde(default = "silent_after", deserialize_with = "duration")]
     pub silent_after: Duration,
+    /// Where Lifeline asks each server for an answer, five times a second. Nothing should listen there: the server's own
+    /// kernel then says "refused", which is all that Lifeline wants to know. On port 22, newer SSH servers take that for an
+    /// attack and lock this host out.
+    #[serde(default = "watch_port")]
+    pub watch_port: u16,
     /// Lose no write that was confirmed. Needs the strict proxy.
     pub strict: bool,
     /// Where the strict proxy takes Lifeline's calls.
@@ -56,6 +61,11 @@ fn silent_after() -> Duration {
     Duration::from_secs(3)
 }
 
+/// "Discard", which nobody has used for decades.
+fn watch_port() -> u16 {
+    9
+}
+
 fn proxy() -> String {
     "http://127.0.0.1:7700".to_owned()
 }
@@ -80,6 +90,7 @@ impl Config {
         ensure!(config.dead_after >= Duration::from_secs(15), "dead_after has to be at least 15s, as in cluster.toml");
         // A busy network can lose a second.
         ensure!(config.silent_after >= Duration::from_secs(1), "silent_after has to be at least 1s");
+        ensure!(config.watch_port != 22, "watch_port can't be 22: SSH servers lock out a host that asks that often");
         Ok(config)
     }
 }
@@ -107,5 +118,8 @@ mod tests {
         assert!(with("5s").is_err());
         assert_eq!(Config::parse(good).unwrap().silent_after, Duration::from_secs(3));
         assert!(Config::parse(&good.replace("silent_after    = \"3s\"", "silent_after = \"500ms\"")).is_err());
+        let asks_on = |port| Config::parse(&format!("watch_port = {port}\n{good}"));
+        assert_eq!((Config::parse(good).unwrap().watch_port, asks_on(7).unwrap().watch_port), (9, 7));
+        assert!(asks_on(22).is_err());
     }
 }

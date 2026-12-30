@@ -14,15 +14,13 @@ use crate::watch::ANSWERS;
 /// A new random id for every boot of a Linux kernel.
 const BOOT_ID: &str = "/proc/sys/kernel/random/boot_id";
 
-/// Every server that virtax was installed on has it.
-const SSH: u16 = 22;
-
-pub struct Virtax(Client);
+/// The client, and the port that Lifeline asks the servers on.
+pub struct Virtax(Client, u16);
 
 impl Virtax {
     /// Connects with `VIRTAX_API` and `VIRTAX_API_KEY`.
-    pub async fn connect() -> Result<Self, Error> {
-        Client::from_env().await.map(Self)
+    pub async fn connect(watch_port: u16) -> Result<Self, Error> {
+        Client::from_env().await.map(|client| Self(client, watch_port))
     }
 }
 
@@ -120,8 +118,8 @@ impl Cluster for Virtax {
     }
 
     async fn answers(&self, address: &str) -> bool {
-        // Any port does. A server that is there but takes no connection on it refuses it at once.
-        let asked = tokio::net::TcpStream::connect((address, SSH));
+        // A server that is there refuses at once if nothing listens on this port. That is an answer too.
+        let asked = tokio::net::TcpStream::connect((address, self.1));
         match tokio::time::timeout(ANSWERS, asked).await {
             Ok(Ok(_)) => true,
             Ok(Err(error)) => error.kind() == std::io::ErrorKind::ConnectionRefused,

@@ -25,6 +25,8 @@ const EVERY: Duration = Duration::from_millis(200);
 pub const ANSWERS: Duration = Duration::from_millis(300);
 /// After this much silence the power switch is asked.
 const QUIET: Duration = Duration::from_millis(500);
+/// A server that has never answered for so long may be behind a firewall, and somebody should know.
+const NEVER: Duration = Duration::from_secs(20);
 /// If this task itself stood still for longer, the silence says nothing about the server.
 const STALL: Duration = Duration::from_millis(500);
 /// A server that answers has done so within this time: one question comes every 200 ms, and may take 300.
@@ -119,6 +121,7 @@ pub async fn follow<C: Cluster, P: Power>(context: Arc<Context<C, P>>, worker: S
     // The last answer, and since when its silence counts.
     let mut last: Option<(Instant, Instant)> = None;
     let mut next = Instant::now();
+    let mut say_never_at = Some(next + NEVER);
     loop {
         sleep_until(next).await;
         let asked = Instant::now();
@@ -127,6 +130,16 @@ pub async fn follow<C: Cluster, P: Power>(context: Arc<Context<C, P>>, worker: S
         if answers {
             last = Some((now, now));
             watch.answers(&worker);
+        } else if last.is_none() {
+            if say_never_at.is_some_and(|at| now >= at) {
+                say_never_at = None;
+                tracing::warn!(
+                    worker,
+                    port = context.config.watch_port,
+                    "the server has never answered Lifeline, so only virtax says when it is dead. If it is on, set \
+                     watch_port to a port that its firewall lets through"
+                );
+            }
         } else if asked - next > STALL || now - asked > ANSWERS + STALL {
             last = last.map(|_| (now, now));
         } else if let Some((answered, counts_from)) = &mut last
