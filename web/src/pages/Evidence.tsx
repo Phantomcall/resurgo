@@ -193,7 +193,7 @@ function Timeline({ run }: { run: Run }) {
   const text = stepWords({ machine, from, to: there });
   // Lifeline's "done" is its own word for it. Quorum's first good answer is measured, so that one is shown, if there is one.
   const known = STEPS.flatMap((s) => steps.filter((x) => x.step === s && (s !== "done" || answered === null)));
-  const rows = known.map((s) => ({ ms: s.after_ms, text: s.step === "done" ? `Lifeline says ${machine} answers` : text[s.step] }));
+  const rows = known.map((s) => ({ ms: s.after_ms, text: s.step === "done" ? `Lifeline says ${machine} is back` : text[s.step] }));
   if (answered !== null) rows.push({ ms: answered, text: `${first} answers` });
   rows.sort((a, b) => a.ms - b.ms);
   const end = Math.max(answered ?? 0, ...known.map((s) => s.after_ms), 1), at = (ms: number) => `${(ms / end) * 100}%`;
