@@ -257,13 +257,16 @@ impl<'a> Strict<'a> {
     }
 }
 
-/// Keeps the newest ready points. Removes older ones, failed ones, and ones that never became ready.
+/// Keeps the newest ready points, and the newest that the strict proxy counts on: while the service is down, no new one
+/// counts, and without that one there would be nothing to recover from. Removes older ones, failed ones, and ones that
+/// never became ready.
 pub async fn clear<C: Cluster>(cluster: &C, machine: &str, keep: usize) -> Answer<()> {
     let points = insist("read the points", Duration::from_secs(10), || cluster.points(machine)).await?;
     let ready = usable(points.clone());
     let newest = ready.first().map(|point| point.made);
+    let counts = ready.iter().find(|point| point.snapshot.is_some()).map(|point| &point.id);
     let unwanted = points.iter().filter(|point| match point.state {
-        PointState::Ready => ready.iter().skip(keep).any(|old| old.id == point.id),
+        PointState::Ready => ready.iter().skip(keep).any(|old| old.id == point.id && counts != Some(&old.id)),
         PointState::Failed(_) => true,
         PointState::Keeping => newest.is_some_and(|newest| point.made < newest),
     });
