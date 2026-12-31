@@ -112,6 +112,8 @@ pub struct Now {
     pub silent: bool,
     /// How many snapshots there were.
     pub count: u32,
+    /// How many there were when virtax last said which it has.
+    pub told: u32,
     /// The worker that lost its power last, when that really went off, and when virtax called it healthy again, on the
     /// host's clock.
     pub cut: String,
@@ -160,6 +162,7 @@ impl Cluster {
             used: 5 << 30,
             silent: false,
             count: 0,
+            told: 0,
             cut: "worker-0".into(),
             cut_ns: 0,
             healthy_ns: 0,
@@ -310,6 +313,14 @@ impl Flaw {
 }
 
 impl Now {
+    /// Whether virtax gives no answer about our snapshots.
+    ///
+    /// The real one takes a snapshot every few seconds, so it has always told of the older ones before it is silent. Here
+    /// they come so fast that on a slow computer, nobody may have asked in time. Then it still answers once.
+    pub fn says_nothing(&self) -> bool {
+        self.silent && (self.flaw.is_silent_early() || self.told + 2 >= self.count)
+    }
+
     pub fn is_on(&self, server: &str) -> bool {
         self.on[server].is_some()
     }

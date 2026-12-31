@@ -2083,6 +2083,30 @@ fn catching_up_loses_nothing_and_repeats_nothing() {
     println!("{} cases, {calls} calls", cases.len());
 }
 
+/// The service inside the machine is down for a while, so its last write never ends and no new snapshot counts. Then its
+/// server dies too. The last snapshot that counted still has to be there.
+#[tokio::test(start_paused = true)]
+async fn snapshots_that_do_not_count_never_replace_the_last_one_that_does() {
+    let (fake, dir) = (watched_cluster(), state_dir());
+    let script = async {
+        sleep(Duration::from_secs(20)).await;
+        fake.state().proxy_is_silent = true;
+        sleep(Duration::from_secs(90)).await;
+        fake.state().proxy_is_silent = false;
+        fake.state().pull_the_plug("w0");
+        // Until virtax has let go of the old record too.
+        sleep(Duration::from_secs(40)).await;
+    };
+    tokio::select! {
+        () = script => {}
+        _ = strictly(&fake, dir.path(), 0, Duration::from_secs(1000)) => {}
+    }
+    let all = recoveries(dir.path());
+    assert_eq!(all[0].result, Outcome::Done, "{:?}", all[0].reason);
+    assert_eq!(whole(&fake, ""), "w1");
+    no_confirmed_write_is_lost(&fake, "");
+}
+
 /// One Lifeline runs all the time, unless it is killed: then another one starts a second later.
 async fn survive_catching_up(cut_ms: u64, plan: Option<Plan>) -> usize {
     let context = format!("cut after {cut_ms} ms, {plan:?}");

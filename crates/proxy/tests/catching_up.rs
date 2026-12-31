@@ -2,19 +2,23 @@
 
 use std::collections::BTreeMap;
 use std::net::SocketAddr;
+use std::pin::Pin;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
+use std::task::{Context, Poll};
 use std::time::Duration;
 
 use axum::Router;
+use axum::body::{Body, HttpBody};
 use axum::extract::{Request, State};
 use axum::http::Method;
 use axum::routing::any;
 use resurgo_proxy::catch_up::{CatchUp, Heard};
 use resurgo_proxy::{Limits, Proxy, Settings};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
-use tokio::net::{TcpListener, TcpStream};
+use tokio::net::{TcpListener, TcpSocket, TcpStream};
 use tokio::sync::Semaphore;
+use tokio::task::JoinHandle;
 use tokio::time::{sleep, timeout};
 
 /// The same numbers for the same seed.
@@ -54,11 +58,32 @@ struct Machine {
     /// Its answers have the time in them, so it never says the same thing twice.
     is_moody: bool,
     said: u64,
+    /// One in so many writes is cut off instead of answered, and half of those were not carried out. 0 for none.
+    breaks: u64,
 }
+
+/// An answer that breaks off.
+struct Broken;
+
+impl HttpBody for Broken {
+    type Data = axum::body::Bytes;
+    type Error = std::io::Error;
+
+    fn poll_frame(
+        self: Pin<&mut Self>,
+        _: &mut Context<'_>,
+    ) -> Poll<Option<Result<hyper::body::Frame<Self::Data>, Self::Error>>> {
+        Poll::Ready(Some(Err(std::io::ErrorKind::ConnectionReset.into())))
+    }
+}
+
+/// Where the service listens, and the task of the copy that does.
+type Serving = (SocketAddr, JoinHandle<std::io::Result<()>>);
 
 #[derive(Clone)]
 struct World {
     machine: Arc<Mutex<Machine>>,
+    serving: Arc<Mutex<Option<Serving>>>,
     dice: Dice,
     /// The longest nap before and after each write, in µs.
     slowness: u64,
@@ -66,7 +91,7 @@ struct World {
 
 impl World {
     fn new(seed: u64, slowness: u64) -> Self {
-        Self { machine: Arc::default(), dice: Dice::new(seed), slowness }
+        Self { machine: Arc::default(), serving: Arc::default(), dice: Dice::new(seed), slowness }
     }
 
     fn machine(&self) -> MutexGuard<'_, Machine> {
@@ -88,11 +113,28 @@ impl World {
         self.machine().is_dead = true;
     }
 
-    fn start_from(&self, snapshot: &[String]) {
-        let mut machine = self.machine();
-        machine.writes = snapshot.to_vec();
-        machine.copy += 1;
-        machine.is_dead = false;
+    async fn start_from(&self, snapshot: &[String]) {
+        let (address, old) = self.serving.lock().unwrap().take().unwrap();
+        let listener = listen(address);
+        // What was sent to the old copy and not read yet is gone with it. However slow this computer is, the new copy
+        // must never get to see it.
+        old.abort();
+        let _ = old.await;
+        {
+            let mut machine = self.machine();
+            machine.writes = snapshot.to_vec();
+            machine.copy += 1;
+            machine.is_dead = false;
+        }
+        self.serve(listener);
+    }
+
+    /// The copy that runs now answers whoever connects to `listener`.
+    fn serve(&self, listener: TcpListener) {
+        let copy = self.machine().copy;
+        let address = listener.local_addr().unwrap();
+        let router = Router::new().fallback(any(answer)).with_state((self.clone(), copy));
+        *self.serving.lock().unwrap() = Some((address, tokio::spawn(axum::serve(listener, router).into_future())));
     }
 }
 
@@ -103,29 +145,48 @@ async fn serve(router: Router) -> SocketAddr {
     address
 }
 
+/// The next copy listens on the same port before the last one stops, so nobody else can get it in between.
+fn listen(address: SocketAddr) -> TcpListener {
+    let socket = TcpSocket::new_v4().unwrap();
+    socket.set_reuseport(true).unwrap();
+    socket.bind(address).unwrap();
+    socket.listen(1024).unwrap()
+}
+
 /// A write is answered with its place among all writes and with the one before it. A read is answered with how many
 /// there are.
-async fn service(world: World) -> SocketAddr {
-    let answer = |State(world): State<World>, request: Request| async move {
-        let (parts, body) = request.into_parts();
-        let body = String::from_utf8(axum::body::to_bytes(body, 1 << 20).await.unwrap().to_vec()).unwrap();
-        let copy = world.machine().copy;
-        world.dice.nap(world.slowness).await;
-        let said = world.on(copy, |machine| {
-            machine.said += 1;
-            if parts.method == Method::GET {
-                return machine.writes.len().to_string();
-            }
-            let before = machine.writes.last().cloned().unwrap_or_default();
-            machine.writes.push(body);
-            let mood = if machine.is_moody { machine.said } else { 0 };
-            format!("{} {before} {mood}", machine.writes.len() - 1)
-        });
-        let said = said.await;
-        world.dice.nap(world.slowness).await;
-        world.on(copy, |_| said).await
+async fn answer(State((world, copy)): State<(World, u64)>, request: Request) -> Body {
+    let (parts, body) = request.into_parts();
+    let body = String::from_utf8(axum::body::to_bytes(body, 1 << 20).await.unwrap().to_vec()).unwrap();
+    let breaks = {
+        let breaks = world.machine().breaks;
+        parts.method != Method::GET && breaks > 0 && world.dice.below(breaks) == 0
     };
-    serve(Router::new().fallback(any(answer)).with_state(world)).await
+    let is_lost = breaks && world.dice.below(2) == 0;
+    world.dice.nap(world.slowness).await;
+    let said = world.on(copy, |machine| {
+        if is_lost {
+            return String::new();
+        }
+        machine.said += 1;
+        if parts.method == Method::GET {
+            return machine.writes.len().to_string();
+        }
+        let before = machine.writes.last().cloned().unwrap_or_default();
+        machine.writes.push(body);
+        let mood = if machine.is_moody { machine.said } else { 0 };
+        format!("{} {before} {mood}", machine.writes.len() - 1)
+    });
+    let said = said.await;
+    world.dice.nap(world.slowness).await;
+    world.on(copy, |_| if breaks { Body::new(Broken) } else { Body::from(said) }).await
+}
+
+fn service(world: &World) -> SocketAddr {
+    let listener = listen(SocketAddr::from(([127, 0, 0, 1], 0)));
+    let address = listener.local_addr().unwrap();
+    world.serve(listener);
+    address
 }
 
 struct Running {
@@ -134,7 +195,7 @@ struct Running {
 }
 
 async fn proxy(world: &World, limits: Limits) -> Running {
-    let target = format!("http://{}", service(world.clone()).await);
+    let target = format!("http://{}", service(world));
     let settings = Settings { target, service_timeout: Duration::from_secs(5), hold: false, limits };
     let proxy = Proxy::new(settings).unwrap();
     Running { clients: serve(proxy.clone().clients()).await, control: serve(proxy.control()).await }
@@ -200,7 +261,7 @@ async fn a_new_copy_hears_again_what_came_after_its_snapshot() {
     sleep(Duration::from_millis(50)).await;
     assert_eq!(call(&running, "/v1/covered").await, (200, "[1, 2]\n".to_owned()));
     assert_eq!(call(&running, "/v1/recovering/mch_2").await.0, 204);
-    world.start_from(&taken);
+    world.start_from(&taken).await;
     // b and c were answered before, d was under way. No client writes d again.
     let heard = (200, "{\"writes\":3,\"differed\":0}\n".to_owned());
     assert_eq!(call(&running, "/v1/recovered/mch_2/2").await, heard);
@@ -241,7 +302,7 @@ async fn a_service_that_never_says_the_same_thing_twice_is_found_out() {
     }
     world.power_cut();
     call(&running, "/v1/recovering/mch_2").await;
-    world.start_from(&taken);
+    world.start_from(&taken).await;
     let heard = call(&running, "/v1/recovered/mch_2/1").await;
     assert_eq!(heard.1, "{\"writes\":2,\"differed\":2}\n");
 }
@@ -254,7 +315,7 @@ async fn going_back_on_purpose_forgets_what_came_after() {
     let mut client = Line::to(running.clients).await;
     index(&client.ask("POST", "/", "a mistake").await);
     call(&running, "/v1/recovering/mch_2").await;
-    world.start_from(&taken);
+    world.start_from(&taken).await;
     assert_eq!(call(&running, "/v1/recovered/mch_2/none").await.0, 200);
     assert_eq!(call(&running, "/v1/covered").await.1, "[]\n");
     snapshot(&running, &world, 2).await;
@@ -279,7 +340,7 @@ async fn a_late_call_for_an_older_copy_changes_nothing() {
     world.power_cut();
     assert_eq!(call(&running, "/v1/recovering/mch_2").await.0, 204);
     assert_eq!(call(&running, "/v1/recovering/mch_3").await.0, 204);
-    world.start_from(&taken);
+    world.start_from(&taken).await;
     let control = running.control;
     let newest = tokio::spawn(async move { Line::to(control).await.ask("POST", "/v1/recovered/mch_3/1", "").await });
     sleep(Duration::from_millis(5)).await;
@@ -306,7 +367,7 @@ async fn a_late_word_about_a_snapshot_takes_nothing_from_a_copy_that_catches_up(
     let waiting = tokio::spawn(async move { (client.ask("POST", "/", "ffffffffffff").await, client) });
     sleep(Duration::from_millis(20)).await;
     assert_eq!(call(&running, "/v1/recovering/mch_2").await.0, 204);
-    world.start_from(&taken);
+    world.start_from(&taken).await;
     let control = running.control;
     let newest = tokio::spawn(async move { Line::to(control).await.ask("POST", "/v1/recovered/mch_2/1", "").await });
     sleep(Duration::from_millis(5)).await;
@@ -314,6 +375,24 @@ async fn a_late_word_about_a_snapshot_takes_nothing_from_a_copy_that_catches_up(
     assert_eq!(newest.await.unwrap(), (200, "{\"writes\":5,\"differed\":0}\n".to_owned()));
     let (answer, _client) = waiting.await.unwrap();
     assert_eq!(index(&answer), 5);
+}
+
+/// Nobody can say whether the new copy carried that write out, and to ask twice could do it twice.
+#[tokio::test]
+async fn a_write_that_breaks_off_during_the_catch_up_is_reported() {
+    let world = World::new(10, 0);
+    let running = proxy(&world, Limits::default()).await;
+    let taken = snapshot(&running, &world, 1).await;
+    let mut client = Line::to(running.clients).await;
+    for body in ["a", "b", "c"] {
+        index(&client.ask("POST", "/", body).await);
+    }
+    world.power_cut();
+    call(&running, "/v1/recovering/mch_2").await;
+    world.start_from(&taken).await;
+    world.machine().breaks = 1;
+    let heard = call(&running, "/v1/recovered/mch_2/1").await;
+    assert_eq!(heard, (200, "{\"writes\":3,\"differed\":3}\n".to_owned()));
 }
 
 #[tokio::test]
@@ -435,7 +514,7 @@ async fn one_history(seed: u64) -> u64 {
             let there = usable(&running, &snapshots).await;
             let chosen = &there[there.len() - 1 - dice.below(there.len().min(3) as u64) as usize];
             assert_eq!(call(&running, &format!("/v1/recovering/mch_{copy}")).await.0, 204);
-            world.start_from(&snapshots[chosen]);
+            world.start_from(&snapshots[chosen]).await;
             let path = format!("/v1/recovered/mch_{copy}/{chosen}");
             if dice.below(3) == 0 {
                 let soon = Duration::from_micros(dice.below(3000));
@@ -464,10 +543,200 @@ async fn one_history(seed: u64) -> u64 {
     heard
 }
 
+/// The same with everything else that can go wrong between Lifeline, the proxy and the clients: calls that arrive late,
+/// twice or for a copy that was replaced since, a log that is nearly full, and clients that hang up. In every other
+/// history, the service also breaks connections off.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn late_calls_a_full_log_and_clients_that_hang_up_change_nothing() {
+    let turns = Arc::new(Semaphore::new(8));
+    let mut seeds = Vec::new();
+    let first: u64 = std::env::var("FIRST_SEED").map_or(1000, |seed| seed.parse().unwrap());
+    let many: u64 = std::env::var("SEEDS").map_or(24, |many| many.parse().unwrap());
+    for seed in first..first + many {
+        let turns = turns.clone();
+        seeds.push(tokio::spawn(async move {
+            let _turn = turns.acquire_owned().await.unwrap();
+            timeout(Duration::from_secs(60), a_messy_history(seed)).await
+        }));
+    }
+    let (mut heard, mut late) = (0, 0);
+    for (seed, history) in (first..).zip(seeds) {
+        let one = history.await.unwrap().unwrap_or_else(|_| panic!("seed {seed} hangs"));
+        heard += one.0;
+        late += one.1;
+    }
+    println!("{heard} writes heard again, {late} late calls");
+    assert!(heard > 3 * many && late > 3 * many, "{heard} writes heard again and {late} late calls show little");
+}
+
+/// One client. Answers what it was told, and what it does not know the fate of.
+async fn a_client(name: u64, address: SocketAddr, dice: Dice, breaks: bool) -> (Vec<(usize, String)>, Vec<String>) {
+    let mut line = Line::to(address).await;
+    let (mut told, mut unsure) = (Vec::new(), Vec::new());
+    for number in 0..60 {
+        dice.nap(1500).await;
+        let write = format!("c{name}-{number:02}");
+        if dice.below(12) == 0 {
+            let soon = Duration::from_micros(dice.below(3000));
+            let _ = timeout(soon, line.ask("POST", "/", &write)).await;
+            line = Line::to(address).await;
+            unsure.push(write);
+            continue;
+        }
+        let answer = line.ask("POST", "/", &write).await;
+        if breaks && answer.0 == 502 {
+            unsure.push(write);
+            continue;
+        }
+        let place = index(&answer);
+        told.push((place, write));
+        if !breaks && dice.below(3) == 0 {
+            let seen = index(&line.ask("GET", "/", "").await);
+            assert!(seen > place, "a read does not know of a write that was confirmed before it");
+        }
+    }
+    (told, unsure)
+}
+
+/// Answers how many writes were heard again, and how many calls came late.
+async fn a_messy_history(seed: u64) -> (u64, u64) {
+    let breaks = seed % 2 == 1;
+    let world = World::new(seed, 300);
+    world.machine().breaks = if breaks { 15 } else { 0 };
+    let dice = Dice::new(seed + 1000);
+    // Each write takes 6 bytes.
+    let limits = Limits { writes: 10, bytes: 6 * (8 + dice.below(40) as usize), ..Limits::default() };
+    let running = Arc::new(proxy(&world, limits).await);
+    let clients = (0..5).map(|name| tokio::spawn(a_client(name, running.clients, dice.clone(), breaks)));
+    let clients: Vec<_> = clients.collect();
+
+    let mut late = Vec::new();
+    let mut later = |path: String| {
+        let (running, dice) = (running.clone(), dice.clone());
+        late.push(tokio::spawn(async move {
+            dice.nap(8000).await;
+            call(&running, &path).await;
+        }));
+    };
+    let mut snapshots: BTreeMap<u64, Vec<String>> = BTreeMap::new();
+    let mut asked: Vec<String> = Vec::new();
+    let (mut heard, mut number, mut copy) = (0, 0, 1);
+    while !clients.iter().all(|client| client.is_finished()) {
+        number += 1;
+        let dies_after = Duration::from_micros(dice.below(12_000));
+        let mut is_told = false;
+        let cycle = async {
+            dice.nap(3000).await;
+            if call(&running, &format!("/v1/snapshot/{number}/starting")).await.0 != 204 {
+                return;
+            }
+            dice.nap(500).await;
+            let taken = world.machine().writes.clone();
+            snapshots.insert(number, taken);
+            dice.nap(1500).await;
+            match dice.below(6) {
+                0 => {
+                    is_told = true;
+                    call(&running, &format!("/v1/snapshot/{number}/failed")).await;
+                }
+                1..=3 => {
+                    is_told = true;
+                    call(&running, &format!("/v1/snapshot/{number}/ready")).await;
+                }
+                _ => {}
+            }
+        };
+        let died = timeout(dies_after, cycle).await.is_err();
+        if !is_told && snapshots.contains_key(&number) {
+            later(format!("/v1/snapshot/{number}/ready"));
+        }
+        if dice.below(4) == 0 {
+            later(format!("/v1/snapshot/{}/starting", number - dice.below(2)));
+        }
+        if !died || usable(&running, &snapshots).await.is_empty() {
+            continue;
+        }
+        world.power_cut();
+        loop {
+            dice.nap(2000).await;
+            copy += 1;
+            let there = usable(&running, &snapshots).await;
+            if there.is_empty() {
+                // Only before the first snapshot is ready, so nothing was confirmed. A person has to choose one.
+                call(&running, &format!("/v1/recovering/mch_{copy}")).await;
+                world.start_from(snapshots.last_key_value().unwrap().1).await;
+                assert_eq!(call(&running, &format!("/v1/recovered/mch_{copy}/none")).await.0, 200);
+                break;
+            }
+            let chosen = &there[there.len() - 1 - dice.below(there.len().min(3) as u64) as usize];
+            assert_eq!(call(&running, &format!("/v1/recovering/mch_{copy}")).await.0, 204);
+            // See `a_write_that_breaks_off_during_the_catch_up_is_reported`.
+            world.machine().breaks = 0;
+            // What Lifeline had asked for an older copy only arrives now.
+            for old in asked.iter().rev().take(4).filter(|_| dice.below(3) == 0) {
+                later(old.clone());
+            }
+            world.start_from(&snapshots[chosen]).await;
+            let path = format!("/v1/recovered/mch_{copy}/{chosen}");
+            asked.extend([format!("/v1/recovering/mch_{copy}"), path.clone()]);
+            if dice.below(3) == 0 {
+                let soon = Duration::from_micros(dice.below(3000));
+                let _ = timeout(soon, call(&running, &path)).await;
+                world.power_cut();
+                continue;
+            }
+            if dice.below(3) == 0 {
+                later(path.clone());
+            }
+            let answer = call(&running, &path).await;
+            if answer.0 == 409 && answer.1.contains("is not known here") {
+                // A late call made the log forget this snapshot. Refused, so nothing is lost: it takes another one.
+                world.power_cut();
+                continue;
+            }
+            assert_eq!(answer.0, 200, "seed {seed}: {answer:?}");
+            assert!(breaks || answer.1.ends_with("\"differed\":0}\n"), "seed {seed}: {answer:?}");
+            world.machine().breaks = if breaks { 15 } else { 0 };
+            heard += answer.1["{\"writes\":".len()..].split(',').next().unwrap().parse::<u64>().unwrap();
+            break;
+        }
+    }
+    let calls = late.len() as u64;
+    for call in late {
+        call.await.unwrap();
+    }
+
+    // It still works after all that.
+    world.machine().breaks = 0;
+    snapshot(&running, &world, number + 1).await;
+    let mut line = Line::to(running.clients).await;
+    index(&timeout(Duration::from_secs(10), line.ask("POST", "/", "the end")).await.expect("no answer at the end"));
+
+    let end = world.machine().writes.clone();
+    let mut known = BTreeMap::from([("the end".to_owned(), None)]);
+    for client in clients {
+        let (told, unsure) = client.await.unwrap_or_else(|error| panic!("seed {seed}: {error}"));
+        known.extend(told.into_iter().map(|(place, write)| (write, Some(place))));
+        known.extend(unsure.into_iter().map(|write| (write, None)));
+    }
+    let mut places: BTreeMap<&String, usize> = BTreeMap::new();
+    for (place, write) in end.iter().enumerate() {
+        assert!(known.contains_key(write), "seed {seed}: nobody sent {write}");
+        assert_eq!(places.insert(write, place), None, "seed {seed}: {write} was carried out twice");
+    }
+    for (write, told) in &known {
+        let Some(told) = told else { continue };
+        let place = places.get(write).unwrap_or_else(|| panic!("seed {seed}: {write} was confirmed, and is lost"));
+        // A write that broke off may be carried out by one copy and not by another, so the places after it can move.
+        assert!(breaks || place == told, "seed {seed}: a client was told that {write} is at {told}, not {place}");
+    }
+    (heard, calls)
+}
+
 #[tokio::test]
 async fn the_log_forgets_what_no_snapshot_needs() {
     let world = World::new(7, 0);
-    let address = service(world.clone()).await;
+    let address = service(&world);
     let service = resurgo_proxy::service::Service::new(&format!("http://{address}"), Duration::from_secs(1)).unwrap();
     let log = CatchUp::start(Arc::new(service), Limits::default());
     for number in 1..=9 {

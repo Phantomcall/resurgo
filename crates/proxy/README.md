@@ -31,6 +31,8 @@ A client whose request was under way when the server died keeps its connection, 
 
 The log is only in memory, and never larger than 256 MiB for one snapshot. After 2,000 writes, or half of that size, it asks Lifeline for the next snapshot early. If the proxy itself is started again, it lets nothing through before the next snapshot is ready.
 
+While the service can't be reached, its last write never ends, so no new snapshot counts. Lifeline then keeps the last one that did, and [still recovers if the server dies too](../../results/manual-2026-12-31-service-down/README.md).
+
 ## When to use `--hold`
 
 Catching up needs a service that gives the same answers to the same writes. It must not put the time or a random number in an answer, and must not change by itself. If yours does, the proxy notices at the first recovery, but by then some clients know something that isn't true.
@@ -51,6 +53,10 @@ With `--hold`, the proxy holds every reply, reads included, until a snapshot tha
 | `POST /v1/recovered` | When Lifeline has started | Only with `--hold`: drops what it holds, because another copy may have taken over |
 
 `starting` never waits longer than 15 seconds for a slow write or a slow snapshot. Such a snapshot doesn't count. Each call can be repeated: a copy that has caught up isn't told anything twice. A call for a copy that was replaced since comes too late, and changes nothing: `recovered` is then answered with 409.
+
+If the service takes longer than `--service-timeout` for a write, the proxy sends the next one. The service may then carry them out in the other order. After a recovery, the new copy hears them in the proxy's order, so a confirmed write can have another place than its client was told. It isn't lost, and Lifeline raises an alert.
+
+If the new copy breaks a connection off while it catches up, or takes longer than `--service-timeout`, nobody can say whether it carried that write out. The proxy doesn't ask twice, because that could do it twice. It counts the write as answered in another way, so Lifeline raises an alert.
 
 A client gets one of these when there is no confirmation. In each case the write may have happened, so it should send the same request again, with the same number:
 
@@ -82,7 +88,9 @@ On the test cluster, a new copy needs longer, because its memory and disk are on
 
 `cargo test -p resurgo-proxy` plays both ways over real HTTP. The largest test tells 60 random stories: five clients write and read while servers die during writes, during snapshots, and while a new copy is still catching up. The service's answers depend on every write before them, so a write that is lost, repeated or out of place shows at once.
 
+A second test tells 24 harsher stories. Calls from Lifeline arrive late, twice, or for a copy that was replaced since. The log is nearly full, clients hang up in the middle, and the service breaks connections off. On 31 December we ran 810 of them, with 426,000 writes told again and 270,000 late calls. No confirmed write was lost or carried out twice.
+
 We put these mistakes in on purpose, and a test failed every time:
 
-- **Catching up:** letting writes go on during a snapshot; noting a write only once it is answered; letting reads reach a copy that hasn't caught up; keeping the write under way for the old copy when a new one takes over; marking a snapshot while a write is under way; catching up twice; letting a late call for an older copy take over again; forgetting too much; and forgetting anything while a copy catches up.
+- **Catching up:** letting writes go on during a snapshot; noting a write only once it is answered; letting reads reach a copy that hasn't caught up; keeping the write under way for the old copy when a new one takes over; marking a snapshot while a write is under way; catching up twice; letting a late call for an older copy take over again; letting an older `starting` through; forgetting too much; and forgetting anything while a copy catches up.
 - **Holding:** releasing a reply without a number, or with a newer number than the snapshot's; holding a reply to a request sent before a recovery; keeping held replies after a recovery; counting the recovery after the service answered instead of before the request was sent; letting a `starting` that arrives late number newer replies; and waiting on the old server's connections after a recovery.
