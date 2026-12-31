@@ -9,7 +9,7 @@ Resurgo has two parts:
 - **Lifeline** takes the snapshots, notices the failure and runs the recovery.
 - **Quorum** breaks servers on purpose, again and again, and checks what survived.
 
-It works with standard virtax 0.1.23, and nothing has to be installed inside the machines it protects. It also passed [one run of each fault and one in strict mode on 0.1.26](results/manual-2026-12-29-virtax-0.1.26/README.md), the newest version on 29 December.
+It works with standard virtax 0.1.23, and nothing has to be installed inside the machines it protects. It also passed [one run of each fault and one in strict mode on 0.1.29](results/manual-2026-12-31-virtax-0.1.29/README.md), the newest version on 31 December.
 
 ### For the judges
 
