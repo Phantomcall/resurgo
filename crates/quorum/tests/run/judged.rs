@@ -90,7 +90,7 @@ fn everything_is_saved_except_the_key() {
     assert!(evidence.fault_ns < now.cut_ns && now.cut_ns < evidence.power_off_ns.unwrap());
     let first_call = evidence.calls.iter().map(|call| call.start_ns).min().unwrap();
     let after = (evidence.fault_ns - first_call) / 1_000_000;
-    assert!((1_450..3_000).contains(&after), "the fault came {after} ms after the first write, not 1500");
+    assert!((2_950..4_500).contains(&after), "the fault came {after} ms after the first write, not 3000");
     assert!(evidence.returned.unwrap().back_ns > now.healthy_ns);
     assert_eq!(saved.recovery.as_deref(), Some("rec_1798470000000"), "the first one failed, and this one did it");
     // The snapshot is the one that brought the machine back, and not the one of the first try.

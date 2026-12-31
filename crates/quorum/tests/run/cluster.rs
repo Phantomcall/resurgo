@@ -227,9 +227,11 @@ impl Cluster {
         self
     }
 
+    /// There has to be a confirmed write before the last snapshot, or the judge has nothing to compare. So the fault
+    /// leaves enough time for that, even if this computer stands still for a second.
     pub fn plan() -> Plan {
         Plan {
-            fault_after_ms: 1_500,
+            fault_after_ms: 3_000,
             load: Load { clients: 4, timeout_ms: 500, pause_ms: 60, value_bytes: 64 },
             ..Plan::new(RUN.into(), Fault::Power, false, 7, "332681c0a1b2".into())
         }

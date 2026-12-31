@@ -499,6 +499,10 @@ async fn one_history(seed: u64) -> u64 {
             snapshots.insert(number, taken);
             dice.nap(1500).await;
             let what = if dice.below(6) == 0 { "failed" } else { "ready" };
+            if what == "failed" {
+                // Lifeline never goes back to one that failed, even if the proxy has not heard of that yet.
+                snapshots.remove(&number);
+            }
             call(&running, &format!("/v1/snapshot/{number}/{what}")).await;
         };
         let died = timeout(dies_after, cycle).await.is_err();
@@ -511,9 +515,10 @@ async fn one_history(seed: u64) -> u64 {
         loop {
             dice.nap(2000).await;
             copy += 1;
+            // First of all, or a late word about a newer snapshot could make the proxy forget the chosen one.
+            assert_eq!(call(&running, &format!("/v1/recovering/mch_{copy}")).await.0, 204);
             let there = usable(&running, &snapshots).await;
             let chosen = &there[there.len() - 1 - dice.below(there.len().min(3) as u64) as usize];
-            assert_eq!(call(&running, &format!("/v1/recovering/mch_{copy}")).await.0, 204);
             world.start_from(&snapshots[chosen]).await;
             let path = format!("/v1/recovered/mch_{copy}/{chosen}");
             if dice.below(3) == 0 {
