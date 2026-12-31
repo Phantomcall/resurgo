@@ -1,0 +1,17 @@
+2026-12-31T13:27:12.854548Z  INFO resurgo_lifeline::snapshots: protecting machine="shop" id="mch_3da6f3700d7bd0b34542" every=5s strict=true
+2026-12-31T13:27:13.146996Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_e48c2c25812cbc4ecf00" ms=275
+2026-12-31T13:27:18.560490Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_f7067d3b0e1b0ef7e5ec" ms=200
+2026-12-31T13:27:23.859934Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_784f9d49620969a498a5" ms=158
+2026-12-31T13:27:29.121190Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_41e1e374ae35026dccd2" ms=141
+2026-12-31T13:27:39.241624Z ERROR resurgo_lifeline::snapshots: ALERT: the strict proxy does not answer, so clients may have to wait: no answer in time machine="shop"
+2026-12-31T13:27:39.392456Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_7e7fe3a26f410f417ad1" ms=150
+2026-12-31T13:27:49.652850Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_af3e75f3e9cf1c08b1bc" ms=136
+2026-12-31T13:27:59.922403Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_c1eae5cad7083d749850" ms=150
+2026-12-31T13:28:10.144077Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_c4d1681e803e582a1931" ms=110
+2026-12-31T13:28:20.563418Z  WARN resurgo_lifeline::watch: the server does not answer, and its power is off worker="worker-0"
+2026-12-31T13:28:20.565164Z  WARN resurgo_lifeline::detect: suspected: the worker does not answer Lifeline worker="worker-0"
+2026-12-31T13:28:20.566624Z  INFO resurgo_lifeline::recover: fencing recovery="rec_1798723700565" machine="shop"
+2026-12-31T13:28:20.627457Z  INFO resurgo_lifeline::recover: power off confirmed worker="worker-0"
+2026-12-31T13:28:20.627496Z  INFO resurgo_lifeline::recover: choosing recovery="rec_1798723700565" machine="shop"
+2026-12-31T13:28:20.630589Z ERROR resurgo_lifeline::recover: ALERT: recovery failed: the strict proxy does not know what shop was told after pnt_c4d1681e803e582a1931, so confirmed writes would be lost. To restore it anyway, run `resurgo restore shop --point pnt_c4d1681e803e582a1931`. Next: start worker-0 again. shop then starts without its memory, and is protected again recovery="rec_1798723700565" machine="shop" step="choosing"
+2026-12-31T13:29:35.462093Z  INFO resurgo: stopped. A recovery under way carries on when Lifeline starts again

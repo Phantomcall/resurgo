@@ -1,0 +1,22 @@
+│ Creating machine mch_4bc101c20cf6fcff8832
+[13:29:58.8] shop mch_4bc101c20cf6fcff8832 on worker-0, port 10.77.0.100:22015
+[13:30:15.8] writes so far: 485
+[13:30:16.1] the service cannot be reached
+[13:31:06.1] writes so far: 493
+off
+[13:31:06.2] worker-0 is off
+[13:31:08.3] after 2 s:
+MACHINE  WORKER    STATE      LAST SNAPSHOT
+shop     worker-1  protected  12 s ago       pnt_e889b0b280090cf834c6
+
+0 s ago: shop came back on worker-1, 1.3 s after worker-0 was found dead.
+[13:31:14.3] writes in the end: 761
+confirmed 761, lost 0, twice 0
+life.log:2026-12-31T13:30:25.269955Z ERROR resurgo_lifeline::snapshots: ALERT: the strict proxy does not answer, so clients may have to wait: no answer in time machine="shop"
+life.log:2026-12-31T13:31:06.565654Z  WARN resurgo_lifeline::watch: the server does not answer, and its power is off worker="worker-0"
+life.log:2026-12-31T13:31:06.567051Z  WARN resurgo_lifeline::detect: suspected: the worker does not answer Lifeline worker="worker-0"
+life.log:2026-12-31T13:31:07.880397Z  INFO resurgo_lifeline::recover: recovered recovery="rec_1798723866567" machine="shop" worker="worker-1" seconds=1.3123408460000001
+life.log:2026-12-31T13:31:13.363171Z  WARN resurgo_lifeline::engine: shop would not come back if worker-1 died: no other worker is healthy and takes machines. Next: bring another worker back, or add one machine="shop"
+proxy.log:2026-12-31T13:31:07.526386Z  INFO resurgo_proxy::catch_up: the new copy has caught up writes=34 differed=0
+[13:31:15.5] worker-0 is on again
+DONE

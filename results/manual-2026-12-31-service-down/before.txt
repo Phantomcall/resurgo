@@ -1,0 +1,26 @@
+│ Creating machine mch_3da6f3700d7bd0b34542
+[13:27:12.8] shop mch_3da6f3700d7bd0b34542 on worker-0, port 10.77.0.100:59344
+[13:27:29.8] writes so far: 491
+[13:27:30.1] the service cannot be reached
+[13:28:20.1] writes so far: 499
+off
+[13:28:20.3] worker-0 is off
+[13:28:21.3] after 1 s:
+MACHINE  WORKER    STATE   LAST SNAPSHOT
+shop     worker-0  failed  11 s ago       pnt_c4d1681e803e582a1931
+
+shop was not restored
+  Why:  the strict proxy does not know what shop was told after
+        pnt_c4d1681e803e582a1931, so confirmed writes would be lost. To restore
+        it anyway, run `resurgo restore shop --point pnt_c4d1681e803e582a1931`
+  Next: start worker-0 again. shop then starts without its memory, and is
+        protected again
+[13:29:30.3] writes in the end: 499
+the service does not answer
+life.log:2026-12-31T13:27:39.241624Z ERROR resurgo_lifeline::snapshots: ALERT: the strict proxy does not answer, so clients may have to wait: no answer in time machine="shop"
+life.log:2026-12-31T13:28:20.563418Z  WARN resurgo_lifeline::watch: the server does not answer, and its power is off worker="worker-0"
+life.log:2026-12-31T13:28:20.565164Z  WARN resurgo_lifeline::detect: suspected: the worker does not answer Lifeline worker="worker-0"
+life.log:2026-12-31T13:28:20.630589Z ERROR resurgo_lifeline::recover: ALERT: recovery failed: the strict proxy does not know what shop was told after pnt_c4d1681e803e582a1931, so confirmed writes would be lost. To restore it anyway, run `resurgo restore shop --point pnt_c4d1681e803e582a1931`. Next: start worker-0 again. shop the
+proxy.log:2026-12-31T13:28:30.253636Z  WARN resurgo_proxy::catch_up: it keeps the writes waiting for too long, so it does not count snapshot=1798723632863
+[13:29:52.7] worker-0 is on again
+DONE

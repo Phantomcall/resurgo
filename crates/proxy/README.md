@@ -31,6 +31,8 @@ A client whose request was under way when the server died keeps its connection, 
 
 The log is only in memory, and never larger than 256 MiB for one snapshot. After 2,000 writes, or half of that size, it asks Lifeline for the next snapshot early. If the proxy itself is started again, it lets nothing through before the next snapshot is ready.
 
+While the service can't be reached, its last write never ends, so no new snapshot counts. Lifeline then keeps the last one that did, and [still recovers if the server dies too](../../results/manual-2026-12-31-service-down/README.md).
+
 ## When to use `--hold`
 
 Catching up needs a service that gives the same answers to the same writes. It must not put the time or a random number in an answer, and must not change by itself. If yours does, the proxy notices at the first recovery, but by then some clients know something that isn't true.

@@ -1,0 +1,25 @@
+2026-12-31T13:29:58.858705Z  INFO resurgo_lifeline::snapshots: protecting machine="shop" id="mch_4bc101c20cf6fcff8832" every=5s strict=true
+2026-12-31T13:29:59.192568Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_cbff9704c969195fa0af" ms=315
+2026-12-31T13:30:04.594318Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_6110f75bc9c976202d61" ms=243
+2026-12-31T13:30:09.889131Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_332577209acde242b1df" ms=188
+2026-12-31T13:30:15.161043Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_c6c3cdec5fc4e055a18e" ms=162
+2026-12-31T13:30:25.269955Z ERROR resurgo_lifeline::snapshots: ALERT: the strict proxy does not answer, so clients may have to wait: no answer in time machine="shop"
+2026-12-31T13:30:25.405776Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_d686e311ea938b6f50b7" ms=135
+2026-12-31T13:30:35.665940Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_a43ed95b1db3c3eb7371" ms=140
+2026-12-31T13:30:45.930115Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_2436f4a296319750b46b" ms=143
+2026-12-31T13:30:56.200334Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_e889b0b280090cf834c6" ms=144
+2026-12-31T13:31:06.565654Z  WARN resurgo_lifeline::watch: the server does not answer, and its power is off worker="worker-0"
+2026-12-31T13:31:06.567051Z  WARN resurgo_lifeline::detect: suspected: the worker does not answer Lifeline worker="worker-0"
+2026-12-31T13:31:06.568075Z  INFO resurgo_lifeline::recover: fencing recovery="rec_1798723866567" machine="shop"
+2026-12-31T13:31:06.614112Z  INFO resurgo_lifeline::recover: power off confirmed worker="worker-0"
+2026-12-31T13:31:06.614162Z  INFO resurgo_lifeline::recover: choosing recovery="rec_1798723866567" machine="shop"
+2026-12-31T13:31:06.618661Z  INFO resurgo_lifeline::recover: retiring recovery="rec_1798723866567" machine="shop"
+2026-12-31T13:31:06.636649Z  INFO resurgo_lifeline::recover: restoring recovery="rec_1798723866567" machine="shop"
+2026-12-31T13:31:06.858432Z  INFO resurgo_lifeline::recover: rerouting recovery="rec_1798723866567" machine="shop"
+2026-12-31T13:31:07.878675Z  INFO resurgo_lifeline::recover: done recovery="rec_1798723866567" machine="shop"
+2026-12-31T13:31:07.880397Z  INFO resurgo_lifeline::recover: recovered recovery="rec_1798723866567" machine="shop" worker="worker-1" seconds=1.3123408460000001
+2026-12-31T13:31:08.359424Z  INFO resurgo_lifeline::snapshots: protecting machine="shop" id="mch_b15e66f3e5a0b18fa486" every=5s strict=true
+2026-12-31T13:31:08.528630Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_9af204929183210c14d5" ms=113
+2026-12-31T13:31:13.363171Z  WARN resurgo_lifeline::engine: shop would not come back if worker-1 died: no other worker is healthy and takes machines. Next: bring another worker back, or add one machine="shop"
+2026-12-31T13:31:13.745469Z  INFO resurgo_lifeline::snapshots: snapshot ready machine="shop" point="pnt_2698b63781396c803637" ms=119
+2026-12-31T13:31:14.461254Z  INFO resurgo: stopped. A recovery under way carries on when Lifeline starts again
