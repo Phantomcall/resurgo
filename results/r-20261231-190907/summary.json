@@ -1,0 +1,29 @@
+{
+  "run": "r-20261231-190907",
+  "fault": "network",
+  "strict": false,
+  "seed": 629075,
+  "commit": "be9f5f6e0a03",
+  "fault_at": "2026-12-31T19:09:33.890465129Z",
+  "first_good_answer_ms": 3831,
+  "first_confirmed_write_ms": 4094,
+  "data_lost_ms": 320,
+  "writes_confirmed": 798,
+  "promises": {
+    "1": "pass",
+    "2": "pass",
+    "3": "pass",
+    "4": "pass",
+    "5": "not_run"
+  },
+  "reasons": {
+    "1": "All 209 writes confirmed before the snapshot are there, and the memory was kept.",
+    "2": "210 writes of the old copy survived, each with all the earlier ones of its client.",
+    "3": "The new copy has all 576 writes confirmed after the power-off. The old worker came back without a machine, and no other copy took 1 write sent to the old address.",
+    "4": "The first good answer came 3.9 s after the fault.",
+    "5": "Strict mode was off."
+  },
+  "strange": [],
+  "recovery": "rec_1798744176889",
+  "result": "pass"
+}

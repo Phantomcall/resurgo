@@ -63,7 +63,32 @@ In normal mode, work done since the last snapshot is lost. After a power cut or 
 ## Results
 
 <!-- results: written by `cargo run -p resurgo-report`, don't edit by hand -->
-No counted runs yet. Only runs made after the code freeze (31 December 2026, 19:00 UTC) count. 46 runs made before it are in `results/`.
+**40 of 40 runs passed.** These are all the runs made after the code freeze (31 December 2026, 19:00 UTC). 46 runs made before it are not counted.
+
+| Fault | Runs | Passed | Back after (median) | Back after (worst) | Data lost (median) | Data lost (worst) |
+|---|---|---|---|---|---|---|
+| Power cut | 10 | 10 | 1.3 s | [1.5 s](results/r-20261231-192237) | 4.0 s | [5.1 s](results/r-20261231-192726) |
+| Network cut | 10 | 10 | 3.9 s | [4.1 s](results/r-20261231-192351) | 2.3 s | [5.4 s](results/r-20261231-191855) |
+| Paused worker program | 10 | 10 | 14.3 s | [17.1 s](results/r-20261231-194908) | 16.5 s | [18.6 s](results/r-20261231-191018) |
+| Power cut, strict mode | 10 | 10 | 1.2 s | [1.4 s](results/r-20261231-192124) | none | none |
+
+“Back after” is the time from the fault to the first good answer. “Data lost” is the time from the last confirmed write that survived to the fault. After a pause, the old copy can go on confirming writes, and then it is the time to the last of those. “None” means that no confirmed write was lost. Each worst time links to its run.
+
+In strict mode, the new copy first hears again every write that came after its snapshot. Only then does it answer clients. The first one after the fault was confirmed after 1.6 s (median) and [1.7 s](results/r-20261231-193554) (worst).
+
+Strict mode makes replies a little slower, because writes go through a proxy, one at a time. Before the fault, a write was confirmed after 5 ms (median) and [374 ms](results/r-20261231-194538) (worst). Without strict mode, that took 5 ms (median) and [256 ms](results/r-20261231-191251) (worst).
+
+| Promise | Kept | Broken | Not checked |
+|---|---|---|---|
+| 1. Bounded loss | 40 | 0 | 0 |
+| 2. No holes | 40 | 0 | 0 |
+| 3. One copy | 40 | 0 | 0 |
+| 4. Automatic return | 40 | 0 | 0 |
+| 5. Strict mode | 10 | 0 | 0 |
+
+No counted run failed.
+
+Code tested: `be9f5f6e0a03`.
 <!-- end of results -->
 
 Every number in this section comes from a saved run in [`results/`](results/). Failed runs are listed. We don't remove them, and we don't repeat them.
