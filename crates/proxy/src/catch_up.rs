@@ -16,7 +16,7 @@
 //!
 //! One task owns the log and does all of this in turn, so there are no two of these steps at the same time.
 
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::pin::Pin;
 use std::sync::Arc;
@@ -88,7 +88,7 @@ pub struct CatchUp {
     due: watch::Receiver<bool>,
 }
 
-const STOPPED: &str = "the log's task has ended";
+const REPLACED: &str = "another copy has taken over since, or the proxy is stopping";
 
 impl CatchUp {
     /// Needs a Tokio runtime.
@@ -109,6 +109,7 @@ impl CatchUp {
             stage: Stage::NoSnapshot,
             pause: None,
             copy: None,
+            replaced: BTreeSet::new(),
         };
         tokio::spawn(log.run(received));
         Self { service, limits, commands, gate: gate_seen, due: due_seen }
@@ -204,7 +205,7 @@ impl CatchUp {
     pub async fn recovered(&self, copy: &str, snapshot: Option<u64>) -> Result<Heard, String> {
         let (done, answer) = oneshot::channel();
         self.tell(Command::Recovered(copy.to_owned(), snapshot, done));
-        answer.await.unwrap_or_else(|_| Err(STOPPED.to_owned()))
+        answer.await.unwrap_or_else(|_| Err(REPLACED.to_owned()))
     }
 }
 
@@ -276,6 +277,8 @@ struct Log {
     pause: Option<Pause>,
     /// The last copy that took over, and what it heard once it has caught up.
     copy: Option<(String, Option<Heard>)>,
+    /// The copies before that one. A call for one of them comes too late, and must not take the service back.
+    replaced: BTreeSet<String>,
 }
 
 type UnderWay = Pin<Box<dyn Future<Output = Result<Reply, Silence>> + Send>>;
@@ -475,7 +478,10 @@ impl Log {
                     if matches!(self.stage, Stage::NoSnapshot) {
                         self.run_freely();
                     }
-                    self.forget();
+                    // A copy that catches up may still need what comes before this snapshot.
+                    if matches!(self.stage, Stage::Running) {
+                        self.forget();
+                    }
                 }
             }
             Command::Failed(number) => {
@@ -486,12 +492,13 @@ impl Log {
                 let _ = done.send(self.marks.keys().copied().collect());
             }
             Command::Recovering(copy, done) => {
-                let known = self.copy.as_ref().is_some_and(|(known, _)| *known == copy);
-                if !known {
+                let is_known = self.copy.as_ref().is_some_and(|(known, _)| *known == copy);
+                let is_new = !is_known && !self.replaced.contains(&copy);
+                if is_new {
                     self.close(copy);
                 }
                 let _ = done.send(());
-                return !known;
+                return is_new;
             }
             Command::Recovered(copy, snapshot, done) => return self.catch_up(copy, snapshot, done),
         }
@@ -503,12 +510,17 @@ impl Log {
         self.gate.send_modify(|gate| *gate = Gate { open: false, copy: gate.copy + 1 });
         self.service.renew();
         self.pause = None;
+        self.replaced.extend(self.copy.take().map(|(last, _)| last));
         self.copy = Some((copy, None));
         // Whoever still waits for the copy before this one hears that it was replaced.
         self.stage = Stage::Closed;
     }
 
     fn catch_up(&mut self, copy: String, snapshot: Option<u64>, done: Done<Result<Heard, String>>) -> bool {
+        if self.replaced.contains(&copy) {
+            let _ = done.send(Err(format!("another copy has taken over since {copy} did")));
+            return false;
+        }
         if let Some((known, Some(heard))) = &self.copy
             && *known == copy
         {

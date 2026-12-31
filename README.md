@@ -156,7 +156,7 @@ vx machine list                          # build.sh left one called shop-... on 
 vx machine update mch_... --label resurgo/protect=true
 target/release/resurgo status            # the first snapshot shows within 10 seconds
 ~/scripts/power off worker-1             # pull the plug on the worker it runs on
-target/release/resurgo status            # after half a minute, it runs on worker-0
+target/release/resurgo status            # after a few seconds, it runs on worker-0
 ~/scripts/power on worker-1              # switch the worker on again
 ```
 
