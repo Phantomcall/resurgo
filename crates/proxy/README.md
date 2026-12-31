@@ -50,7 +50,7 @@ With `--hold`, the proxy holds every reply, reads included, until a snapshot tha
 | `POST /v1/recovered/{copy}/{n}` | Once the port has moved | Tells the new copy everything after snapshot n again. Then it answers with `{"writes": …, "differed": …}` and lets everybody in. |
 | `POST /v1/recovered` | When Lifeline has started | Only with `--hold`: drops what it holds, because another copy may have taken over |
 
-`starting` never waits longer than 15 seconds for a slow write or a slow snapshot. Such a snapshot doesn't count. Each call can be repeated: a copy that has caught up isn't told anything twice.
+`starting` never waits longer than 15 seconds for a slow write or a slow snapshot. Such a snapshot doesn't count. Each call can be repeated: a copy that has caught up isn't told anything twice. A call for a copy that was replaced since comes too late, and changes nothing: `recovered` is then answered with 409.
 
 A client gets one of these when there is no confirmation. In each case the write may have happened, so it should send the same request again, with the same number:
 
@@ -84,5 +84,5 @@ On the test cluster, a new copy needs longer, because its memory and disk are on
 
 We put these mistakes in on purpose, and a test failed every time:
 
-- **Catching up:** letting writes go on during a snapshot; noting a write only once it is answered; letting reads reach a copy that hasn't caught up; keeping the write under way for the old copy when a new one takes over; marking a snapshot while a write is under way; catching up twice; and forgetting too much.
+- **Catching up:** letting writes go on during a snapshot; noting a write only once it is answered; letting reads reach a copy that hasn't caught up; keeping the write under way for the old copy when a new one takes over; marking a snapshot while a write is under way; catching up twice; letting a late call for an older copy take over again; and forgetting too much.
 - **Holding:** releasing a reply without a number, or with a newer number than the snapshot's; holding a reply to a request sent before a recovery; keeping held replies after a recovery; counting the recovery after the service answered instead of before the request was sent; letting a `starting` that arrives late number newer replies; and waiting on the old server's connections after a recovery.
