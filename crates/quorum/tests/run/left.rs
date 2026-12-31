@@ -31,7 +31,8 @@ fn the_verdict_stays_and_the_next_run_waits() {
     let mut cluster = stuck();
     let ended = cluster.end(pending()).unwrap();
     assert_told(&ended);
-    assert!(ended.verdict.unwrap().passed);
+    let verdict = ended.verdict.unwrap();
+    assert!(verdict.passed, "{:#?}", verdict.promises);
     assert!(cluster.saved().read(Folder::SUMMARY).unwrap().is_some());
     // They tell `quorum clean` which copied disks are this run's.
     assert!(cluster.path("notes").join(RUN).exists());

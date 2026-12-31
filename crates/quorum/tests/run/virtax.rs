@@ -44,7 +44,7 @@ pub fn answer(now: &mut Now, words: &[&str]) -> Result<String, String> {
             Ok(json!({ "ranges": [range("inside", "machines"), range("ports", "ports")] }).to_string())
         }
         // Just after a worker died, the real one can be too slow to answer.
-        ["point", "list", "--label", ..] if now.silent => Err("error: no answer in time".into()),
+        ["point", "list", "--label", ..] if now.says_nothing() => Err("error: no answer in time".into()),
         [kind, "list", ..] => {
             let (key, value) = after("--label").and_then(|label| label.split_once('=')).unzip();
             let wanted = |thing: &&Thing| {
@@ -55,6 +55,9 @@ pub fn answer(now: &mut Now, words: &[&str]) -> Result<String, String> {
             // One good answer about our snapshots is enough to begin the run, but it is the only one.
             let last = *kind == "point" && key.is_some() && !found.is_empty() && now.cut_ns == 0;
             let answer = json!({ kinds: found }).to_string();
+            if *kind == "point" && key.is_some() {
+                now.told = now.count;
+            }
             now.silent |= last && now.flaw.is_silent_early();
             Ok(answer)
         }
