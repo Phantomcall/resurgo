@@ -54,6 +54,8 @@ With `--hold`, the proxy holds every reply, reads included, until a snapshot tha
 
 `starting` never waits longer than 15 seconds for a slow write or a slow snapshot. Such a snapshot doesn't count. Each call can be repeated: a copy that has caught up isn't told anything twice. A call for a copy that was replaced since comes too late, and changes nothing: `recovered` is then answered with 409.
 
+If the service takes longer than `--service-timeout` for a write, the proxy sends the next one. The service may then carry them out in the other order. After a recovery, the new copy hears them in the proxy's order, so a confirmed write can have another place than its client was told. It isn't lost, and Lifeline raises an alert.
+
 If the new copy breaks a connection off while it catches up, or takes longer than `--service-timeout`, nobody can say whether it carried that write out. The proxy doesn't ask twice, because that could do it twice. It counts the write as answered in another way, so Lifeline raises an alert.
 
 A client gets one of these when there is no confirmation. In each case the write may have happened, so it should send the same request again, with the same number:

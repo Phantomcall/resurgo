@@ -5,7 +5,8 @@
 //!
 //! 1. **Remembered first.** A write is noted before the service gets it, so whatever a client was told is in the log.
 //! 2. **One at a time.** The next write goes out once the last one is answered. So there is only one order that the
-//!    service can have seen, and it is the log's. Reads change nothing and go side by side.
+//!    service can have seen, and it is the log's. Reads change nothing and go side by side. The exception is a write that
+//!    takes longer than the service may take to answer: the next one goes out then, and may overtake it.
 //! 3. **A snapshot falls between two writes.** While one is taken, no write is under way. So each write is either
 //!    wholly in it or wholly after it, and none is ever carried out twice.
 //! 4. **Nobody reaches the new copy before it has caught up.** Lifeline says so before it moves the public port.
