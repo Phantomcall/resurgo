@@ -16,8 +16,9 @@ use axum::routing::any;
 use resurgo_proxy::catch_up::{CatchUp, Heard};
 use resurgo_proxy::{Limits, Proxy, Settings};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
-use tokio::net::{TcpListener, TcpStream};
+use tokio::net::{TcpListener, TcpSocket, TcpStream};
 use tokio::sync::Semaphore;
+use tokio::task::JoinHandle;
 use tokio::time::{sleep, timeout};
 
 /// The same numbers for the same seed.
@@ -76,9 +77,13 @@ impl HttpBody for Broken {
     }
 }
 
+/// Where the service listens, and the task of the copy that does.
+type Serving = (SocketAddr, JoinHandle<std::io::Result<()>>);
+
 #[derive(Clone)]
 struct World {
     machine: Arc<Mutex<Machine>>,
+    serving: Arc<Mutex<Option<Serving>>>,
     dice: Dice,
     /// The longest nap before and after each write, in µs.
     slowness: u64,
@@ -86,7 +91,7 @@ struct World {
 
 impl World {
     fn new(seed: u64, slowness: u64) -> Self {
-        Self { machine: Arc::default(), dice: Dice::new(seed), slowness }
+        Self { machine: Arc::default(), serving: Arc::default(), dice: Dice::new(seed), slowness }
     }
 
     fn machine(&self) -> MutexGuard<'_, Machine> {
@@ -108,11 +113,28 @@ impl World {
         self.machine().is_dead = true;
     }
 
-    fn start_from(&self, snapshot: &[String]) {
-        let mut machine = self.machine();
-        machine.writes = snapshot.to_vec();
-        machine.copy += 1;
-        machine.is_dead = false;
+    async fn start_from(&self, snapshot: &[String]) {
+        let (address, old) = self.serving.lock().unwrap().take().unwrap();
+        let listener = listen(address);
+        // What was sent to the old copy and not read yet is gone with it. However slow this computer is, the new copy
+        // must never get to see it.
+        old.abort();
+        let _ = old.await;
+        {
+            let mut machine = self.machine();
+            machine.writes = snapshot.to_vec();
+            machine.copy += 1;
+            machine.is_dead = false;
+        }
+        self.serve(listener);
+    }
+
+    /// The copy that runs now answers whoever connects to `listener`.
+    fn serve(&self, listener: TcpListener) {
+        let copy = self.machine().copy;
+        let address = listener.local_addr().unwrap();
+        let router = Router::new().fallback(any(answer)).with_state((self.clone(), copy));
+        *self.serving.lock().unwrap() = Some((address, tokio::spawn(axum::serve(listener, router).into_future())));
     }
 }
 
@@ -123,37 +145,48 @@ async fn serve(router: Router) -> SocketAddr {
     address
 }
 
+/// The next copy listens on the same port before the last one stops, so nobody else can get it in between.
+fn listen(address: SocketAddr) -> TcpListener {
+    let socket = TcpSocket::new_v4().unwrap();
+    socket.set_reuseport(true).unwrap();
+    socket.bind(address).unwrap();
+    socket.listen(1024).unwrap()
+}
+
 /// A write is answered with its place among all writes and with the one before it. A read is answered with how many
 /// there are.
-async fn service(world: World) -> SocketAddr {
-    let answer = |State(world): State<World>, request: Request| async move {
-        let (parts, body) = request.into_parts();
-        let body = String::from_utf8(axum::body::to_bytes(body, 1 << 20).await.unwrap().to_vec()).unwrap();
-        let (copy, breaks) = {
-            let machine = world.machine();
-            (machine.copy, machine.breaks)
-        };
-        let breaks = parts.method != Method::GET && breaks > 0 && world.dice.below(breaks) == 0;
-        let is_lost = breaks && world.dice.below(2) == 0;
-        world.dice.nap(world.slowness).await;
-        let said = world.on(copy, |machine| {
-            if is_lost {
-                return String::new();
-            }
-            machine.said += 1;
-            if parts.method == Method::GET {
-                return machine.writes.len().to_string();
-            }
-            let before = machine.writes.last().cloned().unwrap_or_default();
-            machine.writes.push(body);
-            let mood = if machine.is_moody { machine.said } else { 0 };
-            format!("{} {before} {mood}", machine.writes.len() - 1)
-        });
-        let said = said.await;
-        world.dice.nap(world.slowness).await;
-        world.on(copy, |_| if breaks { Body::new(Broken) } else { Body::from(said) }).await
+async fn answer(State((world, copy)): State<(World, u64)>, request: Request) -> Body {
+    let (parts, body) = request.into_parts();
+    let body = String::from_utf8(axum::body::to_bytes(body, 1 << 20).await.unwrap().to_vec()).unwrap();
+    let breaks = {
+        let breaks = world.machine().breaks;
+        parts.method != Method::GET && breaks > 0 && world.dice.below(breaks) == 0
     };
-    serve(Router::new().fallback(any(answer)).with_state(world)).await
+    let is_lost = breaks && world.dice.below(2) == 0;
+    world.dice.nap(world.slowness).await;
+    let said = world.on(copy, |machine| {
+        if is_lost {
+            return String::new();
+        }
+        machine.said += 1;
+        if parts.method == Method::GET {
+            return machine.writes.len().to_string();
+        }
+        let before = machine.writes.last().cloned().unwrap_or_default();
+        machine.writes.push(body);
+        let mood = if machine.is_moody { machine.said } else { 0 };
+        format!("{} {before} {mood}", machine.writes.len() - 1)
+    });
+    let said = said.await;
+    world.dice.nap(world.slowness).await;
+    world.on(copy, |_| if breaks { Body::new(Broken) } else { Body::from(said) }).await
+}
+
+fn service(world: &World) -> SocketAddr {
+    let listener = listen(SocketAddr::from(([127, 0, 0, 1], 0)));
+    let address = listener.local_addr().unwrap();
+    world.serve(listener);
+    address
 }
 
 struct Running {
@@ -162,7 +195,7 @@ struct Running {
 }
 
 async fn proxy(world: &World, limits: Limits) -> Running {
-    let target = format!("http://{}", service(world.clone()).await);
+    let target = format!("http://{}", service(world));
     let settings = Settings { target, service_timeout: Duration::from_secs(5), hold: false, limits };
     let proxy = Proxy::new(settings).unwrap();
     Running { clients: serve(proxy.clone().clients()).await, control: serve(proxy.control()).await }
@@ -228,7 +261,7 @@ async fn a_new_copy_hears_again_what_came_after_its_snapshot() {
     sleep(Duration::from_millis(50)).await;
     assert_eq!(call(&running, "/v1/covered").await, (200, "[1, 2]\n".to_owned()));
     assert_eq!(call(&running, "/v1/recovering/mch_2").await.0, 204);
-    world.start_from(&taken);
+    world.start_from(&taken).await;
     // b and c were answered before, d was under way. No client writes d again.
     let heard = (200, "{\"writes\":3,\"differed\":0}\n".to_owned());
     assert_eq!(call(&running, "/v1/recovered/mch_2/2").await, heard);
@@ -269,7 +302,7 @@ async fn a_service_that_never_says_the_same_thing_twice_is_found_out() {
     }
     world.power_cut();
     call(&running, "/v1/recovering/mch_2").await;
-    world.start_from(&taken);
+    world.start_from(&taken).await;
     let heard = call(&running, "/v1/recovered/mch_2/1").await;
     assert_eq!(heard.1, "{\"writes\":2,\"differed\":2}\n");
 }
@@ -282,7 +315,7 @@ async fn going_back_on_purpose_forgets_what_came_after() {
     let mut client = Line::to(running.clients).await;
     index(&client.ask("POST", "/", "a mistake").await);
     call(&running, "/v1/recovering/mch_2").await;
-    world.start_from(&taken);
+    world.start_from(&taken).await;
     assert_eq!(call(&running, "/v1/recovered/mch_2/none").await.0, 200);
     assert_eq!(call(&running, "/v1/covered").await.1, "[]\n");
     snapshot(&running, &world, 2).await;
@@ -307,7 +340,7 @@ async fn a_late_call_for_an_older_copy_changes_nothing() {
     world.power_cut();
     assert_eq!(call(&running, "/v1/recovering/mch_2").await.0, 204);
     assert_eq!(call(&running, "/v1/recovering/mch_3").await.0, 204);
-    world.start_from(&taken);
+    world.start_from(&taken).await;
     let control = running.control;
     let newest = tokio::spawn(async move { Line::to(control).await.ask("POST", "/v1/recovered/mch_3/1", "").await });
     sleep(Duration::from_millis(5)).await;
@@ -334,7 +367,7 @@ async fn a_late_word_about_a_snapshot_takes_nothing_from_a_copy_that_catches_up(
     let waiting = tokio::spawn(async move { (client.ask("POST", "/", "ffffffffffff").await, client) });
     sleep(Duration::from_millis(20)).await;
     assert_eq!(call(&running, "/v1/recovering/mch_2").await.0, 204);
-    world.start_from(&taken);
+    world.start_from(&taken).await;
     let control = running.control;
     let newest = tokio::spawn(async move { Line::to(control).await.ask("POST", "/v1/recovered/mch_2/1", "").await });
     sleep(Duration::from_millis(5)).await;
@@ -356,7 +389,7 @@ async fn a_write_that_breaks_off_during_the_catch_up_is_reported() {
     }
     world.power_cut();
     call(&running, "/v1/recovering/mch_2").await;
-    world.start_from(&taken);
+    world.start_from(&taken).await;
     world.machine().breaks = 1;
     let heard = call(&running, "/v1/recovered/mch_2/1").await;
     assert_eq!(heard, (200, "{\"writes\":3,\"differed\":3}\n".to_owned()));
@@ -481,7 +514,7 @@ async fn one_history(seed: u64) -> u64 {
             let there = usable(&running, &snapshots).await;
             let chosen = &there[there.len() - 1 - dice.below(there.len().min(3) as u64) as usize];
             assert_eq!(call(&running, &format!("/v1/recovering/mch_{copy}")).await.0, 204);
-            world.start_from(&snapshots[chosen]);
+            world.start_from(&snapshots[chosen]).await;
             let path = format!("/v1/recovered/mch_{copy}/{chosen}");
             if dice.below(3) == 0 {
                 let soon = Duration::from_micros(dice.below(3000));
@@ -631,7 +664,7 @@ async fn a_messy_history(seed: u64) -> (u64, u64) {
             if there.is_empty() {
                 // Only before the first snapshot is ready, so nothing was confirmed. A person has to choose one.
                 call(&running, &format!("/v1/recovering/mch_{copy}")).await;
-                world.start_from(snapshots.last_key_value().unwrap().1);
+                world.start_from(snapshots.last_key_value().unwrap().1).await;
                 assert_eq!(call(&running, &format!("/v1/recovered/mch_{copy}/none")).await.0, 200);
                 break;
             }
@@ -643,7 +676,7 @@ async fn a_messy_history(seed: u64) -> (u64, u64) {
             for old in asked.iter().rev().take(4).filter(|_| dice.below(3) == 0) {
                 later(old.clone());
             }
-            world.start_from(&snapshots[chosen]);
+            world.start_from(&snapshots[chosen]).await;
             let path = format!("/v1/recovered/mch_{copy}/{chosen}");
             asked.extend([format!("/v1/recovering/mch_{copy}"), path.clone()]);
             if dice.below(3) == 0 {
@@ -703,7 +736,7 @@ async fn a_messy_history(seed: u64) -> (u64, u64) {
 #[tokio::test]
 async fn the_log_forgets_what_no_snapshot_needs() {
     let world = World::new(7, 0);
-    let address = service(world.clone()).await;
+    let address = service(&world);
     let service = resurgo_proxy::service::Service::new(&format!("http://{address}"), Duration::from_secs(1)).unwrap();
     let log = CatchUp::start(Arc::new(service), Limits::default());
     for number in 1..=9 {
