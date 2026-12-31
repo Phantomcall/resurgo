@@ -1,0 +1,7 @@
+The cluster runs build d1c2a2fb533ba4f0.
+It applies changes by rules 16.
+NAME       KIND     ARCHITECTURE  ADDRESS     MEMBERSHIP  PLACEMENT  HEALTH  BUILD             RULES
+ctl-0      control  x86-64        10.77.0.10                                 d1c2a2fb533ba4f0  5-16
+ingress-0  ingress  x86-64        10.77.0.11  serving                alive   d1c2a2fb533ba4f0  5-16
+worker-0   worker   x86-64        10.77.0.20  serving     included   alive   d1c2a2fb533ba4f0  5-16
+worker-1   worker   x86-64        10.77.0.21  serving     included   alive   d1c2a2fb533ba4f0  5-16
