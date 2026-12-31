@@ -93,6 +93,8 @@ cp -r scripts ~/scripts && cd ~/scripts
 ./build.sh       # everything, in 6 to 8 minutes
 ```
 
+With 16 GB of memory in all, add `--small`. It needs 12 GB free, and makes the servers smaller.
+
 It checks the host before it changes anything. Then it builds three virtual servers, installs virtax on them, cuts the power of one and brings its machine back on the other. The last line says `BUILT` or `STOPPED`. [Our last build](results/manual-2026-12-28-build/README.md) took 6 min 22 s from nothing.
 
 [scripts/README.md](scripts/README.md) says how to do it over SSH, what each script does, and how to clean up after a test.

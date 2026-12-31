@@ -10,7 +10,7 @@ They build the cluster that we test on, and break it on purpose. Isaac owns them
 - About 22 GB of free memory and 15 GB of free disk. For long tests in strict mode, 2 GB more for every minute.
 - `sudo` without a password
 
-On a computer with 16 GB of memory, use `./build.sh --small`. It needs 12 GB of free memory, because the three servers get 3, 4.5 and 4.5 GB in place of 4, 8 and 8. Our measurements are from the normal size. [`power-cut.yml`](../.github/workflows/power-cut.yml) uses the small one on GitHub's computers.
+On a computer with 16 GB of memory, use `./build.sh --small`. It needs 12 GB of free memory, because the three servers get 3, 4.5 and 4.5 GB in place of 4, 8 and 8. [It passed all three faults](../results/manual-2026-12-31-small-cluster/README.md) with 4 processors and 15 GB. Our other measurements are from the normal size. [`power-cut.yml`](../.github/workflows/power-cut.yml) uses the small one on GitHub's computers.
 
 The scripts change the host: they install packages, add a network bridge and firewall rules, and add a line to `~/.ssh/config`. Use a machine you can throw away.
 
