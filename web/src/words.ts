@@ -206,7 +206,7 @@ export function tell(live: Live, now: number, thisComputer = Date.now(), ages = 
     }
     return {
       ...base, tone: "alarm", show, head: `${who} ${from.length > 1 ? "look" : "looks"} dead.`,
-      detail: "virtax has given up on it. Resurgo checks again after 2 seconds, so that a short hiccup doesn’t move anything.",
+      detail: `${from.length > 1 ? "They don’t" : "It doesn’t"} answer any more. Resurgo makes sure of that first, so that a short hiccup doesn’t move anything.`,
     };
   }
 

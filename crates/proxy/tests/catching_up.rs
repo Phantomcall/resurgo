@@ -291,6 +291,31 @@ async fn a_late_call_for_an_older_copy_changes_nothing() {
     assert_eq!(world.machine().writes, ["a", "b", "c", "d", "e", "f", "g", "h", "i"]);
 }
 
+/// Snapshot 2 did not start, so mch_2 runs from snapshot 1. Only then does the proxy hear that snapshot 2 is ready.
+#[tokio::test]
+async fn a_late_word_about_a_snapshot_takes_nothing_from_a_copy_that_catches_up() {
+    let world = World::new(9, 3000);
+    let running = proxy(&world, Limits { bytes: 6 * (4 + 1), ..Limits::default() }).await;
+    let taken = snapshot(&running, &world, 1).await;
+    let mut client = Line::to(running.clients).await;
+    for body in ["aaaa", "bbbb", "cccc", "dddd", "eeee"] {
+        index(&client.ask("POST", "/", body).await);
+    }
+    assert_eq!(call(&running, "/v1/snapshot/2/starting").await.0, 204);
+    world.power_cut();
+    let waiting = tokio::spawn(async move { (client.ask("POST", "/", "ffffffffffff").await, client) });
+    sleep(Duration::from_millis(20)).await;
+    assert_eq!(call(&running, "/v1/recovering/mch_2").await.0, 204);
+    world.start_from(&taken);
+    let control = running.control;
+    let newest = tokio::spawn(async move { Line::to(control).await.ask("POST", "/v1/recovered/mch_2/1", "").await });
+    sleep(Duration::from_millis(5)).await;
+    assert_eq!(call(&running, "/v1/snapshot/2/ready").await.0, 204);
+    assert_eq!(newest.await.unwrap(), (200, "{\"writes\":5,\"differed\":0}\n".to_owned()));
+    let (answer, _client) = waiting.await.unwrap();
+    assert_eq!(index(&answer), 5);
+}
+
 #[tokio::test]
 async fn a_snapshot_that_is_not_known_is_refused() {
     let world = World::new(5, 0);

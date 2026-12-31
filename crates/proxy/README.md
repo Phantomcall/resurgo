@@ -84,5 +84,5 @@ On the test cluster, a new copy needs longer, because its memory and disk are on
 
 We put these mistakes in on purpose, and a test failed every time:
 
-- **Catching up:** letting writes go on during a snapshot; noting a write only once it is answered; letting reads reach a copy that hasn't caught up; keeping the write under way for the old copy when a new one takes over; marking a snapshot while a write is under way; catching up twice; letting a late call for an older copy take over again; and forgetting too much.
+- **Catching up:** letting writes go on during a snapshot; noting a write only once it is answered; letting reads reach a copy that hasn't caught up; keeping the write under way for the old copy when a new one takes over; marking a snapshot while a write is under way; catching up twice; letting a late call for an older copy take over again; forgetting too much; and forgetting anything while a copy catches up.
 - **Holding:** releasing a reply without a number, or with a newer number than the snapshot's; holding a reply to a request sent before a recovery; keeping held replies after a recovery; counting the recovery after the service answered instead of before the request was sent; letting a `starting` that arrives late number newer replies; and waiting on the old server's connections after a recovery.
