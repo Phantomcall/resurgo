@@ -4,6 +4,7 @@
 set -euo pipefail
 W=${CLUSTER_DIR:-$HOME/cluster}; n=$2
 case $n in ctl-0) b=10 m=4G c=2;; worker-0) b=20 m=8G c=4;; worker-1) b=21 m=8G c=4;; *) echo "unknown server $n" >&2; exit 2;; esac
+[ ! -f "$W/small" ] || case $n in ctl-0) m=3G;; *) m=4608M c=2;; esac      # build.sh --small made this cluster
 fail(){ echo "$*" >&2; exit 3; }
 # Prints the ids of the server's processes, then "looked" if it could look. It goes by name, because a pid file can be
 # missing, or belong to another program after the host was restarted.

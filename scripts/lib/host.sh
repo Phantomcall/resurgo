@@ -7,7 +7,7 @@ other_bridge(){ ip link show br0 >/dev/null 2>&1 && [[ "$(ip -4 addr show br0)" 
 small_pool(){ [ -f $W/pool.raw ] && [ $(stat -c %s $W/pool.raw) -lt $(numfmt --from=iec $POOL) ]; }
 servers_run(){ pgrep -f '^([^ ]*/)?qemu-system-x86_64 -name (ctl-0|worker-0|worker-1) ' >/dev/null; }
 
-# check_host: says everything that is wrong at once, and then the script stops.
+# check_host: MEMORY is how many GB of it have to be free. It says everything that is wrong at once, and then the script stops.
 check_host(){
   local wrong=0
   wrong(){ step "THIS HOST ISN'T READY: $*"; wrong=1; }
@@ -21,7 +21,7 @@ check_host(){
     [ ! -d $W/virtax/.virtax-state ] || [ "$(cat $W/virtax/.tools 2>/dev/null)" = $VER ] ||
       wrong "the cluster in $W isn't virtax $VER. Turn its three servers off with power, then rename the folder"
   else
-    [ $(free_memory) -ge 20 ] || wrong "it needs 20 GB of free memory, and has $(free_memory)"
+    [ $(free_memory) -ge $MEMORY ] || wrong "it needs $MEMORY GB of free memory, and has $(free_memory)"
     [ $(free_disk) -ge 15 ] || wrong "it needs 15 GB of free disk, and has $(free_disk)"
     ! servers_run || wrong "the servers of another cluster still run. Turn each off with: CLUSTER_DIR=<its folder> $P off <server>"
   fi

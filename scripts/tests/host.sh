@@ -4,7 +4,7 @@ host(){ (
   HOME=$(mktemp -d -p "$DIR"); . "$SCRIPTS/lib/common.sh"; . "$SCRIPTS/lib/host.sh"
   uname(){ echo x86_64; }; sudo(){ :; }; has_kvm(){ :; }; free_memory(){ echo 30; }; free_disk(){ echo 100; }; servers_run(){ false; }; other_bridge(){ false; }
   cluster(){ mkdir -p $W/virtax/.virtax-state; touch $W/ctl-0.qcow2; free_memory(){ echo 9; }; servers_run(){ :; }; }   # its own servers run
-  eval "$1"; check_host; echo "went on"
+  MEMORY=20; eval "$1"; check_host; echo "went on"
 ) }
 expect passes "went on"                    "a good host" host ''
 expect fails  "x86-64"                     "a host with another processor" host 'uname(){ echo aarch64; }'
@@ -16,6 +16,8 @@ expect fails  ""                           "a host with nested virtualization tu
 expect fails  ""                           "a host that doesn't say whether it has it" nested '' ''
 expect fails  "sudo without"               "a host where sudo asks for a password" host 'sudo(){ false; }'
 expect fails  "free memory, and has 19"    "a host with too little memory" host 'free_memory(){ echo 19; }'
+expect passes "went on"                    "the same host, for a small cluster" host 'free_memory(){ echo 12; }; MEMORY=12'
+expect fails  "12 GB of free memory"       "a host that is too small even for that" host 'free_memory(){ echo 11; }; MEMORY=12'
 expect fails  "free disk, and has 14"      "a host with too little disk" host 'free_disk(){ echo 14; }'
 expect fails  "bridge br0"                 "a host with a br0 of something else" host 'other_bridge(){ :; }'
 expect fails  "another cluster still run"  "a renamed cluster whose servers still run" host 'servers_run(){ :; }'
