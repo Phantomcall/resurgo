@@ -88,7 +88,7 @@ pub struct CatchUp {
     due: watch::Receiver<bool>,
 }
 
-const STOPPED: &str = "the log's task has ended";
+const REPLACED: &str = "another copy has taken over since, or the proxy is stopping";
 
 impl CatchUp {
     /// Needs a Tokio runtime.
@@ -205,7 +205,7 @@ impl CatchUp {
     pub async fn recovered(&self, copy: &str, snapshot: Option<u64>) -> Result<Heard, String> {
         let (done, answer) = oneshot::channel();
         self.tell(Command::Recovered(copy.to_owned(), snapshot, done));
-        answer.await.unwrap_or_else(|_| Err(STOPPED.to_owned()))
+        answer.await.unwrap_or_else(|_| Err(REPLACED.to_owned()))
     }
 }
 
@@ -478,7 +478,10 @@ impl Log {
                     if matches!(self.stage, Stage::NoSnapshot) {
                         self.run_freely();
                     }
-                    self.forget();
+                    // A copy that catches up may still need what comes before this snapshot.
+                    if matches!(self.stage, Stage::Running) {
+                        self.forget();
+                    }
                 }
             }
             Command::Failed(number) => {
