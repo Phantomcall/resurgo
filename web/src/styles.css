@@ -40,6 +40,8 @@ code { font: 500 .94em/1.4 ui-monospace, "Cascadia Mono", "DejaVu Sans Mono", mo
 header { position: relative; z-index: 1; display: flex; align-items: center; gap: 40px; padding: 20px 40px 0; }
 .name { font: 700 30px/44px var(--display); text-decoration: none; letter-spacing: .01em; }
 nav { display: flex; gap: 28px; }
+.menu { display: contents; }
+.sign { display: none; }
 nav a { line-height: 44px; text-decoration: none; color: var(--muted); }
 nav a[aria-current] { color: var(--text); font-weight: 600; }
 .tools { margin-left: auto; display: flex; align-items: center; gap: 24px; color: var(--muted); font-size: 16px; }
@@ -147,6 +149,11 @@ h2 { font: 600 32px/1.1 var(--display); }
 .scale { position: relative; height: 22px; }
 .scale i { position: absolute; top: 0; bottom: 0; }
 .line .steps { margin-top: 18px; }
+.pages { display: flex; align-items: center; gap: 16px; margin-top: 16px; }
+.pages p { min-width: 16ch; text-align: center; white-space: nowrap; color: var(--muted); font-variant-numeric: tabular-nums; }
+.pages button { min-width: 104px; min-height: 44px; border: 0; background: var(--raised); color: var(--text); transition: background .2s; }
+.pages button:hover { background: var(--raised-hover); }
+.pages button:disabled { background: none; box-shadow: inset 0 0 0 1px var(--edge); color: var(--muted); cursor: default; }
 .broke { margin-top: 28px; color: var(--muted); }
 .broke ul { margin: 8px 0 0; padding: 0; list-style: none; }
 .broke li { display: flex; flex-wrap: wrap; gap: 0 16px; }
@@ -168,6 +175,19 @@ h2 { font: 600 32px/1.1 var(--display); }
 .table th, .table td { padding: 10px 12px 10px 0; text-align: left; }
 .table thead th { padding: 0; }
 
+/* The columns of the list stay where they are when its page turns. */
+@media (min-width: 1181px) {
+  .runs { table-layout: fixed; }
+  .runs th:is(:first-child, :nth-child(2)) { width: 18%; }
+  .runs th:nth-child(3) { width: 21%; }
+  .runs th:nth-child(4) { width: 14%; }
+  .runs th:nth-child(5) { width: 10%; }
+}
+/* A little less room for the names, so that every column fits. */
+@media (max-width: 1365px) {
+  .wall { grid-template-columns: 340px 1fr; }
+  .columns a { min-width: 5px; }
+}
 @media (max-width: 1180px) {
   .wall { grid-template-columns: 1fr; }
   .wall .names li { height: auto; padding: 6px 0; }
@@ -175,19 +195,23 @@ h2 { font: 600 32px/1.1 var(--display); }
 }
 @media (max-width: 899px) {
   .room { display: flex; flex-direction: column; }
-  header { order: -1; flex-wrap: wrap; gap: 0 20px; padding: 8px 20px 4px; }
-  .more { display: none; }
-  nav { order: 1; flex-basis: 100%; gap: 18px; font-size: 16px; }
-  .tools { gap: 18px; font-size: 15px; }
-  /* The picture comes after the header and scrolls away with the page, so no words ever cross it. */
-  [data-page="scene"] .stage { position: relative; flex: none; height: 44vh; }
-  .stage canvas { position: absolute; }
-  [data-page="book"] .stage { opacity: .4; }
-  .tags { display: none; }
+  header { z-index: 2; padding: 8px 20px 4px; }
+  .more, .tags { display: none; }
+  /* Only the name stays at the top. The menu stands at the right edge, where a thumb gets to it, and leaves while you read on. */
+  .menu { position: fixed; right: 0; top: 50%; display: flex; flex-direction: column; gap: 2px; padding: 4px; background: color-mix(in srgb, var(--bg) 62%, transparent); backdrop-filter: blur(8px); translate: 0 -50%; transition: translate .28s var(--out), visibility .28s; }
+  .menu[data-away]:not(:has(:focus-visible)) { translate: 100% -50%; visibility: hidden; }
+  .menu :is(nav, .tools) { flex-direction: column; align-items: stretch; gap: 2px; margin: 0; font-size: 12.5px; }
+  .menu :is(nav a, .tools > span, .tools > button) { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; width: 64px; height: 52px; padding: 0; line-height: 1; color: var(--muted); white-space: nowrap; }
+  .menu .sign { display: block; width: 32px; height: 24px; padding: 3px 7px; fill: currentColor; }
+  .menu .sign ~ .mark { display: none; }
+  .menu .mark { width: 14px; height: 14px; margin: 5px 0; }
+  .menu :is([aria-current], [aria-pressed="true"]) { color: var(--text); }
+  .menu :is([aria-current], [aria-pressed="true"]) .sign { background: var(--text); color: var(--bg); }
+  .menu :focus-visible { outline-offset: -2px; }
   .says { position: relative; left: 0; top: 0; width: auto; padding: 24px 20px 0; }
   h1, .book h1 { font-size: 44px; }
   .detail { font-size: 17px; margin-top: 12px; }
-  .table, [data-flat] .table { position: static; width: auto; height: auto; overflow: visible; clip-path: none; padding: 32px 20px 40px; }
+  .table, [data-flat] .table { position: relative; z-index: 1; left: auto; right: auto; top: auto; width: auto; height: auto; overflow: visible; clip-path: none; padding: 32px 20px 40px; }
   .player { position: relative; left: 0; bottom: 0; width: auto; padding: 24px 20px 32px; }
   .track { flex: 1 1 160px; }
   .book { padding: 32px 20px 64px; }
@@ -204,12 +228,14 @@ h2 { font: 600 32px/1.1 var(--display); }
   .moves .stopped { padding: 4px 0 0; }
   .runs, .runs :is(thead, tbody) { display: block; }
   /* A run's name is long, so it shares its line only with the time. The result and the fault come below. */
-  .runs tr { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 0 12px; padding: 6px 12px 10px; }
+  .runs tr { display: grid; grid-template-columns: max-content 1fr; align-items: baseline; gap: 0 12px; padding: 6px 12px 10px; }
   .runs :is(thead, tbody) tr > * { height: auto; padding: 0; }
   .runs :is(th, td):nth-child(4) { grid-area: 1 / 2; text-align: right; }
-  .runs td:nth-child(3) { text-align: right; color: var(--muted); font-size: 16px; }
+  .runs td:nth-child(3) { text-align: right; color: var(--muted); font-size: 15px; }
   .runs thead th:is(:nth-child(2), :nth-child(3)), .runs :is(th, td):nth-child(n + 5) { display: none; }
   .runs td[colspan] { grid-column: 1 / -1; }
+  .pages { justify-content: space-between; gap: 8px; }
+  .pages p { min-width: 0; }
   .run { padding: 20px; }
   .found li { grid-template-columns: max-content 1fr; }
   .found li > span { grid-column: 2; }
