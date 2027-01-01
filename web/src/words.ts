@@ -255,7 +255,9 @@ export function tell(live: Live, now: number, thisComputer = Date.now(), ages = 
     };
   }
 
-  const cut = workers.filter((w) => lostPower(w, live));
+  // Resurgo is faster than virtax. Once everything from a server is back on another one, its power cut is old news, even while virtax still calls it alive.
+  const handled = (w: Worker) => !covered.some((m) => m.worker === w.name) && past.some((r) => r.result === "done" && !byHand(r) && r.from === w.name && now - endOf(r) < JUST_BACK);
+  const cut = workers.filter((w) => lostPower(w, live) && !handled(w));
   if (cut.length) {
     const many = cut.length > 1, there = covered.filter((m) => cut.some((w) => w.name === m.worker));
     const kept = there.filter((m) => m.last_ready_at !== null).map((m) => m.name);

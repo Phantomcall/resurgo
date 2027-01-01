@@ -76,6 +76,8 @@ const GIVES_UP = 14;
 const RETURNS = 12.5;
 /** In the scene "restart": when the server answers again, and when Lifeline sees that the machine has restarted. Really 30 seconds. */
 const BOOTED = 10, NOTICED = 13;
+/** When virtax calls the server dead, after a power cut on 1 January. In the scene "cut", shop is back long before that. */
+const VIRTAX = 7.2;
 const CALM = 6;
 const SCENES = ["cut", "two", "stuck", "broken", "back", "restart", "both", "hand", "stopped", "twins", "blind", "calm", "empty", "many"] as const;
 type Scene = (typeof SCENES)[number];
@@ -137,7 +139,7 @@ async function replay(scene: Scene) {
     if (scene === "hand" && now >= cut - 3000 && !past.some((p) => p.id === typo.id)) past.push(typo);
 
     const returned = scene === "back" && running.some((r) => r.result === "failed");
-    const dead = scene !== "hand" && scene !== "restart" && running.length > 0 && !returned && !(scene === "both" && since(TOO.alive)), off = running.some((r) => r.to !== null);
+    const dead = scene !== "hand" && scene !== "restart" && running.length > 0 && !returned && !(scene === "both" && since(TOO.alive)) && (scene !== "cut" || since(VIRTAX)), off = running.some((r) => r.to !== null);
     const back = scene === "hand" ? 20_000 : scene === "both" ? 55_000 : 14_000;
     const protectedOnes = victims.map((name) => {
       const r = running.find((r) => r.machine === name), done = r?.result === "done", moved = done || r?.steps.at(-1)?.step === "rerouting";
