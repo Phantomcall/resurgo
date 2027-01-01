@@ -7,7 +7,7 @@ import { FORMATIONS } from "../src/cube/formations.ts";
 import { TONES } from "../src/cube/scene.ts";
 import type { Live } from "../src/live/connection.ts";
 import type { Machine, Recovery, Step, Worker } from "../src/live/contract.ts";
-import { recording } from "../src/replay.ts";
+import { recording, script } from "../src/replay.ts";
 
 const FRAME = 1 / 60;
 const T = Date.parse("2026-12-27T12:00:00Z");
@@ -174,7 +174,7 @@ test("the page opens on a dead server without acting out its death", () => {
 });
 
 test("the recorded power cut: it dies with the server and comes back as it was", () => {
-  const film = recording(), d = new Director(), seen: [string, number, number][] = [];
+  const film = recording(), d = new Director(0, true), seen: [string, number, number][] = [];
   let shown = "";
   run(d, film.length, (t) => facts({ live: film.live(t), now: film.now(t), ages: film.ages, down: false }), (t) => { if (d.phase !== shown) seen.push([(shown = d.phase), t, d.saved.index]); });
   const at = (phase: string) => seen.find(([p]) => p === phase)!;
@@ -183,6 +183,20 @@ test("the recorded power cut: it dies with the server and comes back as it was",
   const back = seen.findIndex(([p]) => p === "waking") + 1;
   assert.equal(seen[back]![0], "running");
   assert.equal(seen[back]![2], at("dying")[2]);
+});
+
+test("a replay shows the whole formation before the power goes, so that you recognise it when it comes back", () => {
+  // The live page opens with a turn that takes longer than a replay leaves before the cut.
+  const again = script([recovery(["suspected", "fencing", "choosing", "restoring", "rerouting", "done"], { result: "done" })], { readyAt: new Map([["pnt_1", T - 2000]]) });
+  for (const film of [recording(), again]) {
+    const d = new Director(0, true), now = (t: number) => facts({ live: film.live(t), now: film.now(t), ages: film.ages, down: false }), before = formation(now(0).saved);
+    let whole = 0, back = false;
+    run(d, film.length, now, () => {
+      if (d.power && !back) { assert.equal(d.saved.index, before); assert.ok(looks(d.cube, shape(before))); whole += FRAME; }
+      back ||= !d.power;
+    });
+    assert.ok(back && whole > 2.4, `whole for ${whole.toFixed(1)} s before the cut`);
+  }
 });
 
 test("what the cube is told, case by case", () => {

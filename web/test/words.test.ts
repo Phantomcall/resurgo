@@ -69,6 +69,22 @@ test("a power cut shows before virtax notices, and before the server counts as s
   assert.equal(said([mail], [worker("worker-0", { power: "off" }), worker("worker-1")]).head, "Everything is running.");
 });
 
+test("once a machine is back, the page says so, even while virtax still calls the dead server alive", () => {
+  const off = (name: string) => worker(name, { power: "off", last_heard_at: NOW - 3000 }), shop = machine("shop", { worker: "worker-1", strict: true });
+  const steps = (ago: number): [Step, number][] => [["suspected", ago + 2000], ["fencing", ago + 1990], ["choosing", ago + 1950], ["done", ago]];
+  const back = (ago: number, change: Partial<Recovery> = {}) => recovery(steps(ago), { result: "done", heard: { writes: 53, differed: 0 }, ...change });
+  const servers = [off("worker-0"), worker("worker-1")], head = (...l: Parameters<typeof live>) => say(live(...l)).head, cut = "worker-0 has lost its power.";
+  const s = say(live([shop], servers, [back(500)]));
+  assert.deepEqual([s.tone, s.head, s.offer, s.show?.id], ["back", "shop is back, with its memory.", "replay", "rec_1"]);
+  assert.match(s.detail, /^It was back on worker-1 2\.0 seconds after worker-0 was found dead\. It was told again all 53 writes/);
+  // That server is still news while one of its machines is there, and when it dies again later.
+  assert.equal(head([shop, machine("mail")], servers, [back(500)]), cut);
+  assert.equal(head([shop], servers, [back(90_000)]), cut);
+  // Another power cut is news too, and so is one after a restore by hand.
+  assert.equal(head([shop], [off("worker-0"), off("worker-1")], [back(500)]), "worker-1 has lost its power.");
+  assert.equal(head([shop], servers, [recovery(steps(500).slice(1), { result: "done" })]), cut);
+});
+
 test("a server that is switched on again after a recovery isn't called dead with its power still on", () => {
   const done = recovery([["suspected", 30_000], ["fencing", 28_000], ["choosing", 27_900], ["done", 26_000]], { result: "done" });
   const l = live([machine("shop", { worker: "worker-1" })], [worker("worker-0", { ...dead, power: "on", last_heard_at: NOW - 40_000 }), worker("worker-1")], [done]);
