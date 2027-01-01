@@ -2,6 +2,8 @@
 
 When a virtax server dies, Resurgo brings its machines back on another server with their memory intact.
 
+**[Watch the video](https://youtu.be/7YrNchzBemY)** (2:38), or **[play the recorded power cut](https://resurgo-virtax.vercel.app)** in your browser.
+
 Virtax runs virtual machines on servers called workers. If a worker loses power, its machines stay down until somebody repairs it, and then they start from the beginning. Resurgo takes a snapshot of each protected machine every few seconds. When a worker dies, it makes sure the worker is really off, then restores the machines on a healthy worker from their newest snapshots. A restored machine carries on from that moment. It doesn't restart.
 
 Resurgo has two parts:
