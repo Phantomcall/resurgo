@@ -3,6 +3,9 @@
 # "Actions", and choose "Power cut", then "Run workflow".
 #
 # These runs are extra. The published results come from the runs in results/.
+#
+# A run takes about 15 minutes. On 1 January 2027, one of our two runs stopped before its power cut, because the first test
+# machine didn't answer within 30 seconds. If that happens to yours, start it again.
 name: Power cut
 
 on:
