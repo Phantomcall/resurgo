@@ -45,6 +45,22 @@ jobs:
           cargo build --release --locked
       - name: Build three virtual servers, install virtax and try one power cut
         run: cp -r scripts ~/scripts && cd ~/scripts && ./build.sh --small
+      - name: If that failed, say what the machine was doing
+        if: ${{ failure() }}
+        run: |
+          cd ~/scripts && . lib/common.sh && . lib/vx.sh
+          set +e
+          last=$(ls -td ~/cluster/results/*/ | head -1); address=$(grep -oE '10\.77\.0\.100:[0-9]+' "$last/port.txt" | head -1)
+          echo "== what the probe got"; tail -3 "$last/probe"
+          echo "== does it answer later?"
+          for n in $(seq 36); do answer=$(curl -s -m 4 "http://$address/") && break; sleep 5; done
+          echo "after $n more tries: ${answer:-still nothing}"
+          for machine in $(vx machine list --json | jq -r '.. | .id? // empty | select(startswith("mch_"))' | sort -u); do
+            echo "== $machine"; timeout 20 vx machine get "$machine"
+            echo "== its program said"; timeout 20 vx machine logs "$machine" --tail 40
+            echo "== its console said"; timeout 10 vx machine console "$machine" < /dev/null | tail -40
+          done
+          echo "== this computer"; free -m; uptime; sudo iptables -L FORWARD -n -v | head -20
       - name: Break a server and check what survived
         shell: bash      # so that a run that failed isn't hidden by the program that saves its words
         env:
@@ -68,4 +84,5 @@ jobs:
           path: |
             results/r-*
             ~/cluster/build-*.log
+            ~/cluster/results
           if-no-files-found: ignore
