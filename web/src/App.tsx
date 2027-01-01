@@ -6,6 +6,8 @@ import { Overview } from "./pages/Overview.tsx";
 import { Recoveries } from "./pages/Recoveries.tsx";
 import { Replay } from "./pages/Replay.tsx";
 import { Mark } from "./parts/Mark.tsx";
+import { Sign } from "./parts/Sign.tsx";
+import { useAway } from "./away.ts";
 import { Stage } from "./cube/Stage.tsx";
 import { useLight } from "./cube/useLight.ts";
 import { ONLINE } from "./online.ts";
@@ -15,9 +17,10 @@ import { to, useRoute } from "./route.ts";
 import type { View } from "./cube/follow.ts";
 import { age } from "./words.ts";
 
+/** The pages and their names. The menu of a phone has room for two short words. */
 const PLACES = ONLINE
-  ? [["recording", "A power cut"], ["evidence", "Evidence"]] as const
-  : [["overview", "Overview"], ["recoveries", "Recoveries"], ["evidence", "Evidence"]] as const;
+  ? [["recording", "A power cut", "Power cut"], ["evidence", "Evidence", "Evidence"]] as const
+  : [["overview", "Overview", "Overview"], ["recoveries", "Recoveries", "Recoveries"], ["evidence", "Evidence", "Evidence"]] as const;
 const LESS = "(prefers-reduced-motion: reduce)";
 
 function useStill() {
@@ -26,7 +29,7 @@ function useStill() {
 }
 
 export function App() {
-  const route = useRoute(), live = useLive();
+  const route = useRoute(), live = useLive(), away = useAway();
   const [still, toggleStill] = useStill();
   const [light, toggleLight] = useLight(still);
   const [flat, setFlat] = useState(false);
@@ -65,14 +68,17 @@ export function App() {
       <Stage subject={playback ? `replay ${wanted}` : "live"} read={read} tick={useCallback((dt: number) => playback?.tick(dt), [playback])} still={still} light={light} onFail={setFlat} />
       <header>
         <a className="name" href={to("overview")} aria-label={ONLINE ? "Resurgo, start" : "Resurgo, overview"}>Resurgo</a>
-        <nav aria-label="Main">
-          {PLACES.map(([page, name]) => <a key={page} href={to(page)} aria-current={place === page ? "page" : undefined}>{name}</a>)}
-        </nav>
-        <div className="tools">
-          {playback ? <span><Mark kind="wait" />{wanted === "recording" ? "Recording" : "Replay"}</span>
-            : route.page !== "evidence" && <Link live={live} />}
-          <button type="button" className="plain" aria-label="Light mode" aria-pressed={light} onClick={toggleLight}><Mark kind={light ? "good" : "none"} />Light<span className="more">&nbsp;mode</span></button>
-          <button type="button" className="plain" aria-label="Calm, less motion" aria-pressed={still} onClick={toggleStill}><Mark kind={still ? "good" : "none"} /><span className="more">Less motion</span><span className="less">Calm</span></button>
+        {/* One line on a wide screen. On a phone it stands at the right edge, and makes room while you read on. */}
+        <div className="menu" data-away={away || undefined}>
+          <nav aria-label="Main">
+            {PLACES.map(([page, name, short]) => <a key={page} href={to(page)} aria-current={place === page ? "page" : undefined}><Sign of={page} /><span className="more">{name}</span><span className="less">{short}</span></a>)}
+          </nav>
+          <div className="tools">
+            {playback ? <span><Sign of="film" /><Mark kind="wait" />{wanted === "recording" ? "Recording" : "Replay"}</span>
+              : route.page !== "evidence" && <Link live={live} />}
+            <button type="button" className="plain" aria-label="Light mode" aria-pressed={light} onClick={toggleLight}><Sign of="light" /><Mark kind={light ? "good" : "none"} /><span>Light<span className="more">&nbsp;mode</span></span></button>
+            <button type="button" className="plain" aria-label="Calm, less motion" aria-pressed={still} onClick={toggleStill}><Sign of="calm" /><Mark kind={still ? "good" : "none"} /><span className="more">Less motion</span><span className="less">Calm</span></button>
+          </div>
         </div>
       </header>
       <main>

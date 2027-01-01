@@ -79,8 +79,10 @@ const FEWEST = 5e5, TOO_SLOW = 21, FRAMES = 45; // pixels, milliseconds, and how
 
 export class Scene {
   width = 0; height = 0;
-  /** On a small screen the picture has a strip of its own under the menu, and the words come after it. */
-  strip = false;
+  /** On a small screen the cube has the top of the page to itself, and the words come after it, over the water. This is how high that part is, in CSS pixels. Elsewhere it is 0. */
+  strip = 0;
+  /** How far the picture has moved up with the page, in CSS pixels. */
+  lift = 0;
   /** Label boxes in CSS pixels, so the picture stays dark behind the words: x, y, width, height. */
   shade: [x: number, y: number, width: number, height: number][] = [];
   /** The light mode. It spreads out from the cube, and is swallowed by it again. */
@@ -249,12 +251,12 @@ export class Scene {
     this.resize(this.width, this.height);
   }
 
-  /** The cube goes in the middle of the page, or of its strip. `down` lifts the horizon out of sight, so only water is left. */
+  /** The cube goes in the middle of the page, or of its part of it. `down` lifts the horizon out of sight, so only water is left. */
   #aim(down: number) {
     const { width: w, height: h } = this, l = this.#lens;
-    this.#edge = this.strip ? Math.min((h - 100) / 2.3, w * 0.5, 330) : Math.min(h * 0.315, w * 0.225);
-    const horizon = this.strip ? 92 + this.#edge * 1.52 : h * 0.565;
-    l.horizon = 1 - (horizon + (-0.07 * h - horizon) * down) / h;
+    this.#edge = this.strip ? Math.min((this.strip - 76) / 2.3, w * 0.5, 330) : Math.min(h * 0.315, w * 0.225);
+    const horizon = this.strip ? 72 + this.#edge * 1.52 : h * 0.565;
+    l.horizon = 1 - (horizon - this.lift + (-0.07 * h - horizon + this.lift) * down) / h;
     l.zoom = (3 * h) / (this.#edge * FAR);
   }
 
@@ -267,18 +269,18 @@ export class Scene {
   /** How high the cube floats over the water. */
   get hover() { return HOVER; }
 
-  /** By day it looks at the pointer, or around when nobody is there. Now and then it blinks. With less motion it only looks ahead. */
+  /** By day it looks at the pointer, or around when nobody is there. Now and then it blinks. With less motion it looks ahead, more or less. */
   #watch({ pose, look }: Frame, dt: number, middle: { x: number; y: number }, still: boolean) {
     const e = this.#eye, t = this.#time, g = this.gaze;
     let x = 0.75 * Math.sin(t * 0.31) + 0.4 * Math.sin(t * 0.83 + 1), y = 0.5 * Math.sin(t * 0.47 + 2) + 0.2 * Math.sin(t * 1.13);
-    if (g && performance.now() - g.at < 5000) { x = (g.x - middle.x) / (this.#edge * 1.5); y = (middle.y - g.y) / (this.#edge * 1.5); }
-    const far = Math.max(1, Math.hypot(x, y)), k = 1 - Math.exp(-5.5 * dt);
+    if (still) { x *= 0.3; y *= 0.3; }
+    else if (g && performance.now() - g.at < 5000) { x = (g.x - middle.x) / (this.#edge * 1.5); y = (middle.y - g.y) / (this.#edge * 1.5); }
+    const far = Math.max(1, Math.hypot(x, y)), k = 1 - Math.exp((still ? -2 : -5.5) * dt);
     e.x += (x / far - e.x) * k; e.y += (y / far - e.y) * k;
-    if (still) e.x = e.y = 0; else e.blink -= dt;
+    e.blink -= dt;
     if (e.blink < -0.34) e.blink = 2.4 + 4.5 * Math.random();
     e.lid = e.blink > 0 ? 1 : Math.min(1, Math.abs(e.blink + 0.12) / (e.blink > -0.12 ? 0.12 : 0.22));
-    if (still) e.lid = 1;
-    else if (look.red > 0.5) e.lid *= 0.62 + 0.38 * look.surge; // without power it can hardly keep it open
+    if (look.red > 0.5) e.lid *= 0.62 + 0.38 * look.surge; // without power it can hardly keep it open
     else e.lid *= 0.3 + 0.7 * Math.min(1, look.lit * 1.4);
     // turned into the cube's own frame
     return [0, 1, 2].map((c) => pose[c]! * 0.46 * e.x + pose[3 + c]! * 0.36 * e.y + pose[6 + c]! * 0.34) as [number, number, number];
@@ -294,9 +296,9 @@ export class Scene {
     const middle = this.project(frame.at.x, HOVER + frame.at.y, frame.at.z), lens = this.#lens, living = dawn * dawn * (3 - 2 * dawn);
     const heart = { x: (((middle.x / this.width - lens.x) * this.width) / this.height) * lens.zoom, y: (1 - middle.y / this.height - lens.horizon) * lens.zoom, size: ((this.#edge * 0.72) / this.height) * lens.zoom };
     const spread = dawn >= 1 ? 99 : dawn <= 0 ? -99 : -0.12 + 1.9 * dawn ** 2.2, eye = this.#watch(frame, dt, middle, still);
-    if (!still) this.#drawn += dt * (look.rain + 0.02);
-    if (!still) { this.#time += dt; this.#fall = (this.#fall + dt * (look.rain + 0.003)) % 2400; this.#splash += dt * Math.max(0, look.rain); }
-    const quiet = this.strip ? [-1, -0.9, 0.02, 0.16] : [0.17, 0.33, -1, -0.9];
+    this.#time += still ? dt / 2 : dt; // with less motion the water and the sky are slower too
+    this.#drawn += dt * (look.rain + 0.02); this.#fall = (this.#fall + dt * (look.rain + 0.003)) % 2400; this.#splash += dt * Math.max(0, look.rain);
+    const quiet = this.strip ? [-1, -0.9, -1, -0.9] : [0.17, 0.33, -1, -0.9];
     const use = (name: Pass, t: Target | null) => {
       const { p, u } = this.#programs[name], tw = t ? t.w : w, th = t ? t.h : h;
       gl.useProgram(p); gl.bindFramebuffer(gl.FRAMEBUFFER, t ? t.fbo : null); gl.viewport(0, 0, tw, th);
@@ -394,7 +396,7 @@ export class Scene {
     u = use("finish", null);
     tex(u("uTex"), 0, this.#targets[0]!.tex); tex(u("uBloom"), 1, this.#targets[1]!.tex);
     gl.uniform1f(u("uTime"), still ? 0 : this.#time); gl.uniform4fv(u("uQuiet"), quiet); gl.uniform1f(u("uShade"), 0.6);
-    gl.uniform1f(u("uDim"), this.strip ? 0 : look.dim); gl.uniform1f(u("uVeil"), this.strip ? 1 : 0.42); // a strip fades into the page
+    gl.uniform1f(u("uDim"), this.strip ? 0 : look.dim); gl.uniform1f(u("uVeil"), 0.42);
     gl.uniform4f(u("uTear"), middle.x / this.width, 1 - middle.y / this.height, (this.#edge * 1.15) / this.height, still ? 0 : look.glitch);
     const scale = w / this.width, labels = new Float32Array(32);
     this.shade.slice(0, 8).forEach(([x, y, a, b], i) => labels.set([(x + a / 2) * scale, (this.height - y - b / 2) * scale, (a / 2) * scale, Math.max(1, b / 2 - 4) * scale], i * 4));

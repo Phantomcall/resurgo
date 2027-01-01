@@ -17,6 +17,8 @@ const COUNT = FORMATIONS.length;
 const SAVING = 3.3;  // seconds to turn to the next formation
 const RETURN = 2.7;  // and the way back after a power cut
 const ADMIRE = 5;    // then it stays as it was for a while, so you can see that it is the same
+const SNAP = 0.06;   // with less motion: how far the pieces are apart when they snap into place
+const CORNER = -0.62; // the turn that shows three sides, in radians. So does every quarter turn from it
 const JAM = 0.6;     // how far the last layer gets when the power goes, in radians
 
 const onwards = (from: number, count: number) => Array.from({ length: count }, (_, i) => beats(FORMATIONS[(from + i) % COUNT]!.next)).flat();
@@ -88,9 +90,10 @@ export class Director {
   #fight: { list: Move[]; now: Move | null; t: number; side: number } = { list: [], now: null, t: 0, side: 1 }; // what it tries while there is no power
   #knock = 9;    // seconds since a layer last slipped back
   #whirl = 0.3;
+  #calm: number | null = null; // 1 with less motion, and in between while that is switched on or off
   #held = { on: false, yaw: 0, pitch: 0, vx: 0, vy: 0 };
-  #pool: Place = { yaw: -0.62, pitch: 0.5, roll: 0, x: 0, y: 0, z: 0 };
-  #body: Place = { yaw: -0.62, pitch: 0.5, roll: 0, x: 0, y: 0, z: 0 };
+  #pool: Place = { yaw: CORNER, pitch: 0.5, roll: 0, x: 0, y: 0, z: 0 };
+  #body: Place = { yaw: CORNER, pitch: 0.5, roll: 0, x: 0, y: 0, z: 0 };
   #look: Look = { lit: 0, red: 0, heat: 0, flash: 0, sweep: 9, gap: 0, dim: 0.55, rain: 0.2, ambient: 0.5, out: -1, back: -1, pulse: 9, splash: 9, poolLit: 0, stir: 0, sink: 0, surge: 0, glitch: 0, grow: 0 };
 
   constructor(down = 0, replay = false) { this.down = down; this.#replay = replay; }
@@ -211,24 +214,26 @@ export class Director {
     }
   }
 
-  /** `calm` is for people who asked for less motion: the picture changes only when the facts do. */
+  /** `calm` is for people who asked for less motion: the cube floats up and down in its place, and snaps to every new formation. */
   update(facts: Facts, dt: number, calm = false, down = false): Frame {
     this.#since += dt;
-    const still = this.#follow(facts) || calm;
-    if (still) while (this.#beat || this.#queue.length) { if (this.#beat) this.#land(); else this.#turning(1e-6); }
-    else this.#turning(dt);
+    const still = this.#follow(facts), c = this.#calm = this.#calm === null ? Number(calm) : near(this.#calm, Number(calm), 1.8, dt);
+    if (still || calm) {
+      if (this.#beat || this.#queue.length) this.#look.gap = Math.max(this.#look.gap, SNAP);
+      while (this.#beat || this.#queue.length) { if (this.#beat) this.#land(); else this.#turning(1e-6); }
+    } else this.#turning(dt);
     if (this.phase === "dying" && !this.#queue.length && !this.#beat) {
       this.#to("dead");
       const { beat, angle } = this.#jam!;
       this.#fight = { list: [{ kind: "stick", time: 0.35, from: angle, to: angle, beat }, { kind: "slip", time: 0.1, from: angle, to: 0, beat }], now: null, t: 0, side: 1 };
     }
-    const { strain, glitch } = this.phase === "dead" && !still ? this.#struggle(dt) : { strain: this.phase === "dying" ? 0.5 : 0, glitch: 0 };
+    const { strain, glitch } = this.phase === "dead" && !still && !calm ? this.#struggle(dt) : { strain: this.phase === "dying" ? 0.5 : 0, glitch: 0 };
 
     const on = this.power, waking = this.phase === "waking", since = this.#since, l = this.#look, g = this.#pool, p = this.#body, h = this.#held;
     const ease = (key: keyof Look, target: number, speed: number) => { l[key] = still ? target : near(l[key], target, speed, dt); };
     const unsure = Number(facts.power === "unsure"), doubt = this.#doubt = still ? unsure : near(this.#doubt, unsure, unsure ? 1.6 : 2.6, dt);
     this.down = calm ? Number(down) : clamp(this.down + (down ? dt : -dt) / 1.1);
-    if (!still) { this.#t += dt; if (on) this.#memory += dt * (1 - doubt); }
+    if (!still) { this.#t += dt; if (on) this.#memory += dt * (1 - doubt) * mix(1, 0.4, c); }
     const t = this.#t;
 
     // The copy in the water never stops floating.
@@ -239,48 +244,50 @@ export class Director {
       h.vx *= Math.exp(-3.2 * dt);
       h.vy *= Math.exp(-4 * dt);
     }
-    const spun = this.#whirl * dt;
+    const spun = this.#whirl * (1 - c) * dt;
     g.yaw += spun + h.yaw;
     h.yaw = 0;
-    g.pitch = 0.47 + 0.13 * Math.sin(t * 0.21) + h.pitch;
-    g.roll = 0.1 * Math.sin(t * 0.27 + 0.6);
-    g.x = 0.42 * Math.sin(t * 0.31);
-    g.y = 0.2 * Math.sin(t * 0.83) + 0.05 * Math.sin(t * 1.9);
-    g.z = 0.5 * Math.sin(t * 0.24 + 1);
+    // With less motion it doesn't turn. It comes to rest where you see three sides of it, and only floats.
+    if (!h.on) g.yaw = near(g.yaw, CORNER + Math.round((g.yaw - CORNER) / (Math.PI / 2)) * (Math.PI / 2), 0.6 * c, dt);
+    g.pitch = 0.47 + mix(0.13, 0.03, c) * Math.sin(t * 0.21) + h.pitch;
+    g.roll = mix(0.1, 0.02, c) * Math.sin(t * 0.27 + 0.6);
+    g.x = mix(0.42, 0, c) * Math.sin(t * 0.31);
+    g.y = mix(0.2, 0.24, c) * Math.sin(t * 0.83) + mix(0.05, 0, c) * Math.sin(t * 1.9);
+    g.z = mix(0.5, 0, c) * Math.sin(t * 0.24 + 1);
 
     // The cube floats with it while there is power. Without, it lies in the water. It still turns, but it hesitates,
     // lifts itself a little with every try, and is knocked back when the layer slips.
     this.#knock += dt;
     ease("grow", this.#beat || (this.#jam && Math.abs(this.#jam.angle) > 0.02) ? 0 : 1, this.#beat || this.#jam ? 9 : 1.5);
     l.surge = still ? 0 : near(l.surge, strain, strain > l.surge ? 14 : 6, dt);
-    l.glitch = still ? 0 : Math.max(glitch, l.glitch * Math.exp(-8 * dt));
+    l.glitch = still || calm ? 0 : Math.max(glitch, l.glitch * Math.exp(-8 * dt));
     const jolt = still ? 0 : Math.exp(-5.5 * this.#knock), shake = jolt * Math.sin(this.#knock * 36) * 0.07 * this.#fight.side;
     const crawl = (Math.sin(t * 1.9) * Math.sin(t * 0.77 + 1) > -0.3 ? 0.27 : 0.02) * (1 - 0.7 * l.surge) - 1.3 * jolt ** 3;
     if (still) this.#slip = 0;
     else if (on) this.#slip = near(wrap(this.#slip), 0, 2.6, dt);
-    else this.#slip += (crawl * dt - spun) * (1 - Math.exp(-since * 2.2 * (this.phase === "dying" ? 1 : 9)));
-    ease("sink", on ? 0 : 1, on ? 2.1 : 3.6);
+    else if (!calm) this.#slip += (crawl * dt - spun) * (1 - Math.exp(-since * 2.2 * (this.phase === "dying" ? 1 : 9)));
+    ease("sink", on ? 0 : 1, (on ? 2.1 : 3.6) * mix(1, 0.5, c));
     const thud = this.phase === "dying" && !still ? Math.exp(-since * 3) * Math.sin(since * 32) * 0.05 : 0;
     p.yaw = g.yaw + this.#slip;
-    p.pitch = mix(g.pitch, 0.42 + 0.1 * Math.sin(t * 0.53) + h.pitch, l.sink) + thud + shake;
-    p.roll = mix(g.roll, 0.16 + 0.12 * Math.sin(t * 0.37), l.sink) + thud * 0.7 - shake * 0.8;
+    p.pitch = mix(g.pitch, 0.42 + mix(0.1, 0.03, c) * Math.sin(t * 0.53) + h.pitch, l.sink) + thud + shake;
+    p.roll = mix(g.roll, 0.16 + mix(0.12, 0.03, c) * Math.sin(t * 0.37), l.sink) + thud * 0.7 - shake * 0.8;
     p.x = mix(g.x, 0.08, l.sink);
     const pose = turned(p), size = 1 + l.gap, turning = this.#layers(); // whatever it tries, its lowest corner stays in the water
-    const lies = depth(pose, [0, 0, 0, 0]) * size - 0.5 + 0.06 * Math.sin(t * 0.9) + 0.22 * l.surge - 0.1 * jolt;
+    const lies = depth(pose, [0, 0, 0, 0]) * size - 0.5 + mix(0.06, 0.1, c) * Math.sin(t * 0.9) + 0.22 * l.surge - 0.1 * jolt;
     p.y = mix(g.y, Math.min(lies, depth(pose, turning) * size - 0.15) - HOVER, l.sink);
     p.z = mix(g.z, 0, l.sink);
 
     // The lights. While nobody knows how things are, they are low, but never red.
     ease("lit", on ? mix(1, 0.3, doubt) : 0, on ? 5 : 26);
     l.sweep = !on ? -1 : waking ? mix(-0.5, 6.2, smooth(since / (RETURN + 0.2))) : 9; // light climbs out of the water
-    const breathe = still ? 0.85 : 0.8 + 0.2 * Math.sin(since * 1.5) - 0.2 * Math.max(0, Math.sin(since * 7.3) * Math.sin(since * 2.9));
+    const breathe = 0.8 + mix(0.2, 0.1, c) * Math.sin(since * 1.5) - mix(0.2, 0, c) * Math.max(0, Math.sin(since * 7.3) * Math.sin(since * 2.9));
     ease("red", on && !waking ? 0 : 1, 5);
     ease("heat", on ? Number(waking) : breathe, on ? 2.5 : 4.5);
     ease("gap", on ? 0 : 0.075, on ? 4 : 3);
     ease("dim", on ? 0.55 * doubt : 1, on ? 0.9 : 2.2);
     ease("ambient", on ? mix(1, 0.5, doubt) : 0.36, on ? 1.6 : 5);
     // quicker during a save, frozen without power, and upwards when the light returns
-    ease("rain", on ? (waking && since < 1.8 ? -1.3 : (this.phase === "saving" ? 1.7 : 1) * mix(1, 0.2, doubt)) : 0, on ? 3.2 : 4.2);
+    ease("rain", on ? (waking && since < 1.8 ? -1.3 : (this.phase === "saving" ? 1.7 : 1) * mix(1, 0.2, doubt) * mix(1, 0.3, c)) : 0, on ? 3.2 : 4.2);
     ease("poolLit", this.saved.index < 0 ? 0 : mix(1, 0.6, on ? doubt : 0), 2.5);
     ease("stir", this.phase === "saving" || waking ? 1 : 0, 2);
     l.flash = still ? 0 : l.flash * Math.exp(-2.6 * dt);

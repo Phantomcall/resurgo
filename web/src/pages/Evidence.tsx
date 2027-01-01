@@ -20,6 +20,7 @@ const GROUPS = [
   { name: "Paused virtax", many: "pauses of virtax", is: (r: Run) => r.fault === "pause" && !r.strict },
   { name: "Strict mode", many: "faults in strict mode", is: (r: Run) => r.strict },
 ];
+const PAGE = 10; // runs in the list at a time
 const GLYPHS = [..."アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモラリルレロワ"];
 const words: Record<Outcome, string> = { pass: "Passed", fail: "Failed", not_run: "Not checked" };
 const kind = (o: Outcome) => (o === "pass" ? "good" : o === "fail" ? "bad" : "none");
@@ -51,6 +52,8 @@ function useEvidence(): Loaded {
 export function Evidence({ id }: { id: string | null }) {
   const { saved, problem, madeUp } = useEvidence();
   const [onlyFailed, setOnlyFailed] = useState(false);
+  const [turned, turn] = useState<{ about: string; page: number } | null>(null);
+  const listed = useRef<HTMLElement>(null);
   const runs = useMemo(() => worstFirst(saved?.runs ?? []), [saved]);
   if (problem) return <div className="book"><h1>No saved runs here.</h1><p className="detail">{problem}</p></div>;
   if (!saved) return <div className="book" aria-busy="true" />;
@@ -59,6 +62,10 @@ export function Evidence({ id }: { id: string | null }) {
   const made = GROUPS.map((g) => ({ ...g, runs: counted.filter(g.is) })).filter((g) => g.runs.length);
   const chosen = runs.find((r) => r.run === id) ?? counted[0] ?? runs[0];
   const start = long.format(saved.counted_from);
+  // The list opens where the chosen run is. Turning the page counts until another run is chosen.
+  const shown = onlyFailed ? runs.filter((r) => r.result === "fail") : runs, pages = Math.ceil(shown.length / PAGE), about = `${chosen?.run} ${onlyFailed}`;
+  const page = turned?.about === about ? turned.page : Math.max(0, Math.floor(shown.indexOf(chosen!) / PAGE)), first = page * PAGE;
+  const go = (to: number) => { turn({ about, page: to }); if (listed.current!.getBoundingClientRect().top < 0) listed.current!.scrollIntoView(); };
   return (
     <div className="book">
       {madeUp && <p className="madeup"><Mark kind="wait" />These runs are made up, to work on the design. They are not results.</p>}
@@ -78,7 +85,7 @@ export function Evidence({ id }: { id: string | null }) {
         : <dl className="promises">{PROMISES.map((p) => <div key={p.name}><dt>{p.name}</dt><dd>{p.text}</dd></div>)}</dl>}
       {chosen && <Detail run={chosen} />}
       {runs.length > 0 && (
-        <section>
+        <section ref={listed}>
           <div className="bar">
             <h2>Every saved run</h2>
             <label><input type="checkbox" checked={onlyFailed} onChange={(e) => setOnlyFailed(e.target.checked)} />Only failed runs</label>
@@ -86,7 +93,7 @@ export function Evidence({ id }: { id: string | null }) {
           <table className="rows runs">
             <thead><tr><th>Run</th><th>Result</th><th>What was broken</th><th>Answered again</th><th>Data lost</th><th>When</th></tr></thead>
             <tbody>
-              {runs.filter((r) => !onlyFailed || r.result === "fail").map((r) => (
+              {shown.slice(first, first + PAGE).map((r) => (
                 <tr key={r.run} data-result={r.result} aria-current={r === chosen || undefined}>
                   <th scope="row"><a href={to("evidence", r.run)}>{r.run}</a></th>
                   <td data-mark={kind(r.result)}><Mark kind={kind(r.result)} />{words[r.result]}{r.counted ? "" : ", not counted"}</td>
@@ -96,9 +103,16 @@ export function Evidence({ id }: { id: string | null }) {
                   <td>{day.format(r.fault_at)}</td>
                 </tr>
               ))}
-              {onlyFailed && !runs.some((r) => r.result === "fail") && <tr><td colSpan={6}>No run failed.</td></tr>}
+              {!shown.length && <tr><td colSpan={6}>No run failed.</td></tr>}
             </tbody>
           </table>
+          {pages > 1 && (
+            <div className="pages" role="group" aria-label="Pages of the list">
+              <button type="button" disabled={!page} onClick={() => go(page - 1)}>Previous</button>
+              <p aria-live="polite">{first + 1} to {Math.min(first + PAGE, shown.length)} of {shown.length}</p>
+              <button type="button" disabled={page === pages - 1} onClick={() => go(page + 1)}>Next</button>
+            </div>
+          )}
         </section>
       )}
       {saved.broken_off && (

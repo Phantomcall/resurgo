@@ -15,7 +15,7 @@ Shows what Resurgo is doing, as a scene and in words. It only reads: nothing her
 
 The pattern comes from the time of the snapshot, so everybody sees the same one, also after a reload. A replay shows the pattern of the snapshot that was restored if the page was open when it was taken. Otherwise it guesses, because a recovery only names its snapshot. Every state is also written beside the cube and in the list of servers, with its own mark, so nothing depends on colour.
 
-You can drag the cube to turn it. "Light mode" and "Less motion" are in the corner, and the page remembers them.
+You can drag the cube to turn it. "Light mode" and "Less motion" are in the corner, and the page remembers them. With less motion the cube floats in its place and snaps to every new pattern, instead of turning to it. On a phone they are in the menu at the right edge, which makes room while you scroll down.
 
 ## Run it
 
@@ -55,4 +55,4 @@ npm run api -- stuck   # also: two, broken, back, restart, both, hand, stopped, 
 | `src/cube/scene.ts`, `shaders.ts`, `city.ts` | Draw it |
 | `src/pages/` | Overview, Recoveries, Replay and Evidence |
 
-The Evidence page reads `public/evidence.json`, which `cargo run -p resurgo-report` writes. To work on its design before there are runs, open `/?sample#/evidence` on the development server. Those runs are made up, and the page says so.
+The Evidence page reads `public/evidence.json`, which `cargo run -p resurgo-report` writes. Its list shows ten runs at a time. To work on its design before there are runs, open `/?sample#/evidence` on the development server. Those runs are made up, and the page says so.

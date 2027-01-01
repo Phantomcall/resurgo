@@ -94,21 +94,15 @@ html:root[data-mode="light"] {
   .room .player p { font-size: 14px; line-height: 1.32; }
   .room:not([data-flat]) .table { top: 78px; max-height: calc(100vh - 96px); }
 }
-/* A phone: the cube at the top, then the words. The picture scrolls away with the page, so no word ever lies on it. */
+/* A phone: the cube at the top, then the words, over the water that goes on behind all of them. The picture moves up with the page, so no word ever lies on the cube. */
 @media (max-width: 899px) {
   .room { --strip: max(50vh, 290px); } /* enough for the cube on a phone that lies on its side */
-  .room .stage, .room .stage canvas { height: var(--strip); }
-  .room[data-page="scene"] .stage, .room[data-page="scene"] .stage canvas { position: absolute; }
-  .room[data-page="scene"]:not([data-flat]) .says { margin-top: calc(var(--strip) - 100px); padding-top: 16px; }
+  .room .stage, .room .stage canvas { height: 100vh; height: 100lvh; } /* as high as the screen gets, so the picture doesn't jump when the browser hides its bars */
+  .room[data-page="scene"]:not([data-flat]) .says { margin-top: calc(var(--strip) - 56px); padding-top: 16px; }
+  .room :is(.says, .book) :is(h1, .detail, .reason), .room .names, .room[data-flat] .steps { margin-right: 60px; } /* the menu is beside them when a page opens */
   .room h1, .room .book h1 { font-size: clamp(30px, 8vw, 42px); }
   .less { display: inline; } /* styles.css leaves out the longer words here */
   .room .table { padding: 24px 20px 28px; font-size: 16px; }
   .room .table table { margin-bottom: 20px; }
 }
-@media (max-width: 480px) {
-  /* The name, the state and both buttons fit on one line, down to 360 pixels. */
-  .room header { column-gap: 12px; }
-  .room .name { font-size: 23px; }
-  .room .tools { gap: 12px; font-size: 14px; }
-  .room .tools .mark { margin-right: 5px; }
-}
+

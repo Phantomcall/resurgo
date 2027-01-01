@@ -11,7 +11,7 @@ type Props = {
   subject: string;
   read: () => View;
   tick: (dt: number) => void;
-  /** No drifting, no falling, no sliding: the picture changes only when the facts do. */
+  /** Less motion: the cube only floats, slowly, and snaps to every new formation. Nothing spins, shakes or slides. */
   still: boolean;
   /** The light mode: a white world, and the cube is a void in it. */
   light: boolean;
@@ -19,11 +19,13 @@ type Props = {
   onFail: (failed: boolean) => void;
 };
 
-/** The same rule as in styles.css: on a small screen the picture has a strip of its own. */
+/** The same rule as in styles.css: on a small screen the cube is above the words, not beside them. */
 const SMALL = "(max-width: 899px)";
 const MENU = 66; // its height, in CSS pixels
-/** The picture stays quiet behind these, so the words are easy to read wherever the light is. In a strip, only the menu lies over it. */
-const WORDS = "nav, .tools, .says, .player, .table", OVER_STRIP = "nav, .tools";
+/** The picture stays quiet behind these, so the words are easy to read wherever the light is. The menu of a phone has a ground of its own. */
+const WORDS = "nav, .tools, .says, .player, .table", BELOW = ".says, .player, .table";
+/** On a small screen the picture moves up with the page, a little slower, so the cube is gone before the words get to where it was. */
+const SLOWER = 0.7;
 
 class Label {
   #el = document.createElement("div"); #key = ""; #w = 0; #h = 0;
@@ -95,7 +97,7 @@ export function Stage(props: Props) {
 
     const top = new Label("worker", names), low = new Label("snapshot", names);
     const small = matchMedia(SMALL);
-    const fit = () => { if (!scene) return; scene.strip = small.matches; scene.resize(el.clientWidth, el.clientHeight); top.measure(); low.measure(); };
+    const fit = () => { if (!scene) return; scene.strip = small.matches ? Math.max(el.clientHeight / 2, 290) : 0; scene.resize(el.clientWidth, el.clientHeight); top.measure(); low.measure(); };
     const sizes = new ResizeObserver(fit);
 
     // A canvas can't ask for a font by itself, so load the characters before printing them.
@@ -109,16 +111,16 @@ export function Stage(props: Props) {
       sizes.observe(el);
       void document.fonts.ready.then(() => { top.measure(); low.measure(); });
 
-      let subject = "", last = performance.now(), drawn = -Infinity, count = 0;
+      let subject = "", last = performance.now(), count = 0;
       const loop = (at: number) => {
         frame = requestAnimationFrame(loop);
         const { still, light, read, tick, subject: now } = latest.current;
         picture.light = light;
-        if (still && at - drawn < 200 && subject === now && !grip) return;
+        picture.lift = picture.strip && Math.max(0, scrollY) * SLOWER;
         // The first frame can be stamped earlier than the moment the scene was ready.
-        if (!still) picture.keepUp(at - last);
-        const dt = Math.min(still ? 0.25 : 0.05, Math.max(0, at - last) / 1000);
-        last = drawn = at;
+        picture.keepUp(at - last);
+        const dt = Math.min(0.05, Math.max(0, at - last) / 1000);
+        last = at;
         if (subject !== now) { subject = now; director = new Director(director.down, now !== "live"); }
         tick(dt);
         const view = read(), known = facts(view), shown = director.update(known, dt, still, view.down);
@@ -134,7 +136,7 @@ export function Stage(props: Props) {
           top.put(picture, picture.project(shown.at.x, picture.hover + shown.at.y + 2.45, shown.at.z), 0.5, true, says && says.right - from.x + 16, end);
           const by = picture.project(shown.below.x + 2.5, -picture.hover - shown.below.y + 1.25, shown.below.z);
           low.put(picture, by, 0, false, undefined, list && list.bottom - from.y > by.y - 16 ? end : undefined); // a long list of servers reaches down to it
-          for (const words of page.querySelectorAll(picture.strip ? OVER_STRIP : WORDS)) { const b = words.getBoundingClientRect(); picture.shade.push([b.x - from.x, b.y - from.y, b.width, b.height]); }
+          for (const words of page.querySelectorAll(picture.strip ? BELOW : WORDS)) { const b = words.getBoundingClientRect(); picture.shade.push([b.x - from.x, b.y - from.y, b.width, b.height]); }
         }
         picture.draw(shown, dt, still);
         el.dataset.frames = String(++count);
