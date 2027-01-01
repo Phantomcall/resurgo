@@ -109,7 +109,7 @@ export function Stage(props: Props) {
       sizes.observe(el);
       void document.fonts.ready.then(() => { top.measure(); low.measure(); });
 
-      let { subject } = latest.current, last = performance.now(), drawn = -Infinity, count = 0;
+      let subject = "", last = performance.now(), drawn = -Infinity, count = 0;
       const loop = (at: number) => {
         frame = requestAnimationFrame(loop);
         const { still, light, read, tick, subject: now } = latest.current;
@@ -119,7 +119,7 @@ export function Stage(props: Props) {
         if (!still) picture.keepUp(at - last);
         const dt = Math.min(still ? 0.25 : 0.05, Math.max(0, at - last) / 1000);
         last = drawn = at;
-        if (subject !== now) { subject = now; director = new Director(director.down); }
+        if (subject !== now) { subject = now; director = new Director(director.down, now !== "live"); }
         tick(dt);
         const view = read(), known = facts(view), shown = director.update(known, dt, still, view.down);
 

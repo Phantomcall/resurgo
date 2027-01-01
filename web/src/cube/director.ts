@@ -72,6 +72,7 @@ export class Director {
   down: number;
 
   #fresh = true;
+  #replay: boolean;
   #since = 0;    // in this phase
   #rest = 0;     // how long this phase lasts at least
   #next = -1;    // the formation it is turning to
@@ -92,7 +93,7 @@ export class Director {
   #body: Place = { yaw: -0.62, pitch: 0.5, roll: 0, x: 0, y: 0, z: 0 };
   #look: Look = { lit: 0, red: 0, heat: 0, flash: 0, sweep: 9, gap: 0, dim: 0.55, rain: 0.2, ambient: 0.5, out: -1, back: -1, pulse: 9, splash: 9, poolLit: 0, stir: 0, sink: 0, surge: 0, glitch: 0, grow: 0 };
 
-  constructor(down = 0) { this.down = down; }
+  constructor(down = 0, replay = false) { this.down = down; this.#replay = replay; }
 
   /** The formation in the water, by name. */
   get name() { return FORMATIONS[this.saved.index]?.name ?? ""; }
@@ -112,8 +113,9 @@ export class Director {
     const want = formation(saved), first = this.#fresh;
     if (first) {
       this.#fresh = false;
-      // It opens with the latest change that the cluster made, so you see at once what the cube does.
-      const from = power === "on" && want >= 0 ? (want + COUNT - 1) % COUNT : want;
+      // It opens with the latest change that the cluster made, so you see at once what the cube does. In a replay the power goes
+      // off before that change is done. So it opens with the whole formation, and you can recognise it when it comes back.
+      const from = power === "on" && want >= 0 && !this.#replay ? (want + COUNT - 1) % COUNT : want;
       this.cube = shape(from);
       this.saved = { index: from, cube: shape(from) };
     }
