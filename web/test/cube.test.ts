@@ -155,14 +155,52 @@ test("nobody knows how things are: the cube waits, it doesn't die and doesn't ch
   assert.equal(d.saved.index, formation(T));
 });
 
-test("with less motion every change is there at once", () => {
+/** What a cube with less motion does, frame by frame. */
+const calmly = (d: Director, seconds: number, power: Facts["power"], saved = T) => Array.from({ length: Math.round(seconds / FRAME) }, () => {
+  const f = d.update(told(power, saved), FRAME, true);
+  return { y: f.at.y, yaw: f.at.yaw, x: f.at.x, red: f.look.red, sink: f.look.sink, surge: f.look.surge, glitch: f.look.glitch, turning: f.turn.slice(1).map(Math.abs).join() };
+});
+const reach = (list: number[]) => Math.max(...list) - Math.min(...list);
+
+test("with less motion the cube snaps to every new formation", () => {
   const d = new Director();
-  d.update(told("on", T), 0.2, true);
+  calmly(d, FRAME, "on");
   assert.ok(looks(d.cube, shape(formation(T))));
-  assert.equal(d.update(told("off", T), 0.2, true).look.red, 1);
+  calmly(d, 20, "on");
+  const [first] = calmly(d, FRAME, "on", T + SAVE_EVERY * 1000);
+  assert.ok(looks(d.cube, shape(formation(T + SAVE_EVERY * 1000))) && same(d.cube, d.saved.cube));
+  assert.equal(first!.turning, "0,0,0");
+});
+
+test("with less motion the cube floats up and down, and does nothing else", () => {
+  const d = new Director(), seen = calmly(d, 20, "on");
+  assert.ok(reach(seen.map((s) => s.y)) > 0.4, "it floats");
+  assert.ok(reach(seen.map((s) => s.yaw)) < 0.01 && reach(seen.map((s) => s.x)) < 0.01, "it doesn't turn or drift");
+  assert.ok(seen.every((s, i) => !i || Math.abs(s.y - seen[i - 1]!.y) < 0.3 * FRAME), "it never hurries");
+});
+
+test("with less motion a power cut is a quiet one", () => {
+  const d = new Director();
+  calmly(d, 5, "on");
+  const before = copy(d.cube), dead = calmly(d, 10, "off"), end = dead.at(-1)!;
   assert.equal(d.phase, "dead");
-  d.update(told("on", T), 0.2, true);
-  assert.ok(same(d.cube, d.saved.cube) && looks(d.cube, shape(formation(T))));
+  assert.ok(end.red > 0.99 && end.sink > 0.99, "it goes red and lies in the water");
+  assert.ok(!looks(d.cube, before));
+  assert.ok(dead[1]!.sink < 0.1, "it sinks, it isn't just there");
+  assert.ok(dead.every((s) => !s.surge && !s.glitch && s.turning === dead[0]!.turning), "it doesn't struggle or shake");
+  const back = calmly(d, FRAME, "on");
+  assert.ok(same(d.cube, d.saved.cube) && looks(d.cube, before), "it is at once what it was");
+  assert.ok(back[0]!.sink > 0.9 && calmly(d, 10, "on").at(-1)!.sink < 0.01, "and then it rises");
+});
+
+test("less motion can be switched on and off at any moment", () => {
+  const d = new Director();
+  let last = d.update(told("on", T), FRAME).at;
+  for (let t = 0; t < 60; t += FRAME) {
+    const { at } = d.update(told("on", T), FRAME, Math.floor(t / 3) % 2 === 0);
+    for (const key of ["x", "y", "z", "yaw", "pitch", "roll"] as const) assert.ok(Math.abs(at[key] - last[key]) < 0.03, `${key} jumps after ${t.toFixed(1)} s`);
+    last = { ...at };
+  }
 });
 
 test("the page opens on a dead server without acting out its death", () => {

@@ -11,7 +11,7 @@ type Props = {
   subject: string;
   read: () => View;
   tick: (dt: number) => void;
-  /** No drifting, no falling, no sliding: the picture changes only when the facts do. */
+  /** Less motion: the cube only floats, slowly, and snaps to every new formation. Nothing spins, shakes or slides. */
   still: boolean;
   /** The light mode: a white world, and the cube is a void in it. */
   light: boolean;
@@ -111,18 +111,16 @@ export function Stage(props: Props) {
       sizes.observe(el);
       void document.fonts.ready.then(() => { top.measure(); low.measure(); });
 
-      let subject = "", last = performance.now(), drawn = -Infinity, count = 0, scrolled = 0;
+      let subject = "", last = performance.now(), count = 0;
       const loop = (at: number) => {
         frame = requestAnimationFrame(loop);
         const { still, light, read, tick, subject: now } = latest.current;
         picture.light = light;
-        const lift = picture.strip && Math.max(0, scrollY) * SLOWER;
-        if (still && at - drawn < 200 && subject === now && !grip && lift === scrolled) return;
-        picture.lift = scrolled = lift;
+        picture.lift = picture.strip && Math.max(0, scrollY) * SLOWER;
         // The first frame can be stamped earlier than the moment the scene was ready.
-        if (!still) picture.keepUp(at - last);
-        const dt = Math.min(still ? 0.25 : 0.05, Math.max(0, at - last) / 1000);
-        last = drawn = at;
+        picture.keepUp(at - last);
+        const dt = Math.min(0.05, Math.max(0, at - last) / 1000);
+        last = at;
         if (subject !== now) { subject = now; director = new Director(director.down, now !== "live"); }
         tick(dt);
         const view = read(), known = facts(view), shown = director.update(known, dt, still, view.down);
